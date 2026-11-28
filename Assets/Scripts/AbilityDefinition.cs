@@ -98,6 +98,11 @@ public class AbilityDefinition : ScriptableObject
     [Range(0f, 1f)]
     public float cancelFrom = 1f;
 
+    [Tooltip("Movement input may cut the swing from here (normalized time, after the hit). " +
+         "Usually right after the contact frame. Attacks still use cancelFrom.")]
+    [Range(0f, 1f)]
+    public float moveCancelFrom = 0.7f;
+
     [Header("Skill (only used when this ability sits in a class skill slot)")]
     [Tooltip("Name shown on the SKILL button. Empty = \"SKILL\".")]
     public string displayName = "";

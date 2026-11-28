@@ -213,6 +213,14 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
     }
 
+    // Real speed along the facing direction. Sideways drift (turning, being pushed by
+    // another agent) and moving backwards don't count as walking.
+    private float ForwardSpeed()
+    {
+        if (navMeshAgent == null || !navMeshAgent.enabled) return 0f;
+        return Mathf.Max(0f, Vector3.Dot(navMeshAgent.velocity, transform.forward));
+    }
+
     // ---------------------------------------------------------------------
     // Player death: stop attacking the corpse
     // ---------------------------------------------------------------------
@@ -316,7 +324,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     {
         if (animator == null || navMeshAgent == null || moveClipSpeed <= 0f) return;
 
-        float speed = navMeshAgent.velocity.magnitude / moveClipSpeed;
+        float speed = ForwardSpeed() / moveClipSpeed;
         animator.SetFloat(MoveAnimSpeedHash, Mathf.Clamp(speed, 0.5f, 2.5f));
     }
 
@@ -330,8 +338,19 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
         navMeshAgent.SetDestination(target.Root.position);
 
+        // Turning: slow down until the body faces the path, so it doesn't drift sideways
+        // with the walk clip playing forward. 1 = facing the path, 0.3 = facing away.
+        Vector3 wanted = navMeshAgent.desiredVelocity;
+        wanted.y = 0f;
+        float facing = wanted.sqrMagnitude > 0.01f
+            ? Mathf.Clamp(Vector3.Dot(transform.forward, wanted.normalized), 0.3f, 1f)
+            : 1f;
+        navMeshAgent.speed = moveSpeed * facing;
 
-        SetMoving(true);
+        // Walk animation only while the body really moves (not when blocked by another agent).
+
+
+        SetMoving(ForwardSpeed() > 15f);
 
     }
 

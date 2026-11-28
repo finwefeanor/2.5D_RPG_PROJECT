@@ -287,7 +287,7 @@ public class PlayerAttack : MonoBehaviour
     {
         if (attackMovement != AttackMovement.RootThenCancel || cutByMovement) return;
         if (!IsAttacking || chainPending || !contactDone || activeAttack == null) return;
-        if (swingTime < activeAttack.cancelFrom) return;
+        if (swingTime < activeAttack.moveCancelFrom) return;
 
         cutByMovement = true;
         if(animator != null) animator.CrossFade(LocomotionHash, 0.1f);
