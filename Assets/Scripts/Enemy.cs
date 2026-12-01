@@ -350,7 +350,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         // Walk animation only while the body really moves (not when blocked by another agent).
 
 
-        SetMoving(ForwardSpeed() > 15f);
+        SetMoving(ForwardSpeed() > 0.15f);
 
     }
 

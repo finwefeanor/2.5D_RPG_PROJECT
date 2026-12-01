@@ -193,7 +193,7 @@ MonoBehaviour:
     m_Bits: 128
   firePoint: {fileID: 3619396250297471601}
   meleeHitAngle: 120
-  attackMovement: 1
+  attackMovement: 0
   attackSound: {fileID: 7252764632173276278}
   pitchVariation: 0.05
   attackEffect: {fileID: 0}

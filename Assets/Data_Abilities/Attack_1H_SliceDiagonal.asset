@@ -13,17 +13,26 @@ MonoBehaviour:
   m_Name: Attack_1H_SliceDiagonal
   m_EditorClassIdentifier: 
   delivery: 0
+  summonPrefab: {fileID: 0}
+  summonCount: 2
+  summonLifetime: 20
+  maxActiveSummons: 4
+  summonSpacing: 1.5
+  moveWhileAttacking: 1
   projectilePrefab: {fileID: 0}
+  projectileSpeed: 25
+  projectileRange: 15
   animatorIndex: 3
   animationSpeed: 1.2
   damageMultiplier: 1.1
   range: 1.5
-  projectileSpeed: 25
-  projectileRange: 15
   nextInCombo: {fileID: 11400000, guid: 841d8dd04f8447ea993909f55a2e8573, type: 2}
   comboInputOpens: 0.25
   comboChainAt: 0.6
-  cancelFrom: 0.55
+  cancelFrom: 0.46
+  moveCancelFrom: 0.46
+  displayName: 
+  cooldown: 0
   swingSounds:
   - {fileID: 8300000, guid: 48922161dc8877f94b19cda718325b73, type: 3}
   - {fileID: 8300000, guid: 1fb56c0767443c6d897b23385da92ec6, type: 3}

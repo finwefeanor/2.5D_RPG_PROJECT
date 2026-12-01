@@ -142,6 +142,11 @@ public class PlayerController : MonoBehaviour
             //If the run/idle blend flickers when you stand against a wall (tiny physics jitter), cut out the noise:
             // float speed = grounded && realSpeed > 0.1f ? realSpeed : 0f; 
             animator.SetFloat(MoveSpeedHash, speed, speedDampTime, Time.deltaTime);
+            // Free / slow-walk attacks: legs run from layer 1 while the upper body swings.
+            // Standing still or not attacking: weight 0, the full-body clip plays as before.
+            bool legsRun = playerAttack != null && playerAttack.IsAttacking && realSpeed > 0.1f;
+            float w = Mathf.MoveTowards(animator.GetLayerWeight(1), legsRun ? 1f : 0f, Time.deltaTime / 0.1f);
+            animator.SetLayerWeight(1, w);
             // Coyote time: a short step off a ledge doesn't flash the falling pose.
             bool animGrounded = grounded ||
                                 (!leftGroundByJump && Time.time - lastGroundedTime < coyoteTime);

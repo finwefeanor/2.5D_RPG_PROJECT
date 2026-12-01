@@ -541,7 +541,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2110713012901812604, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
       propertyPath: m_AnchorMax.y
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3453487932577968222, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
@@ -757,7 +757,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8703420346472770788, guid: 4a4cab2f5e1748a2a8155301f357f98a, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 5.13
+      value: 6.21
       objectReference: {fileID: 0}
     - target: {fileID: 8703420346472770788, guid: 4a4cab2f5e1748a2a8155301f357f98a, type: 3}
       propertyPath: m_LocalPosition.y
@@ -765,7 +765,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8703420346472770788, guid: 4a4cab2f5e1748a2a8155301f357f98a, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -1.6
+      value: 5.56
       objectReference: {fileID: 0}
     - target: {fileID: 8703420346472770788, guid: 4a4cab2f5e1748a2a8155301f357f98a, type: 3}
       propertyPath: m_LocalRotation.w
