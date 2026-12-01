@@ -7,42 +7,42 @@ AvatarMask:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: LegsMask
-  m_Mask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
+  m_Mask: 00000000000000000000000001000000010000000000000000000000000000000000000001000000010000000000000000000000
   m_Elements:
   - m_Path: 
     m_Weight: 1
   - m_Path: Rig_Medium
-    m_Weight: 0
+    m_Weight: 1
   - m_Path: Rig_Medium/root
-    m_Weight: 0
+    m_Weight: 1
   - m_Path: Rig_Medium/root/hips
-    m_Weight: 0
+    m_Weight: 1
   - m_Path: Rig_Medium/root/hips/spine
-    m_Weight: 0
+    m_Weight: 1
   - m_Path: Rig_Medium/root/hips/spine/chest
-    m_Weight: 0
+    m_Weight: 1
   - m_Path: Rig_Medium/root/hips/spine/chest/head
-    m_Weight: 0
+    m_Weight: 1
   - m_Path: Rig_Medium/root/hips/spine/chest/upperarm.l
-    m_Weight: 0
+    m_Weight: 1
   - m_Path: Rig_Medium/root/hips/spine/chest/upperarm.l/lowerarm.l
-    m_Weight: 0
+    m_Weight: 1
   - m_Path: Rig_Medium/root/hips/spine/chest/upperarm.l/lowerarm.l/wrist.l
-    m_Weight: 0
+    m_Weight: 1
   - m_Path: Rig_Medium/root/hips/spine/chest/upperarm.l/lowerarm.l/wrist.l/hand.l
-    m_Weight: 0
+    m_Weight: 1
   - m_Path: Rig_Medium/root/hips/spine/chest/upperarm.l/lowerarm.l/wrist.l/hand.l/handslot.l
-    m_Weight: 0
+    m_Weight: 1
   - m_Path: Rig_Medium/root/hips/spine/chest/upperarm.r
-    m_Weight: 0
+    m_Weight: 1
   - m_Path: Rig_Medium/root/hips/spine/chest/upperarm.r/lowerarm.r
-    m_Weight: 0
+    m_Weight: 1
   - m_Path: Rig_Medium/root/hips/spine/chest/upperarm.r/lowerarm.r/wrist.r
-    m_Weight: 0
+    m_Weight: 1
   - m_Path: Rig_Medium/root/hips/spine/chest/upperarm.r/lowerarm.r/wrist.r/hand.r
-    m_Weight: 0
+    m_Weight: 1
   - m_Path: Rig_Medium/root/hips/spine/chest/upperarm.r/lowerarm.r/wrist.r/hand.r/handslot.r
-    m_Weight: 0
+    m_Weight: 1
   - m_Path: Rig_Medium/root/hips/upperleg.l
     m_Weight: 1
   - m_Path: Rig_Medium/root/hips/upperleg.l/lowerleg.l
