@@ -6,8 +6,8 @@ models and animations. Branch: `upgrade/unity6`.
 This document explains how the code is organised, why it is organised that way, and how each
 system works. Read sections 1-4 once; after that, use it as a reference.
 
-> Written against commit `7f50418` + the summon-final patch (summons, enemy targeting, sounds,
-> runner enemy).
+> Written against commit `4356138` + the sand patch (movement / legs layer, locomotion speeds, sand
+> ground, sand shader and trails).
 > When the code and this guide disagree, the code wins - fix the guide in the same commit.
 
 ---
@@ -32,6 +32,7 @@ system works. Read sections 1-4 once; after that, use it as a reference.
 16. [Known issues and legacy code](#16-known-issues-and-legacy-code)
 17. [Roadmap](#17-roadmap)
 18. [Script index (A-Z)](#18-script-index-a-z)
+19. [Environment: sand ground, sand shader, trails](#19-environment-sand-ground-sand-shader-trails)
 
 ---
 
@@ -75,9 +76,12 @@ Assets/
   Data_Abilities/     AbilityDefinition assets   (Unarmed_Punch, Attack_1H_Slice, ...)
   Data_Classes/       CharacterClassDefinition assets (Class_Mage, Class_Barbarian, Class_Rogue)
   Data_Items/         ItemData assets            (Axe, Blade, Shield, Hat_For_Mage, ...)
-  Animators/          MageAnimationController (shared by ALL player visuals),
+  Animators/          MageAnimationController (shared by ALL player visuals) + LegsMask (Avatar Mask),
                       EnemyAnimationController (+ EnemyRunnerAnimationController override),
                       SummonAnimationController (Mage's summoned skeletons)
+  Shaders/            Sand.shader (RPG/Sand) + SandMat, SandStamp.shader + M_SandStamp (trail painting),
+                      SG_Sand.shadergraph (first attempt, unused - see 19)
+  PlayerNoFriction.physicMaterial   on the player capsule (no sticking to walls)
   Audio and Sounds/   every clip (wav / ogg / mp3). Bone_Hit_* / Bone_Death_* / Player_Hurt_* are
                       generated (section 8.6)
   Prefabs/
@@ -201,7 +205,7 @@ START
 
 ```
 Player  (prefab: Prefabs/Core/Player)          <- all LOGIC lives here
-  Rigidbody, CapsuleCollider, tag "Player"
+  Rigidbody, CapsuleCollider (radius 0.5, PlayerNoFriction material), tag "Player"
   PlayerClass             which class, spawns the visual, applies stats
   PlayerRefs              cache of the components below + registers with GameManager
   PlayerController        movement
@@ -213,6 +217,7 @@ Player  (prefab: Prefabs/Core/Player)          <- all LOGIC lives here
   CharacterVisualController  shows equipment on the model
   InventoryUIController   inventory panel rows
   ItemDatabase            name -> ItemData lookup (for loading saves)
+  SandStamper             leaves a trail in sand (radius 0.3) - section 19
   AttackPoint (child)     centre of the attack hit sphere  
   FirePoint (child)       where projectiles spawn (chest height). Must stay on the ROOT:
                           the visual is destroyed on a class switch, and anything inside it dies too
@@ -254,8 +259,16 @@ is the only file that changes.
 - **Walk / run**: `moveSpeed` is the **run** speed (overwritten by the class in `ApplyStats`, so the Rogue
   is faster in both modes). Walk = `moveSpeed * walkSpeedRatio` (0.45, one ratio for all classes).
   Caps Lock toggles; `startRunning` = true. No stamina (yet).
-- Animator: `MoveSpeed` float (m/s, damped by `speedDampTime`) drives the Locomotion blend tree;
-  `IsGrounded` bool (with `coyoteTime`, so stepping off a bump doesn't flash the fall pose).
+- Animator: `MoveSpeed` float drives the Locomotion blend tree (7.2); `IsGrounded` bool (with
+  `coyoteTime`, so stepping off a bump doesn't flash the fall pose).
+  - **`MoveSpeed` = the Rigidbody's REAL horizontal speed** (m/s, damped by `speedDampTime`), not the
+    input. Pushing into a wall or an enemy = idle, a rooted attack = idle legs. Same rule for every
+    character: movement parameters come from real velocity, never from intent.
+  - **Legs layer weight**: layer 1 (`LegsWhileAttacking`) goes to 1 while `PlayerAttack.IsAttacking`
+    AND the real speed is above 0.1 m/s, otherwise to 0 (0.1 s blend). The legs then run from the
+    copy of Locomotion while the upper body plays the attack (7.2). The layer is addressed by index
+    1 - keep it second in the Layers list.
+  - Any movement input calls `PlayerAttack.TryCancelIntoMovement()` (7.8).
 - **Jump** (physics hop, `jumpHeight` 1.2 m, `gravityMultiplier` 2, `airControl` 12):
   - `RequestJump()` (Space / `GameEvents.JumpPressed` from the JUMP button) only works grounded and not
     mid-attack. It sets the `Jump` trigger - Jump_Start plays the crouch.
@@ -267,11 +280,14 @@ is the only file that changes.
   - `IsBusyJumping` (crouch -> landing): `PlayerAttack` buffers attack presses instead of attacking,
     `PlayerHealth` doesn't flinch (Hit_A mid-air would skip the landing).
 - `FixedUpdate`: rotates toward the move direction (`turnSpeed` deg/s). Grounded: velocity = direction *
-  speed. Airborne: horizontal velocity moves toward the input by `airControl`, plus extra gravity.
+  speed * `PlayerAttack.MoveFactor`. Airborne: horizontal velocity moves toward the input by
+  `airControl`, plus extra gravity. `MoveFactor` 0 also stops the turning (a rooted swing keeps facing
+  its target).
 - `rootMotionActive` makes it skip movement (only used by the legacy `CharacterMotor`).
 
-Movement is **not** blocked while attacking. Attack clips use *Bake Into Pose* so the clip itself
-doesn't move the character; the Rigidbody does.
+How much the player may move during an attack is decided by `PlayerAttack.attackMovement` and the
+ability's `moveWhileAttacking` (7.8). Attack clips use *Bake Into Pose* so the clip itself doesn't move
+the character; the Rigidbody does.
 
 ### 5.4 `PlayerHealth` - health, damage, death
 
@@ -406,7 +422,9 @@ every skeleton sharing the KayKit material.
 | `nextInCombo` | Attack that follows if the player presses again mid-swing (null = no combo). Must use a different clip |
 | `comboInputOpens` | Normalized time (0-1) from which a press is remembered. Earlier presses are ignored, so mashing doesn't chain |
 | `comboChainAt` | Normalized time at which a remembered press starts the next attack. Keep it **after** the contact frame |
-| `cancelFrom` | Normalized time from which a QUEUED attack / skill may cut this clip's follow-through (only after the contact event fired). 1 = never |
+| `cancelFrom` | Normalized time from which a QUEUED attack / skill may cut this clip's follow-through (only after the contact event fired). 1 = never. Lower = faster chaining = more DPS |
+| `moveCancelFrom` | Normalized time from which MOVEMENT input may cut the follow-through (`RootThenCancel` mode only, after the contact event). Default 0.7. Meant to be <= `cancelFrom` (walking away may come earlier than the next swing) |
+| `moveWhileAttacking` | 0-1 speed factor while the swing is committed, in the rooted modes (`RootThenCancel` / `RootUntilEnd`). 0 = rooted, 1 = full speed. Ignored in `Free` mode (7.8) |
 | `displayName` | Skill only: text on the SKILL button (empty = "SKILL") |
 | `cooldown` | Skill only: seconds before it can be used again, counted from the press |
 | `swingSounds[]` | Random one plays every swing, hit or miss |
@@ -423,9 +441,7 @@ Parameters: `MoveSpeed` (float, m/s), `Jump` (trigger), `IsGrounded` (bool, defa
 
 ```
 Base Layer
-  Locomotion (default) = 1D blend tree on MoveSpeed, thresholds set by hand because the KayKit
-                         clips are in place (no root motion to compute from):
-                           0 Idle_B  |  2.2 Walking_B  |  5 Running_A
+  Locomotion (default) = 1D blend tree on MoveSpeed (see the speed table below)
   AnyState --Jump-----------> Jump_Start (speed 1.5, JumpTakeoff event @ 0.5)
   Jump_Start --exit 0.75----> Jump_Idle (loops in the air)
   Jump_Idle  --IsGrounded---> Jump_Land (speed 1.3)
@@ -447,7 +463,31 @@ Base Layer
      Entry --AttackIndex==10-> Melee_Unarmed_Attack_Punch_A
      Entry --AttackIndex==11-> Melee_Unarmed_Attack_Kick
      every state: Speed multiplier = AttackSpeed parameter
+
+LegsWhileAttacking  (layer 1, Override, Avatar Mask = LegsMask, default weight 0)
+  Locomotion (default) = a COPY of the base Locomotion blend tree (same rows, same speeds)
+  Weight set every frame by PlayerController (5.3): 1 while attacking AND really moving.
 ```
+
+**Locomotion speeds (feet match the ground).** The KayKit clips are in place, so the thresholds are
+set by hand and each row's **speed** (the clock column in the blend tree Inspector) = threshold /
+the clip's natural speed. At each threshold the feet then cover exactly the ground the body moves.
+
+| Motion | Threshold (m/s) | Speed | Why |
+|---|---|---|---|
+| Idle_B | 0 | 1 | |
+| Walking_B | 2.2 | **2** | 2.2 / 1.1 (natural ~1.1 m/s). Walk = run speed x 0.45 = 2.07-2.52 |
+| Running_A | 5 | **1.47** | 5 / 3.4 (natural ~3.4 m/s). Mage run = 5 |
+| Running_A (2nd row) | 6 | **1.76** | 6 / 3.4. Covers the Rogue (5.6), above the old top of 5 |
+
+The rows exist in **both** Locomotion trees (Base Layer and LegsWhileAttacking) - change both
+together. Leave *Adjust Time Scale* alone: it computes speeds from root motion, which these clips
+don't have. Between thresholds the match is approximate (blend of two speeds) but close.
+
+**LegsMask / rig type**: the KayKit characters and their clips are **Humanoid** (`animationType` 3),
+so Avatar Masks are edited on the body diagram. `LegsMask` = legs + foot IK green; body, head, arms,
+hands and root red. Result in `Free` mode: the legs run while the upper body, hips and spine play the
+attack (the lean of the swing is kept).
 
 Clip import settings for attacks: root transform rotation / position Y / position XZ all
 **Bake Into Pose**, *Based Upon* = Original. The Animator has *Animate Physics* ticked
@@ -615,6 +655,7 @@ event calls `PlayerAttack.DealAttackDamage`, whose Summon branch calls
     `Despawn()`: death clip, collider + agent off, removed after `despawnDelay`.
   - **Walk speed matches the feet**: Animator float `WalkSpeed` (multiplier on Skeletons_Walking) =
     agent velocity / `walkAnimSpeed` (0.7 m/s, measured from the clip), clamped 0.5-3.
+  - Capsule + agent radius 0.5. `SandStamper` radius 0.25, strength 0.8 (lighter trail, 19).
 - **`SummonAnimationController`**: Skeletons_Awaken_Floor (default) -> Idle_B, Skeletons_Walking
   (loops, `WalkSpeed`), Slice_Horizontal / Stab (both with `EnemyAttackState`), Hit_A, Death_A.
 - **Layer `Summon` (9)**: the player walks through own summons (Summon / Player off in the collision
@@ -624,6 +665,28 @@ event calls `PlayerAttack.DealAttackDamage`, whose Summon branch calls
   clip an Animator Override Controller of SummonAnimationController and that clip's `walkAnimSpeed`.
   Second `AbilityDefinition` with `summonPrefab` = the variant.
 
+### 7.8 Moving while attacking (`PlayerAttack.attackMovement`)
+
+One dropdown on the Player prefab decides how attacks and movement mix. **Current value: `Free`**
+(it looks right since the legs layer; the release default is still open, see 17.1).
+
+| Mode | While the swing is committed (before the hit) | After the hit |
+|---|---|---|
+| `Free` | Full speed. Legs run from the `LegsWhileAttacking` layer, upper body attacks | Full speed |
+| `RootThenCancel` | Speed x ability `moveWhileAttacking` (0 = rooted) | From `moveCancelFrom`, movement input cuts the follow-through: CrossFade to `Base Layer.Locomotion` (0.1 s) |
+| `RootUntilEnd` | Speed x `moveWhileAttacking` | Rooted until the clip ends (Diablo 2 style) |
+
+- **`MoveFactor`** (property, 0-1): read by `PlayerController.FixedUpdate` every physics step.
+  1 when `Free`, when not attacking, or once the swing was cut by movement; otherwise the ability's
+  `moveWhileAttacking`. It only reads state the swing already tracks - no new timers (rule 3).
+- **`TryCancelIntoMovement()`**: called by `PlayerController.Update` on any movement input. Cuts only
+  in `RootThenCancel`, only after the contact event (`contactDone`), not while a combo step is pending,
+  and only past `moveCancelFrom`. The crossfade leaves `Attacks_SubState`, so `PlayerAttackState`'s
+  exit ends the attack normally.
+- `cancelFrom` (queued attack cuts the clip) and `moveCancelFrom` (movement cuts the clip) are
+  separate on purpose: walking away may be allowed earlier than chaining the next swing.
+- Escape hatch for the rooted modes: a dodge / evade that cancels any attack (17.1).
+
 ---
 
 ## 8. Enemies
@@ -632,7 +695,7 @@ event calls `PlayerAttack.DealAttackDamage`, whose Summon branch calls
 
 ```
 Enemy_0_with_sword  (Prefabs/Core)
-  Enemy, NavMeshAgent, CapsuleCollider, AudioSources
+  Enemy, NavMeshAgent + CapsuleCollider (radius 0.5), AudioSources, SandStamper (19)
   EnemyHealthBar (world-space canvas child)
   Skeleton_Minion (visual)
     Animator (EnemyAnimationController, EnemyAttackState on the Attack state)
@@ -669,6 +732,12 @@ otherwise                             -> TickChase()
 - **TickChase**: `NavMeshAgent.SetDestination(target)`. The agent paths around obstacles (boxes,
   walls). `stoppingDistance = max(attackRange, 0.05) + bodyRadius + target.Radius` so the agent stops
   at the edge of attack range instead of pushing into the target.
+  - **Facing factor**: `agent.speed = moveSpeed x clamp(dot(forward, desiredVelocity), 0.3, 1)`. While
+    the body still turns toward the path it slows down, so it doesn't drift sideways with the walk
+    clip playing forward.
+  - **`ForwardSpeed()`** = real agent velocity along the facing direction (sideways drift, being
+    pushed by another agent, and walking backwards don't count). `isMoving` = `ForwardSpeed() > 0.15`
+    (blocked by another enemy = idle), and `MoveAnimSpeed` uses it too.
 - **Stopping**: when attacking / idle the agent is stopped and its `velocity` is zeroed, so it doesn't
   slide into the player with leftover momentum. `isOnNavMesh` is checked before every agent call.
 - **TickAttack**: stop, `FaceTarget()` (`turnSpeed` deg/s). Swing only when recovery is over **and**
@@ -685,9 +754,9 @@ otherwise                             -> TickChase()
   `RandomSound` (8.6). Empty array = the AudioSource's own clip.
 - **Death**: drops a `CubeCollectible` gold pickup worth `goldReward`, plays the death animation,
   destroys itself after 2.5 s.
-- **Move clip speed**: with `moveClipSpeed` > 0 the move state plays at agent speed / `moveClipSpeed`
-  (Animator float `MoveAnimSpeed`, clamped 0.5-2.5), so the feet match the ground. 0 = off (the
-  normal skeleton walks Walking_B at speed 1 while moving 3 m/s - it slides, see 16).
+- **Move clip speed**: with `moveClipSpeed` > 0 the move state plays at `ForwardSpeed()` /
+  `moveClipSpeed` (Animator float `MoveAnimSpeed`, clamped 0.5-2.5), so the feet match the ground.
+  0 = off (the normal skeleton walks Walking_B at speed 1 while moving 3 m/s - it slides 2.7x, see 16).
 - **Player death**: listens to `GameEvents.OnPlayerDied` and stops attacking the corpse.
 
 The ground needs a `NavMeshSurface` (AI Navigation package). **Re-bake** it after moving obstacles.
@@ -719,7 +788,7 @@ event, not `GameEvents`) and billboards toward the camera in `LateUpdate`.
 
 | Prefab | Base | Move clip | HP | Move speed | Attack | Notes |
 |---|---|---|---|---|---|---|
-| `Enemy_0_with_sword` | - | Walking_B (speed 1) | prefab value | 3 | Slice, recovery 0.4 | |
+| `Enemy_0_with_sword` | - | Walking_B (speed 1) | 500 (prefab, testing value) | 3 | Slice, dmg 2, recovery 0.4 | detectRange 3.5, gold 5 |
 | `Enemy_0_with_sword_Boss_Variant` | variant | Walking_B | 150 | 2.6 | recovery 0.7, dmg 4, hitAngle 270 | scale 2, neverFlinch |
 | `Enemy_1_Runner` | variant | **Running_A** (`moveClipSpeed` 3.3) | 20 | 4.2 | `attackAnimSpeed` 1.3, recovery 0.15 | detectRange 7, flinchImmunity 0.8, gold 8 |
 
@@ -906,9 +975,9 @@ outlive scene reloads, so a missing `-=` keeps a destroyed object subscribed.
 
 | Class | HP | Base dmg | Attack speed | Move speed | Unarmed attack | Visual |
 |---|---|---|---|---|---|---|
-| Mage | 30 | 10 | 1.0 | 5.0 | Unarmed_Punch | MagePlayerVisual |
-| Barbarian | 50 | 14 | 0.9 | 4.6 | Unarmed_Punch | BarbarianPlayerVisual |
-| Rogue | 25 | 9 | 1.25 | 5.6 | Unarmed_Punch | RoguePlayerVisual |
+| Mage | 30 | 10 | 1.0 | 5.0 (walk 2.25) | Unarmed_Punch | MagePlayerVisual |
+| Barbarian | 50 | 14 | 0.9 | 4.6 (walk 2.07) | Unarmed_Punch | BarbarianPlayerVisual |
+| Rogue | 25 | 9 | 1.25 | 5.6 (walk 2.52) | Unarmed_Punch | RoguePlayerVisual |
 
 Class skills: Barbarian = `Skill_Leap`; Mage = `Ranged_Magic_Summon`; Rogue = none yet.
 
@@ -925,10 +994,26 @@ Class skills: Barbarian = `Skill_Leap`; Mage = `Ranged_Magic_Summon`; Rogue = no
 | Ranged_Bow_Release | 20 | 1.0 | 1.0 | Projectile: speed 15, range 15 | none |
 | Attack_Staff_Fireball (Mage_Staff) | 30 | 1.0 | 1.2 | Projectile: speed 12, range 14 | none |
 | Ranged_Magic_Summon (Mage skill) | 31 | 1.0 | 0.4 (per skeleton hit, no item bonus) | Summon: 2 per cast, 20 s, max 4, spacing 3 | none. Cooldown currently 0 (testing; planned 12 s, animationSpeed 1.5) |
-| Skill_Leap (Barbarian skill) | 1 | 1.0 | 1.8 | 2.0 | none. Cooldown 6 s, displayName Leap, JumpChop sounds |
+| Skill_Leap (Barbarian skill) | 1 | 1.0 | 1.8 | 2.0 | none. Cooldown **3 s**, displayName Leap, JumpChop sounds |
 
-Cancel windows (`cancelFrom`, all after the contact frame): Slice 0.35, SliceDiagonal 0.55, Stab 0.45,
-Chop 0.75, Leap 0.7, Punch 0.55, Kick 0.6, Bow 0.4, Fireball 0.4, Summon 1 (never).
+Cancel and movement windows (normalized time, all after the contact frame):
+
+| Ability | `cancelFrom` | `moveCancelFrom` | `moveWhileAttacking` |
+|---|---|---|---|
+| Unarmed_Punch | 0.55 | 0.46 | 0 |
+| Unarmed_Kick | 0.5 | 0.5 | 0 |
+| Attack_1H_Slice | 0.25 | 0.25 | 1 |
+| Attack_1H_SliceDiagonal | 0.46 | 0.46 | 1 |
+| Attack_1H_Stab | 0.3 | 0.3 | 1 |
+| Attack_1H_Chop | 0.62 | 0.62 | 1 |
+| Ranged_Bow_Release | 0.16 | 0.16 | 1 |
+| Attack_Staff_Fireball | 0.22 | 0.22 | 1 |
+| Ranged_Magic_Summon | 0.77 | 0.77 | 1 |
+| Skill_Leap | 0.7 | 0.7 (default, not saved in the asset yet) | 0 (default) |
+
+> Balance note: `cancelFrom` was lowered to the `moveCancelFrom` value on most abilities while
+> testing movement. Lower `cancelFrom` = faster attack chaining = more DPS. Re-check when balancing;
+> the plan was `cancelFrom` >= `moveCancelFrom`.
 
 ### Items (all price 10)
 
@@ -1125,10 +1210,22 @@ Claude reviews by cloning the branch - it never pushes to the repo.
 - Death always reloads the scene; there is no respawn point or game-over menu.
 - The class is not saved; the picker appears on every start.
 - A dying enemy keeps its collider for 2.5 s, so bolts stop on corpses (fixed in the VFX step).
-- **Foot sliding**: the player's Locomotion blend puts Running_A (natural ~3.4 m/s) at MoveSpeed 5 and
-  Walking_B (~1.1 m/s) at 2.2, and the base enemy walks Walking_B at speed 1 while moving 3 m/s. The
-  runner and summons already scale their clip (`moveClipSpeed` / `walkAnimSpeed`).
-- `Ranged_Magic_Summon.cooldown` is 0 for testing.
+- **Foot sliding**: fixed for the player (real-velocity `MoveSpeed`, per-row blend tree speeds,
+  legs layer - 5.3 / 7.2), the runner (`moveClipSpeed`) and summons (`walkAnimSpeed`). **Still open: the
+  base enemy** walks Walking_B at speed 1 while moving 3 m/s (slides 2.7x). Options: `moveClipSpeed`
+  1.1 (fast tiny steps), Running_A at ~3 m/s, or a slower `moveSpeed` (17.1).
+- `PlayerController` sets the legs layer weight by **index 1**. Adding a layer above
+  `LegsWhileAttacking` breaks it silently (cache `GetLayerIndex("LegsWhileAttacking")` when the
+  animator is bound if layers are ever added).
+- `Ranged_Magic_Summon.cooldown` is 0 for testing; base `Enemy_0_with_sword` has 500 HP (testing).
+- **Scene size**: commit `4356138` stored a 160k-vertex ProBuilder plane inside
+  `newTestingScene.unity` (48 MB instead of ~170 KB). Delete that `Plane` and use `SandGround` (19),
+  which generates its mesh at load and saves nothing into the scene. The 48 MB stays in git history.
+- `com.unity.probuilder` was added for that plane. Remove it from Package Manager if nothing else
+  uses ProBuilder.
+- `SG_Sand.shadergraph` is the first sand attempt and is no longer used (`SandMat` now uses
+  `RPG/Sand`). Safe to delete.
+- `Enemy.TickChase` has a leftover empty comment line before `SetMoving`.
 
 ---
 
@@ -1148,6 +1245,8 @@ Claude reviews by cloning the branch - it never pushes to the repo.
 | E - Enemy variety | Enemies using `AbilityDefinition`, archers, summoners | Runner done |
 | Mage skill | Summon skeletons: PlayerSummons / Summon, awaken, follow, target, health; enemies target summons (`ICombatTarget`) | Done |
 | Sound pass | `RandomSound`, bone hit / death sets, player hurt set, one hurt sound per flinch window | Done |
+| Movement feel | Real-velocity anim params, attack movement modes, legs layer, locomotion speeds, enemy facing factor | Done (base enemy walk open) |
+| Sand area | `SandGround` dunes, `RPG/Sand` shader, trails (`SandTrailPainter` / `SandStamper`) | First version - next: sea, dust |
 
 ### 17.1 TODO (next steps)
 
@@ -1161,14 +1260,23 @@ Gameplay
 - [ ] Summon polish: aggro on damage (an enemy hit by a summon turns to it), summon variants
       (`FastSkeletonSummon`), quiet bone-rattle footsteps (D2 style).
 - [ ] Per-class hurt voices (`hurtClips` on `CharacterClassDefinition`) once there are recordings.
-- [ ] Player foot sliding: scale the Locomotion clips like `moveClipSpeed` (section 16).
+- [x] Player foot sliding (5.3, 7.2).
+- [ ] Base enemy walk: Running_A at ~3 m/s, a slower walk, or `moveClipSpeed` (16).
+- [ ] Decide the release default of `attackMovement` (`Free` today, 7.8).
+- [ ] Dodge / evade that cancels any attack (escape hatch for the rooted modes).
+- [ ] Re-check `cancelFrom` vs `moveCancelFrom` when balancing (12).
 
 Content
 - [ ] Zombie enemy (KayKit model, D2-style voice: attack / idle groans, 6 hit, 4 death sounds).
 - [ ] VFX: ice damage, different fire damages, a summon effect (skeletons rising from the ground,
       timed with Skeletons_Awaken_Floor).
+- [ ] Sand area (19): sea + shoreline foam (water shader using the depth texture; `_WetHeight`
+      already darkens the sand near it), sand-dust puffs at the feet / on hits, quiet sand footsteps,
+      desert props (rocks, dry bushes, fences, a shack).
 
 UI / tools
+- [ ] Controls help screen (keyboard + mobile buttons; first-start popup + a pause-menu button).
+- [ ] Wider inventory panel (grid of icons instead of a one-column list).
 - [ ] Scaling the `PlayerHealthBarCanvas` (phone screens).
 - [ ] Scene builder tool (spawn enemy groups / layouts, beyond `Build MVP Scene`).
 
@@ -1210,10 +1318,10 @@ UI / tools
 | `PauseMenu` | PauseMenuCanvas (+ GameManager, duplicate) | Pause, save, restart, quit |
 | `PauseUIRefs` | PauseMenuCanvas | Pause panel ref |
 | `PlayerAnimationEventRelay` | player visuals | Forwards Animation Events to `PlayerAttack` / `PlayerHealth` |
-| `PlayerAttack` | Player | Attacks, combos, damage, sounds |
+| `PlayerAttack` | Player | Attacks, combos, damage, sounds, attack movement modes (`MoveFactor`) |
 | `PlayerAttackState` | `Attacks_SubState` | Reports swing start / progress / end to `PlayerAttack` |
 | `PlayerClass` | Player | Applies / switches class |
-| `PlayerController` | Player | Movement: walk / run, jump, ground check |
+| `PlayerController` | Player | Movement: walk / run, jump, ground check, legs layer weight |
 | `PlayerHealth` | Player | HP, damage after armour, death |
 | `PlayerHealthUI` | PlayerHealthBarCanvas | Health slider |
 | `PlayerInventory` | - | Legacy outfit system |
@@ -1222,6 +1330,9 @@ UI / tools
 | `PlayerSummons` | Player | Spawns / caps / despawns the Mage's summons |
 | `RandomSound` | static | One clip from a set, never twice in a row, random pitch |
 | `PlayerUIRefs` | PlayerHealthBarCanvas | Death panel ref |
+| `SandGround` | sand ground object | Generates the sand grid mesh + dunes (edit mode too), never saved into the scene |
+| `SandStamper` | Player / enemy / summon root | Registers as something that leaves a sand trail (radius, strength) |
+| `SandTrailPainter` | sand ground object | Draws stampers' movement into the trail map (`_SandTrailMap` / `_SandTrailArea` globals) |
 | `SaveSystem` | static | PlayerPrefs save / load / clear |
 | `SceneBuilderNote` | various | Inspector note text |
 | `Summon` | summon root | Summoned skeleton: awaken, follow, target enemies, attack, health, despawn |
@@ -1233,3 +1344,93 @@ UI / tools
 | `TopDownCameraController` | Main Camera | Follows the player |
 | `UsesRootMotion` | - | Legacy root-motion behaviour |
 | `VirtualJoystick` | HUDCanvas | On-screen joystick |
+
+---
+
+## 19. Environment: sand ground, sand shader, trails
+
+Goal: a desert / beach area in the style of top-down "sand + tracks" scenes - warm smooth sand, soft
+dunes, sparse wind ripples, and grooves with pushed-up rims wherever something walked.
+
+### 19.1 The pieces
+
+| Piece | Where | Job |
+|---|---|---|
+| `SandGround` | the sand ground object | Generates a grid mesh with dunes (`size`, `cellsPerMetre`, `duneHeight`, `duneSpacing`, `crestSharpness`, `windAngle`, `flatBorder`, `seed`). `[ExecuteAlways]`: rebuilt in `OnEnable`, also in edit mode; the mesh is `DontSave`, so nothing goes into the .unity file. Right-click the component -> **Rebuild Mesh** |
+| `SandMat` (`RPG/Sand`) | its MeshRenderer | Hand-written URP shader, fully procedural (no textures) |
+| `SandTrailPainter` | the same object | Owns the trail map (render texture). Each frame: stampers on this sand -> one blit with up to 16 line segments |
+| `M_SandStamp` (`Hidden/RPG/SandStamp`) | painter's `stampMaterial` | Draws the segments: R = groove, G = rim |
+| `SandStamper` | Player, Enemy_0_with_sword (+ variants), Summon_Prefab roots | "I leave a trail": `radius` (m), `strength` (0-1). Registers in a static list |
+
+The ground is a **separate object** from the normal floor: dunes are real geometry, so the MeshCollider,
+the player capsule and the NavMesh bake follow them. The normal floor stays a flat plane.
+
+### 19.2 Setting up a sand area (scene)
+
+1. **GameObject -> Create Empty**, name it `SandGround`, position where the area goes (Y = floor height).
+2. Add Component: `SandGround` (adds MeshFilter + MeshRenderer), then `MeshCollider`, then
+   `SandTrailPainter`.
+3. MeshRenderer -> Materials -> Element 0 = `SandMat`. Cast Shadows On (dunes shade each other).
+4. `SandTrailPainter.stampMaterial` = `M_SandStamp`. Leave `sandRenderer` / `sandCollider` empty
+   (they default to this object).
+5. Do **not** tick *Static* (static batching runs at build time, before the mesh exists). The
+   *Navigation Static* flag is not needed either: `NavMeshSurface` collects it as it is.
+6. Re-bake the `NavMeshSurface` after changing the dune values.
+7. Only one painter may be active at a time (the trail map is a global texture).
+
+### 19.3 How the trails work
+
+```
+SandTrailPainter.Update (every frame)
+  for each SandStamper.Active:
+     outside the painted square, or more than maxStampHeight above the sand collider (jumping)
+         -> no stamp, the next one starts a new line
+     moved < 2 cm since its last stamp -> skip (standing still costs nothing)
+     segment = last position -> current position (a jump > 2 m starts fresh), in trail-map UV
+     radius / rim width scaled by the object's scale (the boss leaves a wider trail)
+  every 16 segments (and once at the end): Graphics.Blit(old map -> new map, SandStamp), swap
+  fadePerSecond: accumulated, applied in steps of 2/255 (so 8-bit maps fade too)
+
+Trail map  (RGHalf, ARGB32 fallback; resolution 1024 over the ground's bounds, square)
+  R = groove depth 0-1,  G = rim 0-1. A fresh groove erases old rims under it.
+
+RPG/Sand reads  _SandTrailMap + _SandTrailArea (xy = corner, z = size m, w = m per texel)
+  height = rim x (1 - groove) x RimHeight - groove x GrooveDepth
+  normal = bent by the height slope (5 taps: centre + one texel each side)
+  colour = groove tint, rims slightly lighter, ripples wiped where something walked
+  optional: Move Vertices (vertex displacement) - only useful on a dense mesh
+```
+
+Texel size = ground size / resolution: 50 m / 1024 = 5 cm, fine for 0.25-0.3 m radii. A 100 m
+ground needs 2048 for the same sharpness.
+
+### 19.4 `RPG/Sand` material values
+
+| Group | Property | Default | Notes |
+|---|---|---|---|
+| Colour | Sand Colour / Patch Colour | (0.886, 0.757, 0.561) / (0.80, 0.63, 0.43) | Large soft patches mix the two |
+| | Patch Size / Strength | 20 m / 0.7 | |
+| | Grain Size / Strength | 7 per m / 0.03 | Keep low - the reference look is smooth |
+| | Smoothness | 0.12 | |
+| Wind Ripples | Spacing / Wind Angle / Warp / Strength | 0.7 m / 35 deg / 0.8 / 0.35 | Normal only. Same Wind Angle as `SandGround.windAngle`. Fade out automatically when too fine for the screen |
+| Sparkle | Cells / Density / Intensity | 12 per m / 0.05 / 0.6 | Only in direct sun (uses the main light's shadow) |
+| Trails | Groove Colour / Depth / Rim Height / Groove Shading | (0.70, 0.55, 0.37) / 0.07 m / 0.035 m / 1.5 | |
+| Wet Sand | Wet Colour / Below Height / Blend | (0.62, 0.50, 0.36) / -100 / 0.3 m | Set Below Height to the sea level once there is water |
+
+`SandGround` defaults: 50 x 50 m, 2 cells per m (~10k vertices), dunes 2.5 m high, 20 m apart,
+sharpness 0.4, wind 35 deg, flat border 5 m.
+
+### 19.5 Shader notes
+
+- Passes: ForwardLit (Forward+ `_CLUSTER_LIGHT_LOOP`, main + additional lights and shadows, soft
+  shadow variants, fog), ShadowCaster, DepthOnly, DepthNormals. Keywords checked against URP 17.5.0.
+- No lightmap / baked GI support (ambient = light probes / SH). The sand is lit in real time.
+- Everything is in world space, so the ground can be any size without stretching.
+- **Lighting matters as much as the shader** for the reference look: a warm sun (about
+  `(1, 0.93, 0.82)`, intensity 1.2-1.5, 35-50 deg high), soft shadows (URP asset -> Shadows -> Soft
+  Shadows, costs some GPU on phones), and a slightly blue ambient.
+
+### 19.6 Not done yet (17.1)
+
+Sea + shoreline foam, dust puffs, sand footsteps, desert props. The reference video's dust trails are
+particles, not the shader.

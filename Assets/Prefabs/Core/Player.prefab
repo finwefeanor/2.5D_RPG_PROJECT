@@ -26,6 +26,7 @@ GameObject:
   - component: {fileID: 7252764632173276278}
   - component: {fileID: 4944903950311277122}
   - component: {fileID: 7626743320690874855}
+  - component: {fileID: 7185387049568108966}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -33,6 +34,20 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &7185387049568108966
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 102258945551000686}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc7a43e4a81e456f8eec724bca53202d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SandStamper
+  radius: 0.3
+  strength: 1
 --- !u!4 &2470501650263969863
 Transform:
   m_ObjectHideFlags: 0
