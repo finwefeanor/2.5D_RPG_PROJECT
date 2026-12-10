@@ -54,7 +54,6 @@ public class InventoryUIController : MonoBehaviour
         {
             ui.inventoryCloseButton.onClick.RemoveAllListeners();
             ui.inventoryCloseButton.onClick.AddListener(TogglePanel);
-            Debug.Log("Close button wired");
         }
 
         if (panel != null) panel.SetActive(false);
@@ -66,12 +65,14 @@ public class InventoryUIController : MonoBehaviour
     {
         GameEvents.OnInventoryChanged   += RefreshInventoryUI;
         GameEvents.OnPlayerClassChanged += HandleClassChanged;
+        GameEvents.OnInventoryPressed   += TogglePanel;   // BAG button on the HUD (phones have no Tab)
     }
 
     void OnDisable()
     {
         GameEvents.OnInventoryChanged   -= RefreshInventoryUI;
         GameEvents.OnPlayerClassChanged -= HandleClassChanged;
+        GameEvents.OnInventoryPressed   -= TogglePanel;
     }
 
     // "Mage only" labels depend on the class - redraw after a switch.

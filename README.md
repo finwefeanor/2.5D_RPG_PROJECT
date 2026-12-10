@@ -6,8 +6,8 @@ models and animations. Branch: `upgrade/unity6`.
 This document explains how the code is organised, why it is organised that way, and how each
 system works. Read sections 1-4 once; after that, use it as a reference.
 
-> Written against commit `4356138` + the sand patch (movement / legs layer, locomotion speeds, sand
-> ground, sand shader and trails).
+> Written against commit `16dbb0b` + the next-phase patch (damage types, aggro on damage, controls
+> screen, touch pause / bag buttons, canvas scaling).
 > When the code and this guide disagree, the code wins - fix the guide in the same commit.
 
 ---
@@ -57,10 +57,15 @@ system works. Read sections 1-4 once; after that, use it as a reference.
 | Right mouse / Q | Class skill (cooldown). Same mouse rules | `PlayerAttack.TrySkill` |
 | E | Open / close shop (near the merchant) | `ShopKeeperInteraction` |
 | Tab | Open / close inventory | `InventoryUIController` |
-| Esc | Pause menu (Save / New Game / Restart / Quit) | `PauseMenu` |
+| Esc | Pause menu (Save / New Game / Restart / Quit / Controls). Closes the controls screen when it is open | `PauseMenu`, `ControlsHelpMenu` |
 | C | Re-open the class picker (editor + development builds only) | `ClassSelectMenu` |
 
-**Controls (mobile)**: `VirtualJoystick` (move; tilt = speed), ATTACK, SKILL, JUMP and USE buttons - all on `HUDCanvas`.
+**Controls (mobile)**: `VirtualJoystick` (move; tilt = speed), ATTACK, SKILL, JUMP and USE buttons, plus
+**II** (pause) and **BAG** (inventory) in the top-right corner - all on `HUDCanvas`.
+
+**Controls screen**: shown once, the first time a class is picked (`ControlsHelpMenu`, PlayerPrefs key
+`ControlsHelpSeen`), and any time from Pause -> Controls. Right-click the component -> *Reset Seen Flag*
+to see it on the next start again.
 
 **Building an empty scene from scratch**: `RPG Scene Builder -> Build MVP Scene` spawns all core
 prefabs. The ground needs a `NavMeshSurface` and a baked NavMesh for enemies to move.
@@ -409,6 +414,7 @@ every skeleton sharing the KayKit material.
 | `animatorIndex` | Written to Animator int `AttackIndex`; picks the clip inside `Attacks_SubState`. 0-9 = one-handed melee, 10-19 = unarmed, 20-29 = ranged weapons, 30-39 = magic |
 | `animationSpeed` | Clip playback speed. Multiplied by the class's `attackSpeed` and written to Animator float `AttackSpeed` |
 | `damageMultiplier` | x `PlayerAttack.baseAttackDamage` |
+| `damageType` | `Physical` / `Fire` / `Ice` / `Poison` (`DamageType` enum). Passed with every hit; the enemy picks its hurt sound by it (8.6). Fireball = Fire, everything else Physical. Later: hit VFX, resistances |
 | `range` | Melee only: radius of the hit sphere around `AttackPoint` |
 | `delivery` | What the contact-frame event does. `Melee` = hit sphere + front arc (`PlayerAttack.meleeHitAngle`). `Projectile` = spawns `projectilePrefab` at `FirePoint`. `Summon` = `PlayerSummons.Spawn` (7.7) |
 | `summonPrefab` | Summon only: prefab with a `Summon` component |
@@ -667,8 +673,8 @@ event calls `PlayerAttack.DealAttackDamage`, whose Summon branch calls
 
 ### 7.8 Moving while attacking (`PlayerAttack.attackMovement`)
 
-One dropdown on the Player prefab decides how attacks and movement mix. **Current value: `Free`**
-(it looks right since the legs layer; the release default is still open, see 17.1).
+One dropdown on the Player prefab decides how attacks and movement mix. **Value: `Free`** - decided
+as the default for now (it looks right with the legs layer). The rooted modes stay available.
 
 | Mode | While the swing is committed (before the hit) | After the hit |
 |---|---|---|
@@ -685,7 +691,7 @@ One dropdown on the Player prefab decides how attacks and movement mix. **Curren
   exit ends the attack normally.
 - `cancelFrom` (queued attack cuts the clip) and `moveCancelFrom` (movement cuts the clip) are
   separate on purpose: walking away may be allowed earlier than chaining the next swing.
-- Escape hatch for the rooted modes: a dodge / evade that cancels any attack (17.1).
+- A dodge / evade is not planned for now (only needed if a rooted mode becomes the default).
 
 ---
 
@@ -738,6 +744,13 @@ otherwise                             -> TickChase()
   - **`ForwardSpeed()`** = real agent velocity along the facing direction (sideways drift, being
     pushed by another agent, and walking backwards don't count). `isMoving` = `ForwardSpeed() > 0.15`
     (blocked by another enemy = idle), and `MoveAnimSpeed` uses it too.
+- **Aggro on damage**: every hit arrives as `TakeDamage(damage, type, attacker)`; the attacker is the
+  player (`PlayerAttack.CombatSelf` - melee and its projectiles) or a `Summon`. The enemy switches to
+  the attacker and stays **locked** for `aggroMemory` (4 s, renewed by each hit from the same
+  attacker). While locked it keeps chasing up to `aggroChaseRange` (12 m) instead of
+  `detectRange + loseTargetMargin`, so an archer shooting from range gets chased. A hit from someone
+  else during the lock does not steal the target (no spinning between the player and a summon).
+  `TakeDamage(int)` still exists = physical hit with no attacker (no aggro).
 - **Stopping**: when attacking / idle the agent is stopped and its `velocity` is zeroed, so it doesn't
   slide into the player with leftover momentum. `isOnNavMesh` is checked before every agent call.
 - **TickAttack**: stop, `FaceTarget()` (`turnSpeed` deg/s). Swing only when recovery is over **and**
@@ -819,6 +832,10 @@ Walking_B ~1.1, Running_A ~3.4, Skeletons_Walking ~0.7 m/s.
   pitched variants of the existing grunts. Replace any that sound synthetic with real recordings.
 - Hurt sounds follow the flinch (Hit_A event), so `flinchImmunity` also limits how often a skeleton
   makes them. A scene override of 0 = a hurt sound on every hit.
+- **By damage type**: `Physical` hits use `getHitClips`. Other types use the matching entry of
+  `elementalHitClips` (type + clips); no entry, or an empty list = **no hurt sound**. Skeletons have
+  none, so a fireball no longer plays the bone crack - its own impact sound (the ability's
+  `hitSounds`) still plays. A future zombie can add a Fire entry with burning groans.
 
 ---
 
@@ -876,7 +893,7 @@ number of items fits.
 
 ### 9.4 Inventory panel - `InventoryUIController`
 
-On the Player. Tab or the close button toggles it. One row per owned item: name + `"Equipped"` /
+On the Player. Tab, the HUD BAG button (`GameEvents.OnInventoryPressed`) or the close button toggles it. One row per owned item: name + `"Equipped"` /
 `"Mage only"` / blank. Clicking a row equips or unequips it. Redraws on `OnInventoryChanged`,
 `OnEquipmentChanged` and `OnPlayerClassChanged`.
 
@@ -910,9 +927,21 @@ On the Player. Tab or the close button toggles it. One row per owned item: name 
 |---|---|---|
 | `PlayerHealthBarCanvas` | `PlayerHealthUI`, `PlayerStatsHUD`, `PlayerUIRefs` | Health slider, class + gold text under it, death panel |
 | `ShopCanvas` | `ShopUIRefs` | Shop panel, inventory panel |
-| `PauseMenuCanvas` | `PauseMenu`, `PauseUIRefs` | Pause panel with Save / New Game / Restart / Quit |
-| `HUDCanvas` | `VirtualJoystick`, `AttackButtonRelay`, `InteractButtonRelay` | Mobile controls. Canvas Scaler = Scale With Screen Size, reference 1080x1920 (portrait), match 0.5 - so controls keep the same physical proportion on every phone |
-| (built in code) `ClassSelectCanvas` | `ClassSelectMenu` on GameManager | Class picker |
+| `PauseMenuCanvas` | `PauseMenu`, `PauseUIRefs` | Pause panel with Continue / Save / New Game / Restart / Quit + **Controls** (added in code by `PauseMenu.AddControlsButton`: a copy of the lowest button, its OnClick replaced) |
+| `HUDCanvas` | `VirtualJoystick`, `AttackButtonRelay`, `InteractButtonRelay`, `JumpButtonRelay`, `SkillButtonUI`, `HUDMenuButtons` | Mobile controls. `HUDMenuButtons` builds II (pause) and BAG (inventory) top-right in code, using the ATTACK button's sprite |
+| (built in code) `ClassSelectCanvas` | `ClassSelectMenu` on GameManager | Class picker (sorting order 50) |
+| (built in code) `ControlsHelpCanvas` | `ControlsHelpMenu` on GameManager | Keyboard + touch controls (sorting order 60). Columns side by side in landscape, stacked in portrait; text shrinks to fit |
+
+**Canvas scaling**: HUD = Scale With Screen Size, reference 1080x1920, match 0.5. `PauseMenuCanvas`
+and `PlayerHealthBarCanvas` = Scale With Screen Size, reference **1280x720**, match 0.5 (before:
+Constant Pixel Size, tiny on phones) - about 1.5x on a 1080p screen. Code-built canvases use
+1920x1080, match 0.5. `ShopCanvas` is still Constant Pixel Size (it gets reworked with the inventory
+grid).
+
+**Modal screens and the time scale**: the class picker and the controls screen set
+`Time.timeScale = 0` and restore the EXACT value they found (the controls screen opened from the pause
+menu restores 0). `PauseMenu.TogglePause` does nothing while another screen holds the time at 0, so
+Resume can't un-freeze the game under the picker.
 
 **Music**: `MusicManager` on the GameManager prefab creates its own 2D AudioSource and loops
 `Music_Crypt_Loop.ogg` (generated, licence-free, 64 s seamless, Load Type Streaming) at volume 0.35.
@@ -935,6 +964,12 @@ On the Player. Tab or the close button toggles it. One row per owned item: name 
 | `OnPlayerDied()` | `PlayerHealth` | `Enemy` |
 | `OnAttackPressed()` | `AttackButtonRelay` (UI button) | `PlayerAttack` |
 | `OnInteractPressed()` | `InteractButtonRelay` (UI button) | `ShopKeeperInteraction` |
+| `OnJumpPressed()` / `OnSkillPressed()` | `JumpButtonRelay` / `SkillButtonUI` | `PlayerController` / `PlayerAttack` |
+| `OnSkillUsed(cooldown)` | `PlayerAttack` | `SkillButtonUI` |
+| `OnPausePressed()` | `HUDMenuButtons` (II) | `PauseMenu.TogglePause` |
+| `OnInventoryPressed()` | `HUDMenuButtons` (BAG) | `InventoryUIController.TogglePanel` |
+| `OnControlsHelpRequested()` | Pause menu Controls button | `ControlsHelpMenu.Open` |
+| `OnClassSelectClosed()` | `ClassSelectMenu.Close` | `ControlsHelpMenu` (first-start popup) |
 
 Pattern for a new event: add `public static event Action<T> OnX;` and
 `public static void X(T v) => OnX?.Invoke(v);`. Always unsubscribe in `OnDisable` - static events
@@ -958,6 +993,8 @@ outlive scene reloads, so a missing `-=` keeps a destroyed object subscribed.
     Radial 360, black 65%) unwinds on `GameEvents.OnSkillUsed`; a `CanvasGroup` hides the button when the
     class has no skill (`OnPlayerClassChanged` + initial pull from `GameManager.Instance.Player.Class`).
   - Both use the built-in round Knob sprite, dark translucent, white bold labels.
+  - **II / BAG** (130 px, top-right, centres 110 px from the corner, 30 px apart): built by
+    `HUDMenuButtons`; Button `OnClick` -> `GameEvents.PausePressed` / `InventoryPressed`.
 - **`VirtualJoystick`**: drag handler on the `JoystickBackground` image (HUDCanvas, bottom-left,
   260 px, centre at (230, 300) px from the corner so the thumb can pull down/left without leaving the
   screen). Input is measured from the circle's centre (pivot-independent), clamped to 1, with a
@@ -992,7 +1029,7 @@ Class skills: Barbarian = `Skill_Leap`; Mage = `Ranged_Magic_Summon`; Rogue = no
 | Attack_1H_Stab | 4 | 1.25 | 1.5 | 1.8 | none (finisher) |
 | Attack_1H_Chop (Axe) | 5 | 1.1 | 1.3 | 1.4 | none. Sounds: JumpChop_Slam_01-03 / JumpChop_Hit_01-03 |
 | Ranged_Bow_Release | 20 | 1.0 | 1.0 | Projectile: speed 15, range 15 | none |
-| Attack_Staff_Fireball (Mage_Staff) | 30 | 1.0 | 1.2 | Projectile: speed 12, range 14 | none |
+| Attack_Staff_Fireball (Mage_Staff) | 30 | 1.0 | 1.2 | Projectile: speed 12, range 14, damage type **Fire** | none |
 | Ranged_Magic_Summon (Mage skill) | 31 | 1.0 | 0.4 (per skeleton hit, no item bonus) | Summon: 2 per cast, 20 s, max 4, spacing 3 | none. Cooldown currently 0 (testing; planned 12 s, animationSpeed 1.5) |
 | Skill_Leap (Barbarian skill) | 1 | 1.0 | 1.8 | 2.0 | none. Cooldown **3 s**, displayName Leap, JumpChop sounds |
 
@@ -1196,10 +1233,9 @@ Claude reviews by cloning the branch - it never pushes to the repo.
 
 **Known issues:**
 
-- `PauseMenu` is on **both** `GameManager.prefab` and `PauseMenuCanvas.prefab`. Esc runs both; it works
-  only because pausing twice gives the same result. Remove the one on GameManager.
-- `PauseMenu.Resume` sets `Time.timeScale = 1` directly. Pausing while the class picker is open and
-  then resuming un-freezes the game behind the picker. A shared "pause stack" would fix both menus.
+- `PauseMenu.Resume` still sets `Time.timeScale = 1` directly. `TogglePause` refuses to pause while
+  another screen holds the time at 0, which covers the class picker and the controls screen; a
+  shared "pause stack" would be the clean fix once there are more modal screens.
 - Many `Debug.Log` calls in hot paths (`SaveSystem`, shop) - remove or wrap
   before release.
 - `PlayerRefs.Start` has a temporary verification log.
@@ -1218,14 +1254,11 @@ Claude reviews by cloning the branch - it never pushes to the repo.
   `LegsWhileAttacking` breaks it silently (cache `GetLayerIndex("LegsWhileAttacking")` when the
   animator is bound if layers are ever added).
 - `Ranged_Magic_Summon.cooldown` is 0 for testing; base `Enemy_0_with_sword` has 500 HP (testing).
-- **Scene size**: commit `4356138` stored a 160k-vertex ProBuilder plane inside
-  `newTestingScene.unity` (48 MB instead of ~170 KB). Delete that `Plane` and use `SandGround` (19),
-  which generates its mesh at load and saves nothing into the scene. The 48 MB stays in git history.
-- `com.unity.probuilder` was added for that plane. Remove it from Package Manager if nothing else
-  uses ProBuilder.
-- `SG_Sand.shadergraph` is the first sand attempt and is no longer used (`SandMat` now uses
-  `RPG/Sand`). Safe to delete.
-- `Enemy.TickChase` has a leftover empty comment line before `SetMoving`.
+- **Sand test island** (19.2): `Ground (1)`, a flat copy of `Ground`, still lies under `SandGround`.
+  Its NavMesh asset was deleted (two NavMeshSurfaces collecting *All* baked two overlapping NavMeshes
+  over the main area too - enemies chased badly until one was removed). Delete the `Ground (1)` object
+  and re-bake `Ground`'s surface when the island is worked on again.
+- `ShopCanvas` is Constant Pixel Size (small on phones) - part of the inventory rework.
 
 ---
 
@@ -1246,39 +1279,42 @@ Claude reviews by cloning the branch - it never pushes to the repo.
 | Mage skill | Summon skeletons: PlayerSummons / Summon, awaken, follow, target, health; enemies target summons (`ICombatTarget`) | Done |
 | Sound pass | `RandomSound`, bone hit / death sets, player hurt set, one hurt sound per flinch window | Done |
 | Movement feel | Real-velocity anim params, attack movement modes, legs layer, locomotion speeds, enemy facing factor | Done (base enemy walk open) |
-| Sand area | `SandGround` dunes, `RPG/Sand` shader, trails (`SandTrailPainter` / `SandStamper`) | First version - next: sea, dust |
+| Sand area | `SandGround` dunes, `RPG/Sand` shader, trails (`SandTrailPainter` / `SandStamper`) | First version on a test island - next: island cleanup, sea, dust |
+| **Next phase - UI** | Controls screen + touch II / BAG buttons, canvas scaling (done); wider inventory grid, shop canvas scaling | In progress |
+| **Next phase - Gameplay** | Damage types + typed hurt sounds, aggro on damage (done); Blade chop step, summon variants / footsteps, zombie, VFX | In progress |
 
 ### 17.1 TODO (next steps)
 
+UI
+- [x] Controls screen (first start + Pause -> Controls), touch II / BAG buttons (10, 11).
+- [x] Scaling the `PlayerHealthBarCanvas` and `PauseMenuCanvas` (Scale With Screen Size 1280x720).
+- [ ] **Wider inventory**: grid of item cells (icon or colour swatch, name, Equipped badge) instead of
+      one-column rows, a details line for the selected item, bigger panel; `ShopCanvas` scaling.
+- [ ] Scene builder tool (spawn enemy groups / layouts, beyond `Build MVP Scene`).
+
 Gameplay
-- [ ] Leap distance / height scaling through the progression system.
-- [ ] Damage types (physical / fire / ice / poison), so a fireball hit doesn't play the bone-crack hurt
-      sound and each type can have its own hit VFX + sound.
+- [x] Damage types: `DamageType` on `AbilityDefinition`, typed hurt sounds (no bone crack on fire).
+- [ ] Damage types, part 2: per-type hit VFX (fire burst, ice shards), resistances per enemy.
+- [x] Summon polish 1: aggro on damage - the enemy turns on whoever hit it (summon or player), 8.2.
+- [ ] Summon polish 2: summon variants (`FastSkeletonSummon`: Prefab Variant + Override Controller +
+      `walkAnimSpeed`), quiet bone-rattle footsteps (D2 style).
 - [ ] Blade: a faster chop-style strike (the Axe's non-jump Chop reads better than a horizontal
       slice). The Blade combo is Slice -> SliceDiagonal -> Stab today; e.g. use the Chop clip as a
       Blade combo step with a higher `animationSpeed`.
-- [ ] Summon polish: aggro on damage (an enemy hit by a summon turns to it), summon variants
-      (`FastSkeletonSummon`), quiet bone-rattle footsteps (D2 style).
+- [ ] Leap distance / height scaling through the progression system (phase B).
 - [ ] Per-class hurt voices (`hurtClips` on `CharacterClassDefinition`) once there are recordings.
-- [x] Player foot sliding (5.3, 7.2).
-- [ ] Base enemy walk: Running_A at ~3 m/s, a slower walk, or `moveClipSpeed` (16).
-- [ ] Decide the release default of `attackMovement` (`Free` today, 7.8).
-- [ ] Dodge / evade that cancels any attack (escape hatch for the rooted modes).
+- [ ] Base enemy walk: slow skeleton (`moveSpeed` ~1.6 + `moveClipSpeed` 1.1), Running_A, or a
+      walk/run blend (16).
 - [ ] Re-check `cancelFrom` vs `moveCancelFrom` when balancing (12).
+- [x] Player foot sliding (5.3, 7.2). `attackMovement` = `Free` (7.8). Dodge / evade: not needed now.
 
 Content
-- [ ] Zombie enemy (KayKit model, D2-style voice: attack / idle groans, 6 hit, 4 death sounds).
+- [ ] Zombie enemy (KayKit model, D2-style voice: attack / idle groans, 6 hit, 4 death sounds, a Fire
+      entry in `elementalHitClips`).
 - [ ] VFX: ice damage, different fire damages, a summon effect (skeletons rising from the ground,
       timed with Skeletons_Awaken_Floor).
-- [ ] Sand area (19): sea + shoreline foam (water shader using the depth texture; `_WetHeight`
-      already darkens the sand near it), sand-dust puffs at the feet / on hits, quiet sand footsteps,
-      desert props (rocks, dry bushes, fences, a shack).
-
-UI / tools
-- [ ] Controls help screen (keyboard + mobile buttons; first-start popup + a pause-menu button).
-- [ ] Wider inventory panel (grid of icons instead of a one-column list).
-- [ ] Scaling the `PlayerHealthBarCanvas` (phone screens).
-- [ ] Scene builder tool (spawn enemy groups / layouts, beyond `Build MVP Scene`).
+- [ ] Sand island (19): delete `Ground (1)`, re-bake, sharper trails (smaller ground or 2048 map),
+      `cellsPerMetre` 1 at 150 m; then sea + shoreline foam, sand-dust puffs, sand footsteps, props.
 
 ---
 
@@ -1296,6 +1332,8 @@ UI / tools
 | `CharacterVisual` | player visual root | Refs inside the model: animator, sockets, head / chest pieces |
 | `CharacterVisualController` | Player | Shows equipment on the current model |
 | `ClassSelectMenu` | GameManager | Class picker screen (built in code) |
+| `ControlsHelpMenu` | GameManager | Controls screen built in code; first start + Pause -> Controls |
+| `DamageType` | - | Enum Physical / Fire / Ice / Poison, set on `AbilityDefinition` |
 | `DebugInventoryTester` | - | Legacy test keys |
 | `Enemy` | enemy root | AI: find the nearest `ICombatTarget`, chase (NavMesh), attack, flinch, die, drop gold |
 | `EnemyAttackState` | enemy / summon Animator | Reports attack start / end to the `ICombatAnimationReceiver` |
@@ -1309,13 +1347,14 @@ UI / tools
 | `InteractButtonRelay` | HUDCanvas | Interact button -> `GameEvents.InteractPressed` |
 | `JumpButtonRelay` | HUDCanvas | Jump button (pointer down) -> `GameEvents.JumpPressed` |
 | `SkillButtonUI` | HUDCanvas | Skill button: pointer down -> `GameEvents.SkillPressed`, cooldown overlay, hide when no skill |
+| `HUDMenuButtons` | HUDCanvas | Builds the II (pause) and BAG (inventory) touch buttons |
 | `Interactions` | - | Legacy 2D-era NPC / shopkeeper |
 | `InventoryManager` | Player | Owned items + gold; loads the save |
 | `InventoryUIController` | Player | Inventory panel rows, equip / unequip |
 | `ItemData` | asset | One item |
 | `ItemDatabase` | Player | Name -> item lookup for saves |
 | `MusicManager` | GameManager | Looping 2D background music (`Music_Crypt_Loop`, Streaming) |
-| `PauseMenu` | PauseMenuCanvas (+ GameManager, duplicate) | Pause, save, restart, quit |
+| `PauseMenu` | PauseMenuCanvas | Pause (Esc / II button), save, new game, restart, quit; adds the Controls button |
 | `PauseUIRefs` | PauseMenuCanvas | Pause panel ref |
 | `PlayerAnimationEventRelay` | player visuals | Forwards Animation Events to `PlayerAttack` / `PlayerHealth` |
 | `PlayerAttack` | Player | Attacks, combos, damage, sounds, attack movement modes (`MoveFactor`) |
@@ -1377,6 +1416,12 @@ the player capsule and the NavMesh bake follow them. The normal floor stays a fl
    *Navigation Static* flag is not needed either: `NavMeshSurface` collects it as it is.
 6. Re-bake the `NavMeshSurface` after changing the dune values.
 7. Only one painter may be active at a time (the trail map is a global texture).
+8. Never put a second `NavMeshSurface` with Collect Objects = **All** in the scene: each one bakes
+   the WHOLE scene, the NavMeshes overlap and agents path badly everywhere. One surface (on `Ground`)
+   covers every area, or use Collect Objects = Children / Volume per area.
+
+**Current test island** (`newTestingScene`): `SandGround` 150 x 150 m at X -186 with copies of
+enemies and a merchant. `Ground (1)` under it is to be deleted (16).
 
 ### 19.3 How the trails work
 

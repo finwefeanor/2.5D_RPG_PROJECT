@@ -78,6 +78,10 @@ public class PlayerAttack : MonoBehaviour
     // combo step crossfades into the next (Unity enters the new state BEFORE exiting the old).
     private int attackStatesActive = 0;
     public bool IsAttacking => attackStatesActive > 0;   // read by PlayerHealth (no flinch mid-swing)
+
+    // The player as a combat target (PlayerHealth). Passed with every hit so the enemy knows
+    // who to turn on (aggro) - for melee AND for projectiles fired by this player.
+    public ICombatTarget CombatSelf { get; private set; }
     private float nextAttackTime = 0f;
 
     // Snapshot taken when the swing starts. The contact-frame event reads this,
@@ -97,6 +101,7 @@ public class PlayerAttack : MonoBehaviour
     void Start()
     {
         equipmentManager = GetComponent<EquipmentManager>();
+        CombatSelf = GetComponent<ICombatTarget>();
         controller = GetComponent<PlayerController>();
         playerClass = GetComponent<PlayerClass>();
         playerSummons = GetComponent<PlayerSummons>();
@@ -433,7 +438,7 @@ public class PlayerAttack : MonoBehaviour
             Enemy enemyComponent = enemy.GetComponent<Enemy>();
             if (enemyComponent != null)
             {
-                enemyComponent.TakeDamage(totalDamage);
+                enemyComponent.TakeDamage(totalDamage, activeAttack.damageType, CombatSelf);
                 hitSomething = true;
             }
 

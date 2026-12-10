@@ -413,7 +413,7 @@ public class Summon : MonoBehaviour, ICombatAnimationReceiver, ICombatTarget
         Vector3 dir = Flat(target.transform.position - transform.position);
         if (dir.sqrMagnitude > 0.0001f && Vector3.Angle(transform.forward, dir) > hitAngle / 2f) return;
 
-        target.TakeDamage(damage);
+        target.TakeDamage(damage, DamageType.Physical, this);   // "this" = the enemy turns on the summon
     }
 
     public void PlayAttackSound()

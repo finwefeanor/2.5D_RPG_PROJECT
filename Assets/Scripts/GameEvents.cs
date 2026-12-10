@@ -25,6 +25,18 @@ public static class GameEvents
     public static void SkillUsed(float cooldown) => OnSkillUsed?.Invoke(cooldown);
     public static void InteractPressed() => OnInteractPressed?.Invoke();
 
+    // Touch buttons for things the keyboard does with Esc / Tab (HUDMenuButtons).
+    public static event Action OnPausePressed;                      // pause button (HUD)
+    public static void PausePressed() => OnPausePressed?.Invoke();
+    public static event Action OnInventoryPressed;                  // bag button (HUD)
+    public static void InventoryPressed() => OnInventoryPressed?.Invoke();
+
+    // Controls help screen (ControlsHelpMenu).
+    public static event Action OnControlsHelpRequested;             // pause menu "Controls" button
+    public static void ControlsHelpRequested() => OnControlsHelpRequested?.Invoke();
+    public static event Action OnClassSelectClosed;                 // a class was picked
+    public static void ClassSelectClosed() => OnClassSelectClosed?.Invoke();
+
     public static void GoldChanged(int gold) => OnGoldChanged?.Invoke(gold);
     public static void PlayerDied() => OnPlayerDied?.Invoke();
 

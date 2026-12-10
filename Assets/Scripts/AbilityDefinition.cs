@@ -71,6 +71,10 @@ public class AbilityDefinition : ScriptableObject
     [Tooltip("Multiplies PlayerAttack.baseAttackDamage. Unarmed < 1, heavy weapons > 1.")]
     public float damageMultiplier = 1f;
 
+    [Tooltip("Physical, Fire, Ice, Poison. Decides the target's hurt sound (and later its hit " +
+             "VFX / resistances). Fireball = Fire.")]
+    public DamageType damageType = DamageType.Physical;
+
     [Tooltip("Melee only: radius of the hit sphere around PlayerAttack.attackPoint.")]
     public float range = 1.5f;
 

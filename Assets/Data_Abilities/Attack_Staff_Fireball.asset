@@ -25,6 +25,7 @@ MonoBehaviour:
   animatorIndex: 30
   animationSpeed: 1
   damageMultiplier: 1.2
+  damageType: 1
   range: 1.5
   nextInCombo: {fileID: 0}
   comboInputOpens: 0.2

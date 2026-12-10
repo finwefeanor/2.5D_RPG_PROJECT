@@ -67,7 +67,11 @@ public class ClassSelectMenu : MonoBehaviour
         panel.SetActive(false);
         Time.timeScale = timeScaleBefore;
         isOpen = false;
+        GameEvents.ClassSelectClosed();   // ControlsHelpMenu shows the controls the first time
     }
+
+    // True when the picker will open (or is open) at scene start. ControlsHelpMenu waits for it.
+    public bool OpensOnStart => showOnStart && classes != null && classes.Length > 0;
 
     private void Choose(CharacterClassDefinition chosen)
     {

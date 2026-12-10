@@ -68,7 +68,6 @@ public class ArrowProjectile : MonoBehaviour
         // the object's own forward axis no longer points where the arrow flies.
         float speed = Mathf.Max(0.1f, ability.projectileSpeed);
         rb.linearVelocity = direction * speed;
-        Destroy(gameObject, ability.projectileRange / speed);
 
         // Not Destroy(gameObject, t): a timed Destroy would skip Despawn and kill the trail.
         despawnTime = Time.time + ability.projectileRange / speed;
@@ -76,14 +75,14 @@ public class ArrowProjectile : MonoBehaviour
 
     void OnCollisionEnter(Collision collision)
     {
-                
         if (spent) return;
         spent = true;
 
         Enemy enemy = collision.collider.GetComponentInParent<Enemy>();
         if (enemy != null)
         {
-            enemy.TakeDamage(damage);
+            ICombatTarget shooter = owner != null ? owner.CombatSelf : null;
+            enemy.TakeDamage(damage, ability.damageType, shooter);   // shooter = who it aggros on
             if (owner != null) owner.OnProjectileHit(ability);
         }
 

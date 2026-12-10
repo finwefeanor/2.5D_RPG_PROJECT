@@ -83,8 +83,19 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     [Tooltip("A target this far BEYOND detectRange is dropped. Stops flip-flopping at the edge.")]
     public float loseTargetMargin = 2f;
 
+    [Header("Aggro (getting hit)")]
+    [Tooltip("Hit by something it isn't fighting (a summon, an arrow from far away): the enemy " +
+             "turns on the attacker and chases it up to this far, even beyond detectRange.")]
+    public float aggroChaseRange = 12f;
+
+    [Tooltip("Seconds the enemy stays locked on its attacker. Each new hit from the same attacker " +
+             "renews it. While locked, a hit from someone else does NOT steal the target - so a " +
+             "player and a summon hitting in turns can't make it spin back and forth.")]
+    public float aggroMemory = 4f;
+
     private ICombatTarget target;          // the player OR a summon - the enemy doesn't care which
     private float nextRetargetTime = 0f;
+    private float aggroUntil = 0f;         // > Time.time = locked on the current target (it hit us)
 
     [Header("Rewards")]
     public int goldReward = 5;
@@ -105,6 +116,18 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     [Tooltip("Random pitch offset per hurt sound (+/-). Stops a crowd sounding identical.")]
     [Range(0f, 0.3f)]
     public float getHitPitchVariation = 0.1f;
+
+    [Tooltip("Hurt sounds for NON-physical hits (Fire, Ice, Poison). getHitClips is used for " +
+             "Physical only. A type with no entry here (or an empty list) plays no hurt sound - " +
+             "a burning skeleton has nothing to crack; the fireball's own impact sound still plays.")]
+    public TypedHitClips[] elementalHitClips;
+
+    [Serializable]
+    public class TypedHitClips
+    {
+        public DamageType type;
+        public AudioClip[] clips;
+    }
 
     [Tooltip("Death sounds, one picked at random and played through enemyDieSound. "
              + "Empty = the AudioSource's own clip.")]
@@ -137,6 +160,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     private bool isAttacking = false;    // set by EnemyAttackState, not by us
     private bool isDead = false;
     public bool IsDead => isDead;        // summons skip corpses (collider lives 2.5 s)
+    private DamageType lastDamageType = DamageType.Physical;   // picks the hurt sound (Hit_A event)
 
     private bool playerDead = false;
 
@@ -243,13 +267,12 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
         // Physics returns every collider on playerLayer (Player + Summon) inside detectRange.
     // Each one is asked "which component here is an ICombatTarget?" - PlayerHealth answers
-    // for the player, Summon (next step) for a summon, anything else returns null.
+    // for the player, Summon for a summon, anything else returns null.
     private void FindTarget()
     {
         Collider[] hits = Physics.OverlapSphere(transform.position, detectRange, playerLayer,
                                                 QueryTriggerInteraction.Ignore);
 
-                                                    // in FindTarget(), right after OverlapSphere:
         ICombatTarget best = null;
         float bestSqr = float.MaxValue;
 
@@ -266,7 +289,6 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
             }
         }
         SetTarget(best);
-            // in FindTarget(), last line, after SetTarget(best):
     }
 
     // One place that changes the target. Each target has its own radius, so the agent's
@@ -286,7 +308,24 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         if (t == null || (t as UnityEngine.Object) == null || !t.IsAlive) return false;
 
         float keep = detectRange + loseTargetMargin;
+        // Locked on an attacker: keep chasing it further (an archer kiting from range).
+        if (ReferenceEquals(t, target) && Time.time < aggroUntil)
+            keep = Mathf.Max(keep, aggroChaseRange);
         return (t.Root.position - transform.position).sqrMagnitude <= keep * keep;
+    }
+
+    // Getting hit: turn on the attacker unless already locked on someone else.
+    // The same attacker hitting again renews the lock.
+    private void Aggro(ICombatTarget attacker)
+    {
+        if (attacker == null || (attacker as UnityEngine.Object) == null || !attacker.IsAlive) return;
+
+        bool sameTarget = ReferenceEquals(attacker, target);
+        bool lockedOnOther = !sameTarget && Time.time < aggroUntil && IsValidTarget(target);
+        if (lockedOnOther) return;
+
+        if (!sameTarget) SetTarget(attacker);
+        aggroUntil = Time.time + aggroMemory;
     }
 
     
@@ -348,10 +387,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         navMeshAgent.speed = moveSpeed * facing;
 
         // Walk animation only while the body really moves (not when blocked by another agent).
-
-
         SetMoving(ForwardSpeed() > 0.15f);
-
     }
 
     // Halts the agent in place and tells the Animator we're idle.
@@ -437,7 +473,23 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     /// <summary>Shared Hit_A clip — flinch frame.</summary>
     public void PlayHitSound()
     {
-        lastHitClip = RandomSound.Play(enemyGetHitSound, getHitClips, getHitPitchVariation, lastHitClip);
+        AudioClip[] clips = HitClipsFor(lastDamageType);
+        if (clips == null) return;   // e.g. Fire on a skeleton: no bone crack
+        lastHitClip = RandomSound.Play(enemyGetHitSound, clips, getHitPitchVariation, lastHitClip);
+    }
+
+    // Physical -> getHitClips (empty = the AudioSource's own clip, as before).
+    // Other types -> their elementalHitClips entry; missing or empty = silent.
+    private AudioClip[] HitClipsFor(DamageType type)
+    {
+        if (type == DamageType.Physical) return getHitClips;
+        if (elementalHitClips == null) return null;
+        foreach (TypedHitClips entry in elementalHitClips)
+        {
+            if (entry != null && entry.type == type)
+                return entry.clips != null && entry.clips.Length > 0 ? entry.clips : null;
+        }
+        return null;
     }
 
     /// <summary>Swing contact frame.</summary>
@@ -450,10 +502,15 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     // Damage & death
     // ---------------------------------------------------------------------
 
-    public void TakeDamage(int damage)
+    // Old callers / tests: a physical hit from nobody in particular.
+    public void TakeDamage(int damage) => TakeDamage(damage, DamageType.Physical, null);
+
+    // type picks the hurt sound; attacker (player or summon, may be null) gets the aggro.
+    public void TakeDamage(int damage, DamageType type, ICombatTarget attacker)
     {
         if (isDead) return; // already dead, ignore further damage entirely
 
+        lastDamageType = type;
         health -= damage;
         OnHealthChanged?.Invoke(health, maxHealth);
 
@@ -462,6 +519,8 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
             Die();
             return;
         }
+
+        Aggro(attacker);
 
         // Damage always lands; the FLINCH is rate-limited, so a combo can't lock the
         // enemy in Hit_A forever. Inside the immunity window it keeps attacking.
