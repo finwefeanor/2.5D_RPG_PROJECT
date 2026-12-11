@@ -96,6 +96,11 @@ public class PlayerAttack : MonoBehaviour
     private bool chainPending;             // ComboNext sent, waiting for the next state to enter
     private bool contactDone;              // this swing's DealAttackDamage already fired (cancel guard)
 
+    // --- Leap (abilities with leapDistance > 0) ---
+    private enum LeapPhase { None, Flying, Done }
+    private LeapPhase leapPhase = LeapPhase.None;
+    private const float LeapGap = 0.1f;   // metres left between the two bodies on landing
+
 
     
     void Start()
@@ -203,6 +208,7 @@ public class PlayerAttack : MonoBehaviour
 
     private void TryAttack()
     {
+
         // Mid-swing the animation is in charge.
         if (IsAttacking)
         {
@@ -230,6 +236,7 @@ public class PlayerAttack : MonoBehaviour
     // Shared by a fresh attack (Attack trigger) and a combo step (ComboNext trigger).
     private void StartAttack(AbilityDefinition attack, int triggerHash)
     {
+        CancelLeap();          // a new swing never inherits a leap in flight
         activeAttack = attack;
         comboQueued = false;
         contactDone = false;   // the new swing hasn't hit yet
@@ -318,6 +325,7 @@ public class PlayerAttack : MonoBehaviour
         skillReadyTime     = 0f;    // new class, new skill: start ready
         contactDone        = false;
         cutByMovement = false;
+        CancelLeap();               // the old animator is gone - its landing will never come
     }
 
     // --- called by PlayerAttackState (the StateMachineBehaviour) ---
@@ -335,6 +343,7 @@ public class PlayerAttack : MonoBehaviour
         if (stateHash != currentSwingHash || chainPending) return;
 
         swingTime = normalizedTime;
+        UpdateLeap();
         TryChainCombo();
         TryCancelIntoQueued();
     }
@@ -385,10 +394,113 @@ public class PlayerAttack : MonoBehaviour
         if (attackStatesActive > 0) return;   // old half of a combo crossfade - the chain goes on
 
         // The chain is over: finished normally, or interrupted (Hit_A, death).
+        CancelLeap();          // interrupted mid-air: stop; landed normally: nothing to stop
         comboQueued = false;
         chainPending = false;
         if (animator != null) animator.ResetTrigger(ComboNextHash);   // never let it fire later
         nextAttackTime = Time.time + attackRecovery; // clock starts when the LAST swing ends
+    }
+
+    // Runs every animator update of the swing. The clip's normalized time is the clock:
+    // leapFrom = take-off, leapTo = landing. No seconds, no clip lengths.
+    private void UpdateLeap()
+    {
+        if (activeAttack == null || activeAttack.leapDistance <= 0f) return;
+
+        if (leapPhase == LeapPhase.None && swingTime >= activeAttack.leapFrom)
+            StartLeap();
+
+        if (leapPhase != LeapPhase.Flying) return;
+
+        float p = Mathf.InverseLerp(activeAttack.leapFrom, activeAttack.leapTo, swingTime);
+        if (controller != null) controller.SetLeapProgress(p);
+        if (swingTime >= activeAttack.leapTo) LandLeap();
+    }
+
+    // Take-off: pick where to land, hand the path to the controller, and speed up the airborne
+    // part for a short leap so the airtime follows the distance (D2 style: near = quick chop).
+    private void StartLeap()
+    {
+        leapPhase = LeapPhase.Flying;
+
+        // Aim: stick / WASD direction, else where the player faces.
+        Vector3 aim = controller != null ? controller.MoveInput : Vector3.zero;
+        aim.y = 0f;
+        if (aim.sqrMagnitude < 0.01f) aim = transform.forward;
+        aim.y = 0f;
+        aim.Normalize();
+
+        float wanted = activeAttack.leapDistance;   // no target: the full distance (escape)
+        Vector3 dir = aim;
+        Enemy target = FindLeapTarget(aim, out float edgeDistance);
+        if (target != null)
+        {
+            Vector3 toTarget = target.transform.position - transform.position;
+            toTarget.y = 0f;
+            if (toTarget.sqrMagnitude > 0.0001f) dir = toTarget.normalized;
+            wanted = Mathf.Min(wanted, edgeDistance);
+        }
+
+        float distance = controller != null ? controller.BeginLeap(dir, wanted) : 0f;
+
+        // Full distance = the ability's own speed; half the distance = twice as fast, and so on.
+        // 0 (enemy already in reach, or a wall) = the cap: a quick hop in place, then the chop.
+        float speedUp = Mathf.Clamp(activeAttack.leapDistance / Mathf.Max(distance, 0.01f),
+                                    1f, Mathf.Max(1f, activeAttack.leapMaxSpeedUp));
+        if (animator != null)
+            animator.SetFloat(AttackSpeedHash, activeAttack.animationSpeed * attackSpeed * speedUp);
+    }
+
+    // Landing: the chop plays at the ability's normal speed again, so it always hits after touchdown.
+    private void LandLeap()
+    {
+        if (leapPhase != LeapPhase.Flying) return;
+        leapPhase = LeapPhase.Done;
+        if (controller != null) controller.FinishLeap();
+        if (animator != null && activeAttack != null)
+            animator.SetFloat(AttackSpeedHash, activeAttack.animationSpeed * attackSpeed);
+    }
+
+    // Interruption / new swing / class switch. Leaves the Animator alone (the new swing sets its own speed).
+    private void CancelLeap()
+    {
+        if (leapPhase == LeapPhase.Flying && controller != null) controller.CancelLeap();
+        leapPhase = LeapPhase.None;
+    }
+
+    // Nearest living enemy inside the aim cone whose EDGE is within leapDistance.
+    // edgeDistance = how far to travel to stand right in front of it.
+    // Later, mouse targeting replaces this with the clicked enemy / ground point.
+    private Enemy FindLeapTarget(Vector3 aim, out float edgeDistance)
+    {
+        edgeDistance = 0f;
+        float selfRadius = CombatSelf != null ? CombatSelf.Radius : 0.5f;
+        float maxDistance = activeAttack.leapDistance;
+
+        Enemy best = null;
+        float bestCentre = float.MaxValue;
+        Collider[] hits = Physics.OverlapSphere(transform.position, maxDistance + selfRadius + 3f, enemyLayers);
+        foreach (Collider c in hits)
+        {
+            Enemy e = c.GetComponent<Enemy>();
+            if (e == null || e.IsDead) continue;
+
+            Vector3 to = e.transform.position - transform.position;
+            to.y = 0f;
+            float centre = to.magnitude;
+            if (centre - e.BodyRadius - selfRadius > maxDistance) continue;   // out of reach
+            if (centre > 0.0001f && Vector3.Angle(aim, to) > activeAttack.leapTargetAngle / 2f) continue;
+
+            if (centre < bestCentre)
+            {
+                best = e;
+                bestCentre = centre;
+            }
+        }
+
+        if (best != null)
+            edgeDistance = Mathf.Max(0f, bestCentre - best.BodyRadius - selfRadius - LeapGap);
+        return best;
     }
 
      // --- called by an Animation Event on the contact frame ---
@@ -498,15 +610,65 @@ public class PlayerAttack : MonoBehaviour
 
     void OnDrawGizmosSelected()
     {
-        if (attackPoint == null) return;
+        if (attackPoint == null)
+        {
+            // equipmentManager is only cached in Start(), so resolve it here for edit mode.
+            EquipmentManager eq = equipmentManager != null ? equipmentManager : GetComponent<EquipmentManager>();
+            AbilityDefinition a = eq != null ? eq.CurrentAttack : null;
 
-        // equipmentManager is only cached in Start(), so resolve it here for edit mode.
-        EquipmentManager eq = equipmentManager != null ? equipmentManager : GetComponent<EquipmentManager>();
-        AbilityDefinition a = eq != null ? eq.CurrentAttack : null;
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawWireSphere(attackPoint.position, a != null ? a.range : 1.5f);
+        }
 
-        Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(attackPoint.position, a != null ? a.range : 1.5f);
+        DrawLeapGizmo();
+
+        
     }
+
+
+    // Leap reach + target cone of the class skill (only if it is a leap).
+    // Circle = an enemy whose EDGE touches it is in reach. Cone = where a target is picked from.
+    private void DrawLeapGizmo()
+    {
+        PlayerClass pc = playerClass != null ? playerClass : GetComponent<PlayerClass>();
+        AbilityDefinition skill = pc != null && pc.Definition != null ? pc.Definition.skill : null;
+        if (skill == null || skill.leapDistance <= 0f) return;
+
+        float selfRadius = CombatSelf != null ? CombatSelf.Radius : 0.5f;
+        float reach = skill.leapDistance + selfRadius;
+        Vector3 centre = transform.position + Vector3.up * 0.05f;
+
+        // Aim like StartLeap: stick / WASD in Play mode, else facing.
+        Vector3 aim = controller != null ? controller.MoveInput : Vector3.zero;
+        aim.y = 0f;
+        if (aim.sqrMagnitude < 0.01f) aim = transform.forward;
+        aim.y = 0f;
+        if (aim.sqrMagnitude < 0.0001f) return;
+        aim.Normalize();
+
+        // Reach circle (Gizmos has no flat circle, so 48 line segments).
+        Gizmos.color = new Color(0f, 1f, 1f, 0.5f);
+        const int segments = 48;
+        Vector3 prev = centre + Vector3.forward * reach;
+        for (int i = 1; i <= segments; i++)
+        {
+            float rad = i * Mathf.PI * 2f / segments;
+            Vector3 next = centre + new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad)) * reach;
+            Gizmos.DrawLine(prev, next);
+            prev = next;
+        }
+
+        // Cone edges + aim line.
+        Gizmos.color = Color.cyan;
+        float half = skill.leapTargetAngle / 2f;
+        Gizmos.DrawLine(centre, centre + Quaternion.Euler(0f, -half, 0f) * aim * reach);
+        Gizmos.DrawLine(centre, centre + Quaternion.Euler(0f,  half, 0f) * aim * reach);
+        Gizmos.DrawLine(centre, centre + aim * reach);
+    }
+
+
+
+    
 }
 
 

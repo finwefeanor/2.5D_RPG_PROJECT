@@ -56,6 +56,16 @@ public class PlayerController : MonoBehaviour
              "request is dropped after this long.")]
     public float takeoffTimeout = 0.6f;
 
+    [Header("Leap (abilities with leapDistance > 0)")]
+    [Tooltip("Height above the feet of the obstacle probe. Walls / rocks taller than this stop the leap.")]
+    public float leapProbeHeight = 1f;
+
+    [Tooltip("Radius of the obstacle probe.")]
+    public float leapProbeRadius = 0.3f;
+
+    [Tooltip("Safety cap on the horizontal speed while following the leap path (m/s).")]
+    public float leapMaxSpeed = 30f;
+
     [Header("Animation (optional)")]
     public Animator animator;           // set by PlayerClass.BindVisual
 
@@ -78,10 +88,23 @@ public class PlayerController : MonoBehaviour
     private bool leftGroundByJump;       // airborne because of a jump (not a fall)
     private float ignoreGroundUntil;     // right after takeoff the probe still touches the floor
 
+    // --- leap (driven by PlayerAttack, see BeginLeap) ---
+    private bool isLeaping;
+    private bool leapFinishing;          // landed: one last step to the end point, then normal movement
+    private Vector3 leapStart;
+    private Vector3 leapDir;
+    private float leapLength;
+    private float leapProgress;          // 0..1 through the airborne window, fed by PlayerAttack
+    private const float MinLeapDistance = 0.3f;   // shorter = chop in place, no travel
+
     public bool IsRunning => isRunning;
     public bool IsGrounded => grounded;
     // True from the jump press until landing. PlayerAttack / PlayerHealth read this.
     public bool IsBusyJumping => jumpPending || !grounded;
+
+    public bool IsLeaping => isLeaping;
+    // Current stick / WASD direction (length 0..1). PlayerAttack aims the leap with it.
+    public Vector3 MoveInput => movementDirection;
 
     static readonly int MoveSpeedHash = Animator.StringToHash("MoveSpeed");
     static readonly int JumpHash = Animator.StringToHash("Jump");
@@ -144,7 +167,8 @@ public class PlayerController : MonoBehaviour
             animator.SetFloat(MoveSpeedHash, speed, speedDampTime, Time.deltaTime);
             // Free / slow-walk attacks: legs run from layer 1 while the upper body swings.
             // Standing still or not attacking: weight 0, the full-body clip plays as before.
-            bool legsRun = playerAttack != null && playerAttack.IsAttacking && realSpeed > 0.1f;
+            // A leap moves fast but the feet are in the air: the full-body clip plays, no running legs.
+            bool legsRun = playerAttack != null && playerAttack.IsAttacking && realSpeed > 0.1f && !isLeaping;
             float w = Mathf.MoveTowards(animator.GetLayerWeight(1), legsRun ? 1f : 0f, Time.deltaTime / 0.1f);
             animator.SetLayerWeight(1, w);
             // Coyote time: a short step off a ledge doesn't flash the falling pose.
@@ -184,10 +208,100 @@ public class PlayerController : MonoBehaviour
         ignoreGroundUntil = Time.time + 0.15f;
     }
 
+    // Called by PlayerAttack at the leap's take-off. Turns to dir, shortens the leap for walls
+    // and missing ground, and returns the distance that will really be travelled (0 = in place).
+    public float BeginLeap(Vector3 dir, float wanted)
+    {
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.0001f) return 0f;
+        dir.Normalize();
+
+        rb.rotation = Quaternion.LookRotation(dir);   // face the leap (and the target) at take-off
+
+        float distance = ClearLeapDistance(dir, wanted);
+        leapFinishing = false;
+        if (distance < MinLeapDistance)
+        {
+            isLeaping = false;
+            return 0f;
+        }
+
+        isLeaping = true;
+        leapStart = rb.position;
+        leapDir = dir;
+        leapLength = distance;
+        leapProgress = 0f;
+        return distance;
+    }
+
+    // PlayerAttack, every animator update inside the window: 0 = take-off, 1 = landing.
+    public void SetLeapProgress(float p)
+    {
+        leapProgress = Mathf.Clamp01(p);
+    }
+
+    // Landing: one more physics step onto the end point, then normal movement takes over.
+    // (Stopping right here would lose the last frame's worth of distance.)
+    public void FinishLeap()
+    {
+        if (!isLeaping) return;
+        leapProgress = 1f;
+        leapFinishing = true;
+    }
+
+    // Interrupted (class switch, swing ended early): stop where we are.
+    public void CancelLeap()
+    {
+        if (!isLeaping) return;
+        isLeaping = false;
+        leapFinishing = false;
+        if (rb != null)
+        {
+            Vector3 v = rb.linearVelocity;
+            rb.linearVelocity = new Vector3(0f, v.y, 0f);
+        }
+    }
+
+    // How far we can leap along dir: stop before walls, and step back until the landing
+    // spot has ground under it (no leaping off the island edge).
+    private float ClearLeapDistance(Vector3 dir, float wanted)
+    {
+        Vector3 origin = rb.position + Vector3.up * leapProbeHeight;
+        if (Physics.SphereCast(origin, leapProbeRadius, dir, out RaycastHit wall, wanted,
+                               groundLayers, QueryTriggerInteraction.Ignore))
+            wanted = Mathf.Max(0f, wall.distance - 0.1f);
+
+        for (float d = wanted; d >= MinLeapDistance; d -= 0.5f)
+        {
+            Vector3 above = rb.position + dir * d + Vector3.up * 3f;
+            if (Physics.Raycast(above, Vector3.down, 6f, groundLayers, QueryTriggerInteraction.Ignore))
+                return d;
+        }
+        return 0f;
+    }
+
     void FixedUpdate()
     {
         UpdateGrounded();
         if (rootMotionActive) return; // let CharacterMotor drive the Rigidbody instead
+
+        if (isLeaping)
+        {
+            // Follow the leap path: the clip's progress says how far along we should be.
+            // Velocity = what reaches that point in one step (capped), so the body arrives
+            // exactly when the clip shows the landing, at any playback speed.
+            Vector3 target = leapStart + leapDir * (leapLength * leapProgress);
+            Vector3 toTarget = target - rb.position;
+            toTarget.y = 0f;
+            Vector3 h = Vector3.ClampMagnitude(toTarget / Time.fixedDeltaTime, leapMaxSpeed);
+
+            Vector3 v = rb.linearVelocity;
+            if (!grounded) v.y += Physics.gravity.y * (gravityMultiplier - 1f) * Time.fixedDeltaTime;
+            rb.linearVelocity = new Vector3(h.x, v.y, h.z);
+
+            if (leapFinishing) isLeaping = false;   // that was the step onto the end point
+            return;
+        }
 
         float moveFactor = playerAttack != null ? playerAttack.MoveFactor : 1f;
 

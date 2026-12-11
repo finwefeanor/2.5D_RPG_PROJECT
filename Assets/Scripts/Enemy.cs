@@ -160,6 +160,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     private bool isAttacking = false;    // set by EnemyAttackState, not by us
     private bool isDead = false;
     public bool IsDead => isDead;        // summons skip corpses (collider lives 2.5 s)
+    public float BodyRadius => bodyRadius;   // the player's leap lands this far from the centre
     private DamageType lastDamageType = DamageType.Physical;   // picks the hurt sound (Hit_A event)
 
     private bool playerDead = false;

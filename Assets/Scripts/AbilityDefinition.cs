@@ -78,7 +78,29 @@ public class AbilityDefinition : ScriptableObject
     [Tooltip("Melee only: radius of the hit sphere around PlayerAttack.attackPoint.")]
     public float range = 1.5f;
 
-    
+    [Header("Leap (skills that travel to the target)")]
+    [Tooltip("Max leap distance in metres. 0 = not a leap. The leap lands next to the nearest " +
+             "enemy inside leapTargetAngle, or goes the full distance when there is none.")]
+    public float leapDistance = 0f;
+
+    [Tooltip("Normalized time where the feet leave the ground (JumpChop: 0.14).")]
+    [Range(0f, 1f)]
+    public float leapFrom = 0.14f;
+
+    [Tooltip("Normalized time where the feet land (JumpChop: 0.52). Keep it before the contact event.")]
+    [Range(0f, 1f)]
+    public float leapTo = 0.52f;
+
+    [Tooltip("The airborne part plays at animationSpeed for a full-distance leap and faster for a " +
+             "shorter one (airtime follows distance). This caps the speed-up, e.g. 3 = at most 3x.")]
+    public float leapMaxSpeedUp = 3f;
+
+    [Tooltip("Full cone (degrees) around the input direction (or facing) in which an enemy " +
+             "becomes the leap target. 90 = 45 deg left / right.")]
+    [Range(0f, 360f)]
+    public float leapTargetAngle = 90f;
+
+
 
     [Header("Combo")]
     [Tooltip("Attack that follows if the player presses again during this swing. " +
