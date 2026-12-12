@@ -1163,6 +1163,7 @@ Cancel and movement windows (normalized time, all after the contact frame):
 | `Tools -> RPG -> Attack Events` | `AttackEventTool` | Pick an FBX + clip, type the contact frame; writes `PlayAttackSound` + `DealAttackDamage` events at that normalized time into the FBX import settings |
 | `Tools -> RPG -> Clip Muscle Edit` | `ClipMuscleEditWindow` + `ClipMusclePreset` | Pick a preset = a **recipe** (source clip, muscle edits, output name, loop mode, attack events + contact time). Previews live on a skeleton in the Scene view (AnimationMode, nothing saved in the scene, root re-based on where the character stands), saves a standalone `.anim` (overwrite keeps the GUID). Loop / root-motion settings come from the source FBX's import settings; `Loop` can force loop on/off. Muscle edits: `value * scale + offset` per frame, "Both sides" = left + right; **Reset to defaults** / **Zero all**. Refuses to save over its own source. Recipes: `Animators/Zombie/ZombieMuscles_*` |
 | `RPG Scene Builder -> Build Zombie Variant + Enemy Colours` | `EnemyVariantBuilder` | Gives each enemy prefab its tinted material (`Materials/Enemies`) and creates / updates `Enemy_2_Zombie` (variant of Enemy_0: sword + cloak off, ZombieAnimationController, starting stats). Safe to run again - but it re-applies its stats over hand-tuned zombie values |
+| `RPG Scene Builder -> Encounter Builder` | `EncounterBuilderWindow` | Enemy mix (prefab + count, default: base / runner / zombie / boss), formation (Cluster / Circle / Line), radius, min spacing, facing, seed. **Place at Scene View centre** = one `Encounter_N` group snapped to the ground and onto the NavMesh (logs how many missed it). Cyan preview circle in the Scene view. Ctrl+Z removes the group. No walls - players can roam / escape |
 
 ---
 
@@ -1368,7 +1369,8 @@ UI
 - [x] Scaling the `PlayerHealthBarCanvas` and `PauseMenuCanvas` (Scale With Screen Size 1280x720).
 - [x] **Inventory grid** (9.4): equipment slots + item grid + details / Equip button; `ShopCanvas` scaling.
 - [ ] Inventory: item icons (`ItemData.icon` is empty on most items - cells show the colour swatch).
-- [ ] Scene builder tool (spawn enemy groups / layouts, beyond `Build MVP Scene`).
+- [x] Encounter Builder (13): enemy groups with one click (mix, formation, radius).
+- [ ] Arena layouts (walls / props around an encounter), saved encounter presets, waves.
 
 Gameplay
 - [x] Damage types: `DamageType` on `AbilityDefinition`, typed hurt sounds (no bone crack on fire).
@@ -1422,6 +1424,7 @@ Content
 | `Enemy` | enemy root | AI: find the nearest `ICombatTarget`, chase (NavMesh), attack, flinch, die, drop gold |
 | `EnemyAttackState` | enemy / summon Animator | Reports attack start / end to the `ICombatAnimationReceiver` |
 | `EnemyHealthBar` | enemy child canvas | World-space HP bar |
+| `EncounterBuilderWindow` | editor | RPG Scene Builder -> Encounter Builder: place enemy groups |
 | `EnemyVariantBuilder` | editor | RPG Scene Builder -> Build Zombie Variant + Enemy Colours |
 | `EquipmentManager` | Player | Equipped items, current attack, class restrictions |
 | `GameEvents` | static | Global event hub |
