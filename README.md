@@ -224,7 +224,7 @@ Player  (prefab: Prefabs/Core/Player)          <- all LOGIC lives here
   EquipmentManager        what is equipped, current attack, class restrictions
   InventoryManager        owned items + gold
   CharacterVisualController  shows equipment on the model
-  InventoryUIController   inventory panel rows
+  InventoryUIController   inventory grid (slots, cells, details)
   ItemDatabase            name -> ItemData lookup (for loading saves)
   SandStamper             leaves a trail in sand (radius 0.3) - section 19
   AttackPoint (child)     centre of the attack hit sphere  
@@ -946,9 +946,21 @@ number of items fits.
 
 ### 9.4 Inventory panel - `InventoryUIController`
 
-On the Player. Tab, the HUD BAG button (`GameEvents.OnInventoryPressed`) or the close button toggles it. One row per owned item: name + `"Equipped"` /
-`"Mage only"` / blank. Clicking a row equips or unequips it. Redraws on `OnInventoryChanged`,
-`OnEquipmentChanged` and `OnPlayerClassChanged`.
+On the Player. Tab, the HUD BAG button (`GameEvents.OnInventoryPressed`) or the X button toggles it.
+Diablo-2 style, wide panel (1500x800 at 1920x1080), built by **`RPG Scene Builder -> Build Inventory
+Grid`** (13); its refs live in `InventoryGridRefs` on `ShopCanvas/InventoryPanel`:
+
+- **Left - equipment**: Head, Weapon (RightHand), Chest, Shield (LeftHand) slots. Empty = slot name.
+- **Right - items**: a scrolling 6-column grid, one `InventoryCellView` per owned item (copied from the
+  inactive `CellTemplate`): icon (or the item's `outfitColor` swatch), name, gold **E** badge when
+  equipped, dark cover when the current class can't use it.
+- **Bottom - details**: name, slot, defense / damage bonus, attack (+ damage type), allowed classes,
+  description; **Equip / Unequip** button ("Mage only" and disabled when the class can't use it).
+  Header: total Defense / Damage from equipment.
+- Tap a cell = select (gold frame). Tap the selected cell again, or the button = equip / unequip.
+  Tapping a filled slot selects its item.
+- Redraws on `OnInventoryChanged`, `OnEquipmentChanged` and `OnPlayerClassChanged`. A selection that
+  is no longer owned is cleared.
 
 ### 9.5 Gold
 
@@ -988,8 +1000,8 @@ On the Player. Tab, the HUD BAG button (`GameEvents.OnInventoryPressed`) or the 
 **Canvas scaling**: HUD = Scale With Screen Size, reference 1080x1920, match 0.5. `PauseMenuCanvas`
 and `PlayerHealthBarCanvas` = Scale With Screen Size, reference **1280x720**, match 0.5 (before:
 Constant Pixel Size, tiny on phones) - about 1.5x on a 1080p screen. Code-built canvases use
-1920x1080, match 0.5. `ShopCanvas` is still Constant Pixel Size (it gets reworked with the inventory
-grid).
+1920x1080, match 0.5. `ShopCanvas` = Scale With Screen Size 1920x1080, match 0.5 (set by Build
+Inventory Grid; the shop panel was laid out for 1920x1080).
 
 **Modal screens and the time scale**: the class picker and the controls screen set
 `Time.timeScale = 0` and restore the EXACT value they found (the controls screen opened from the pause
@@ -1132,7 +1144,8 @@ Cancel and movement windows (normalized time, all after the contact frame):
 |---|---|---|
 | `RPG Scene Builder -> Build MVP Scene` | `MvpSceneBuilder` | Spawns every core prefab into the open scene. Only spawns - never wires (rule 1). The boss variant is not in the list yet |
 | `RPG Scene Builder -> Build Shop UI` / `Clear Shop UI` | `ShopUIBuilder` | One-time generator for a fresh ShopCanvas. **Destroys** the existing one - re-create the prefab afterwards |
-| `RPG Scene Builder -> Make Shop + Inventory Scrollable` | `ScrollablePanelLayout` | Edits `ShopCanvas.prefab`: taller panels, item lists inside a ScrollRect. Safe to run twice |
+| `RPG Scene Builder -> Make Shop + Inventory Scrollable` | `ScrollablePanelLayout` | Edits `ShopCanvas.prefab`: taller shop panel, item list inside a ScrollRect. Safe to run twice (the inventory part is replaced by Build Inventory Grid) |
+| `RPG Scene Builder -> Build Inventory Grid` | `InventoryGridBuilder` | Rebuilds `ShopCanvas/InventoryPanel` as the D2-style grid (9.4) and sets the ShopCanvas scaler to 1920x1080 / 0.5. Safe to run again. Run it again after `Build Shop UI` |
 | `RPG Scene Builder -> Refresh Item Database` | `ItemDatabaseAutoFill` | Fills `ItemDatabase.allItems` with every `ItemData` asset in the project |
 | `RPG Scene Builder -> Clear Save Data` | `SaveMenu` | Deletes the PlayerPrefs save |
 | `RPG Scene Builder -> Build / Clear / Rebuild Scene` | `RPGSceneBuilder` | Old greybox village generator (primitives) |
@@ -1313,7 +1326,6 @@ Claude reviews by cloning the branch - it never pushes to the repo.
   Its NavMesh asset was deleted (two NavMeshSurfaces collecting *All* baked two overlapping NavMeshes
   over the main area too - enemies chased badly until one was removed). Delete the `Ground (1)` object
   and re-bake `Ground`'s surface when the island is worked on again.
-- `ShopCanvas` is Constant Pixel Size (small on phones) - part of the inventory rework.
 
 ---
 
@@ -1343,8 +1355,8 @@ Claude reviews by cloning the branch - it never pushes to the repo.
 UI
 - [x] Controls screen (first start + Pause -> Controls), touch II / BAG buttons (10, 11).
 - [x] Scaling the `PlayerHealthBarCanvas` and `PauseMenuCanvas` (Scale With Screen Size 1280x720).
-- [ ] **Wider inventory**: grid of item cells (icon or colour swatch, name, Equipped badge) instead of
-      one-column rows, a details line for the selected item, bigger panel; `ShopCanvas` scaling.
+- [x] **Inventory grid** (9.4): equipment slots + item grid + details / Equip button; `ShopCanvas` scaling.
+- [ ] Inventory: item icons (`ItemData.icon` is empty on most items - cells show the colour swatch).
 - [ ] Scene builder tool (spawn enemy groups / layouts, beyond `Build MVP Scene`).
 
 Gameplay
@@ -1412,7 +1424,9 @@ Content
 | `HUDMenuButtons` | HUDCanvas | Builds the II (pause) and BAG (inventory) touch buttons |
 | `Interactions` | - | Legacy 2D-era NPC / shopkeeper |
 | `InventoryManager` | Player | Owned items + gold; loads the save |
-| `InventoryUIController` | Player | Inventory panel rows, equip / unequip |
+| `InventoryCellView` | inventory cell / slot | One square: icon or swatch, name, E badge, blocked cover, selection frame |
+| `InventoryGridRefs` | ShopCanvas/InventoryPanel | Refs of the inventory grid (written by Build Inventory Grid) |
+| `InventoryUIController` | Player | Inventory grid: slots, item cells, details, equip / unequip |
 | `ItemData` | asset | One item |
 | `ItemDatabase` | Player | Name -> item lookup for saves |
 | `MusicManager` | GameManager | Looping 2D background music (`Music_Crypt_Loop`, Streaming) |

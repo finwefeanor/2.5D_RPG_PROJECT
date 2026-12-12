@@ -1,32 +1,33 @@
 ﻿// ============================================================
-//  InventoryUIController.cs  —  Assets/Scripts/
-//  Attach to the Player GameObject (alongside InventoryManager
-//  and EquipmentManager) OR to the InventoryPanel itself —
-//  either works, just needs references wired in the Inspector.
+//  InventoryUIController.cs  -  Assets/Scripts/
+//  Lives on the GameManager / UI side; finds the player through
+//  GameManager.Instance.Player and the panel through ShopUIRefs.
 //
-//  Generates one row per owned item at runtime, same pattern
-//  as ShopManager.GenerateItemButtons(). Each row's button
-//  either Equips or Unequips the item depending on whether
-//  it's currently equipped in its slot.
+//  Diablo-2 style inventory (layout built by
+//  RPG Scene Builder -> Build Inventory Grid, refs in InventoryGridRefs):
+//    - left: equipment slots (Head, Weapon, Chest, Shield)
+//    - right: a grid with one cell per owned item
+//    - bottom: details of the selected item + Equip / Unequip
+//  Tap / click a cell = select it. Tap the selected cell again
+//  (or press the button) = equip / unequip.
+//  Opens with Tab and the HUD BAG button (GameEvents.InventoryPressed).
 // ============================================================
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
-using UnityEngine.UI;
 
 public class InventoryUIController : MonoBehaviour
 {
-    [Header("References")]
+    [Header("References (found at Start)")]
     public InventoryManager inventoryManager;
     public EquipmentManager equipmentManager;
+    public GameObject panel;
 
-    [Header("UI — assign in Inspector")]
-    public GameObject panel;               // the whole InventoryPanel, toggled on/off
-    public Transform rowContainer;        // content parent inside the ScrollView
-    public GameObject rowPrefab;           // InventoryRowPrefab (duplicated from ItemButtonPrefab)
+    private InventoryGridRefs refs;
+    private readonly List<GameObject> spawnedCells = new List<GameObject>();
+    private ItemData selected;
 
-    private List<GameObject> _spawnedRows = new List<GameObject>();
-
-        void Start()
+    void Start()
     {
         var playerRefs = GameManager.Instance != null ? GameManager.Instance.Player : null;
         if (playerRefs == null)
@@ -43,20 +44,21 @@ public class InventoryUIController : MonoBehaviour
             Debug.LogError("InventoryUIController: no ShopCanvas in scene.", this);
             return;
         }
-        panel        = ui.inventoryPanel;
-        rowContainer = ui.inventoryRowContainer;
-        rowPrefab    = ui.inventoryRowPrefab;
+        panel = ui.inventoryPanel;
+        refs = panel != null ? panel.GetComponent<InventoryGridRefs>() : null;
+        if (refs == null)
+        {
+            Debug.LogError("InventoryUIController: InventoryPanel has no InventoryGridRefs - run " +
+                           "RPG Scene Builder -> Build Inventory Grid.", this);
+            return;
+        }
 
         if (equipmentManager != null)
             equipmentManager.OnEquipmentChanged += RefreshInventoryUI;
 
-            if (ui.inventoryCloseButton != null)
-        {
-            ui.inventoryCloseButton.onClick.RemoveAllListeners();
-            ui.inventoryCloseButton.onClick.AddListener(TogglePanel);
-        }
-
-        if (panel != null) panel.SetActive(false);
+        WireButtons();
+        if (refs.cellTemplate != null) refs.cellTemplate.gameObject.SetActive(false);
+        panel.SetActive(false);
 
         RefreshInventoryUI();
     }
@@ -75,18 +77,17 @@ public class InventoryUIController : MonoBehaviour
         GameEvents.OnInventoryPressed   -= TogglePanel;
     }
 
-    // "Mage only" labels depend on the class - redraw after a switch.
-    private void HandleClassChanged(CharacterClassDefinition _) => RefreshInventoryUI();
-
     void OnDestroy()
     {
         if (equipmentManager != null)
             equipmentManager.OnEquipmentChanged -= RefreshInventoryUI;
     }
 
+    // "Mage only" covers depend on the class - redraw after a switch.
+    private void HandleClassChanged(CharacterClassDefinition _) => RefreshInventoryUI();
+
     void Update()
     {
-        // Toggle panel open/close — swap key if it collides with something else
         if (Input.GetKeyDown(KeyCode.Tab))
             TogglePanel();
     }
@@ -96,63 +97,174 @@ public class InventoryUIController : MonoBehaviour
         if (panel == null) return;
         bool nowOpen = !panel.activeSelf;
         panel.SetActive(nowOpen);
-        if (nowOpen) RefreshInventoryUI(); // catch any changes made while closed
+        if (nowOpen) RefreshInventoryUI();   // catch any changes made while closed
     }
 
-    // ── Row generation ────────────────────────────────────────
+    private void WireButtons()
+    {
+        if (refs.closeButton != null)
+        {
+            refs.closeButton.onClick.RemoveAllListeners();
+            refs.closeButton.onClick.AddListener(TogglePanel);
+        }
+        if (refs.actionButton != null)
+        {
+            refs.actionButton.onClick.RemoveAllListeners();
+            refs.actionButton.onClick.AddListener(OnActionPressed);
+        }
+        WireSlot(refs.headSlot,   EquipSlot.Head);
+        WireSlot(refs.chestSlot,  EquipSlot.Chest);
+        WireSlot(refs.weaponSlot, EquipSlot.RightHand);
+        WireSlot(refs.shieldSlot, EquipSlot.LeftHand);
+    }
+
+    private void WireSlot(InventoryCellView view, EquipSlot slot)
+    {
+        if (view == null || view.button == null) return;
+        view.button.onClick.RemoveAllListeners();
+        view.button.onClick.AddListener(() => OnCellClicked(equipmentManager != null ? equipmentManager.GetEquipped(slot) : null));
+    }
+
+    // -- Drawing -----------------------------------------------
 
     public void RefreshInventoryUI()
     {
-        if (rowContainer == null || rowPrefab == null || inventoryManager == null)
-            return;
+        if (refs == null || inventoryManager == null) return;
 
-        foreach (var row in _spawnedRows)
-            if (row != null) Destroy(row);
-        _spawnedRows.Clear();
+        // The selection may have been sold / removed meanwhile.
+        if (selected != null && !Owns(selected)) selected = null;
 
-        foreach (var item in inventoryManager.OwnedItems)
+        foreach (GameObject cell in spawnedCells)
+            if (cell != null) Destroy(cell);
+        spawnedCells.Clear();
+
+        if (refs.cellTemplate != null && refs.gridContent != null)
         {
-            var rowGO = Instantiate(rowPrefab, rowContainer);
-            rowGO.SetActive(true);
-
-            var labels = rowGO.GetComponentsInChildren<Text>();
-            if (labels.Length >= 1) labels[0].text = item.itemName;
-
-            bool isEquipped = equipmentManager != null &&
-                               equipmentManager.GetEquipped(item.slot) == item;
-
-            bool canUse = equipmentManager == null || equipmentManager.CanUse(item);
-
-            if (labels.Length >= 2)
-                labels[1].text = isEquipped ? "Equipped" : (canUse ? "" : item.AllowedClassNames() + " only");
-
-            var swatch = rowGO.transform.Find("Swatch");
-            if (swatch != null)
+            foreach (ItemData item in inventoryManager.OwnedItems)
             {
-                var img = swatch.GetComponent<Image>();
-                if (img != null) img.color = item.outfitColor;
-            }
+                InventoryCellView view = Instantiate(refs.cellTemplate, refs.gridContent);
+                view.gameObject.SetActive(true);
+                view.name = "Cell_" + item.itemName;
+                view.Show(item, IsEquipped(item), CanUse(item), item == selected);
 
-            var button = rowGO.GetComponent<Button>();
-            if (button != null)
-            {
-                var capturedItem = item;
-                var capturedEquipped = isEquipped;
-                button.onClick.RemoveAllListeners();
-                button.onClick.AddListener(() => OnRowClicked(capturedItem, capturedEquipped));
+                ItemData captured = item;
+                if (view.button != null)
+                {
+                    view.button.onClick.RemoveAllListeners();
+                    view.button.onClick.AddListener(() => OnCellClicked(captured));
+                }
+                spawnedCells.Add(view.gameObject);
             }
+        }
 
-            _spawnedRows.Add(rowGO);
+        ShowSlot(refs.headSlot,   EquipSlot.Head,      "Head");
+        ShowSlot(refs.chestSlot,  EquipSlot.Chest,     "Chest");
+        ShowSlot(refs.weaponSlot, EquipSlot.RightHand, "Weapon");
+        ShowSlot(refs.shieldSlot, EquipSlot.LeftHand,  "Shield");
+
+        ShowDetails();
+        ShowStats();
+    }
+
+    private void ShowSlot(InventoryCellView view, EquipSlot slot, string emptyText)
+    {
+        if (view == null) return;
+        ItemData item = equipmentManager != null ? equipmentManager.GetEquipped(slot) : null;
+        view.Show(item, false, true, item != null && item == selected, emptyText);
+    }
+
+    private void ShowDetails()
+    {
+        if (refs.detailsTitle != null)
+            refs.detailsTitle.text = selected != null ? selected.itemName : "Select an item";
+
+        if (refs.detailsBody != null)
+            refs.detailsBody.text = selected != null ? Describe(selected) : "Tap an item to see it. Tap it again to equip.";
+
+        if (refs.actionButton == null) return;
+        refs.actionButton.gameObject.SetActive(selected != null && selected.slot != EquipSlot.None);
+        if (selected == null) return;
+
+        bool equipped = IsEquipped(selected);
+        bool canUse = CanUse(selected);
+        refs.actionButton.interactable = equipped || canUse;
+        if (refs.actionLabel != null)
+            refs.actionLabel.text = equipped ? "Unequip" : (canUse ? "Equip" : selected.AllowedClassNames() + " only");
+    }
+
+    private void ShowStats()
+    {
+        if (refs.statsText == null || equipmentManager == null) return;
+        refs.statsText.text = "Defense +" + equipmentManager.GetTotalDefense() +
+                              "    Damage +" + equipmentManager.GetTotalDamageBonus();
+    }
+
+    private static string Describe(ItemData item)
+    {
+        var sb = new StringBuilder();
+        sb.Append(SlotName(item.slot));
+        if (item.defenseBonus != 0) sb.Append("   Defense +").Append(item.defenseBonus);
+        if (item.damageBonus != 0)  sb.Append("   Damage +").Append(item.damageBonus);
+        if (item.attack != null)
+        {
+            sb.Append("   Attack: ").Append(PrettyName(item.attack.name));
+            if (item.attack.damageType != DamageType.Physical) sb.Append(" (").Append(item.attack.damageType).Append(")");
+        }
+        sb.Append("\nClasses: ").Append(item.AllowedClassNames());
+        if (!string.IsNullOrEmpty(item.description)) sb.Append("\n").Append(item.description);
+        return sb.ToString();
+    }
+
+    private static string SlotName(EquipSlot slot)
+    {
+        switch (slot)
+        {
+            case EquipSlot.Head:      return "Head";
+            case EquipSlot.Chest:     return "Chest";
+            case EquipSlot.RightHand: return "Weapon";
+            case EquipSlot.LeftHand:  return "Shield";
+            default:                  return "Not equippable";
         }
     }
 
-    void OnRowClicked(ItemData item, bool wasEquipped)
-    {
-        if (wasEquipped)
-            equipmentManager.Unequip(item.slot);
-        else
-            inventoryManager.EquipOwnedItem(item);
+    // "Attack_Staff_Fireball" -> "Staff Fireball"
+    private static string PrettyName(string assetName) =>
+        assetName.Replace("Attack_", "").Replace("Ranged_", "").Replace("_", " ");
 
+    // -- Input -------------------------------------------------
+
+    private void OnCellClicked(ItemData item)
+    {
+        if (item == null) return;                 // empty slot
+        if (item == selected) ToggleEquip(item);  // second tap = equip / unequip
+        else selected = item;
         RefreshInventoryUI();
+    }
+
+    private void OnActionPressed()
+    {
+        if (selected != null) ToggleEquip(selected);
+        RefreshInventoryUI();
+    }
+
+    private void ToggleEquip(ItemData item)
+    {
+        if (item.slot == EquipSlot.None || equipmentManager == null) return;
+        if (IsEquipped(item)) equipmentManager.Unequip(item.slot);
+        else if (CanUse(item)) inventoryManager.EquipOwnedItem(item);
+    }
+
+    // -- Helpers -----------------------------------------------
+
+    private bool IsEquipped(ItemData item) =>
+        equipmentManager != null && item != null && equipmentManager.GetEquipped(item.slot) == item;
+
+    private bool CanUse(ItemData item) => equipmentManager == null || equipmentManager.CanUse(item);
+
+    private bool Owns(ItemData item)
+    {
+        foreach (ItemData owned in inventoryManager.OwnedItems)
+            if (owned == item) return true;
+        return false;
     }
 }
