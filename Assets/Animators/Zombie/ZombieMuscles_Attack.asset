@@ -12,6 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 08b29c2c71cd4817ae1a2c23f602d1e4, type: 3}
   m_Name: ZombieMuscles_Attack
   m_EditorClassIdentifier: Assembly-CSharp-Editor::ClipMusclePreset
+  sourceClip: {fileID: 7499313430951911929, guid: dd6dad98cbf7faa47bf4b9ca9934b001, type: 3}
+  outputName: Zombie_Attack
+  loop: 0
+  writeAttackEvents: 1
+  contactTime: 0.696
   edits:
   - muscle: Left Arm Down-Up
     bothSides: 1

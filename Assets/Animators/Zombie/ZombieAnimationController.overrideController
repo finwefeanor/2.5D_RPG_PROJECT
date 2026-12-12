@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ZombieAnimationController
+  m_Controller: {fileID: 9100000, guid: 41febb999a89bc64dbaa0c7d5448b813, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 3174661419259135242, guid: 58f11dfb1bfc6f24cbe581b28a0af42b, type: 3}
+    m_OverrideClip: {fileID: 7400000, guid: d14dab609f9d0004a957db8d32ddc781, type: 2}
+  - m_OriginalClip: {fileID: 345275505875579249, guid: 2cf45e2c39988d341a0b5190bb77457f, type: 3}
+    m_OverrideClip: {fileID: 7400000, guid: ab66a27617bb31d42b5dbe38a35ed78c, type: 2}
+  - m_OriginalClip: {fileID: -8653722278162725603, guid: dd6dad98cbf7faa47bf4b9ca9934b001, type: 3}
+    m_OverrideClip: {fileID: 7400000, guid: 33f8b534f8e7d774e9aa5eb90bd24abd, type: 2}
+  - m_OriginalClip: {fileID: -929289162156707164, guid: dd6dad98cbf7faa47bf4b9ca9934b001, type: 3}
+    m_OverrideClip: {fileID: 7400000, guid: 33f8b534f8e7d774e9aa5eb90bd24abd, type: 2}
+  - m_OriginalClip: {fileID: 5034251128425565466, guid: dd6dad98cbf7faa47bf4b9ca9934b001, type: 3}
+    m_OverrideClip: {fileID: 7400000, guid: 33f8b534f8e7d774e9aa5eb90bd24abd, type: 2}

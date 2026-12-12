@@ -3489,6 +3489,76 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 633438065228327503, guid: af18841a7bbe8534895cbf5fca60f1a0, type: 3}
   m_PrefabInstance: {fileID: 592200906}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &625930823
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 2279455529738902273, guid: 5b253873ea622aa41aa73dc27ec327be, type: 3}
+      propertyPath: m_Name
+      value: Enemy_2_Zombie
+      objectReference: {fileID: 0}
+    - target: {fileID: 2279455529738902302, guid: 5b253873ea622aa41aa73dc27ec327be, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -7.277515
+      objectReference: {fileID: 0}
+    - target: {fileID: 2279455529738902302, guid: 5b253873ea622aa41aa73dc27ec327be, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.0000001672463
+      objectReference: {fileID: 0}
+    - target: {fileID: 2279455529738902302, guid: 5b253873ea622aa41aa73dc27ec327be, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -58.817696
+      objectReference: {fileID: 0}
+    - target: {fileID: 2279455529738902302, guid: 5b253873ea622aa41aa73dc27ec327be, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2279455529738902302, guid: 5b253873ea622aa41aa73dc27ec327be, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2279455529738902302, guid: 5b253873ea622aa41aa73dc27ec327be, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2279455529738902302, guid: 5b253873ea622aa41aa73dc27ec327be, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2279455529738902302, guid: 5b253873ea622aa41aa73dc27ec327be, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2279455529738902302, guid: 5b253873ea622aa41aa73dc27ec327be, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: -180
+      objectReference: {fileID: 0}
+    - target: {fileID: 2279455529738902302, guid: 5b253873ea622aa41aa73dc27ec327be, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2279455530539335944, guid: 5b253873ea622aa41aa73dc27ec327be, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6735054036833589050, guid: 5b253873ea622aa41aa73dc27ec327be, type: 3}
+      propertyPath: m_WarningMessage
+      value: "\nBinding warning: Some generic clip(s) animate transforms that are
+        already bound by a Humanoid avatar. These transforms can only be changed
+        by Humanoid clips.\n\tTransform 'upperarm.l'\n\tTransform 'upperleg.l'\n\tTransform
+        'upperleg.r'\n\tTransform 'hips'\n\tTransform 'upperarm.r'\n\tTransform 'lowerarm.r'\n\tTransform
+        'upperarm.l'\n\tTransform 'chest'\n\tTransform 'lowerarm.l'\n\tTransform
+        'lowerleg.r'\n\tand more ...\n\tFrom animation clip 'Running_A'"
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 5b253873ea622aa41aa73dc27ec327be, type: 3}
 --- !u!1001 &669245104
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11501,3 +11571,4 @@ SceneRoots:
   - {fileID: 419485152}
   - {fileID: 1861629083}
   - {fileID: 1748378632}
+  - {fileID: 625930823}

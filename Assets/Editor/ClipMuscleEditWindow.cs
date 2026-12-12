@@ -5,25 +5,22 @@ using UnityEditor;
 using UnityEngine;
 
 // Tools -> RPG -> Clip Muscle Edit
-// Copies a Humanoid clip (e.g. one inside a KayKit FBX), changes its muscle curves
-// (value * scale + offset, from a ClipMusclePreset), previews the result live on a
-// skeleton in the Scene view, and saves it as a standalone .anim.
-// Saving over an existing .anim keeps its GUID, so controllers using it stay linked.
-// The preview uses AnimationMode: nothing in the scene is changed, the pose snaps back
-// on Stop Preview, when the window closes, or when Play mode starts.
+// Pick a ClipMusclePreset (a recipe: source clip + muscle edits + output name + loop + attack
+// events). The window copies the source Humanoid clip, changes its muscle curves
+// (value * scale + offset), previews the result live on a skeleton in the Scene view, and
+// saves it as a standalone .anim.
+// - Loop / root-motion settings are copied from the source FBX's import settings.
+// - Saving over an existing .anim keeps its GUID, so controllers using it stay linked.
+// - The preview uses AnimationMode: nothing in the scene is changed, the pose snaps back
+//   on Stop Preview, when the window closes, or when Play mode starts.
 public class ClipMuscleEditWindow : EditorWindow
 {
     private const string AttackSound = "PlayAttackSound";
     private const string AttackDamage = "DealAttackDamage";
 
-
-    [SerializeField] private AnimationClip sourceClip;
     [SerializeField] private ClipMusclePreset preset;
     [SerializeField] private GameObject previewTarget;
     [SerializeField] private string outputFolder = "Assets/Animators/Zombie";
-    [SerializeField] private string outputName = "Zombie_Walk";
-    [SerializeField] private bool writeAttackEvents;
-    [SerializeField] private float contactTime = 0.43f;   // normalized, like the Attack Events tool
 
     private float previewTime;            // seconds into the clip
     private bool playing;
@@ -34,8 +31,12 @@ public class ClipMuscleEditWindow : EditorWindow
     private Vector2 scroll;
     private Vector3 previewStartPos;      // where the character stood before the preview began
     private Quaternion previewStartRot;
+    private bool resetRequested;          // buttons that change the asset directly run after Apply
+    private bool zeroRequested;
 
     private static string[] muscleNames;
+
+    private AnimationClip Source => preset != null ? preset.sourceClip : null;
 
     [MenuItem("Tools/RPG/Clip Muscle Edit")]
     private static void Open() => GetWindow<ClipMuscleEditWindow>("Clip Muscle Edit");
@@ -92,21 +93,33 @@ public class ClipMuscleEditWindow : EditorWindow
         if (EditorApplication.isPlayingOrWillChangePlaymode)
             EditorGUILayout.HelpBox("Preview works in Edit mode only.", MessageType.Info);
 
-        DrawSourceAndPreset();
-        EditorGUILayout.Space();
-        DrawPreviewTarget();
-        EditorGUILayout.Space();
-        DrawMuscleEdits();
-        EditorGUILayout.Space();
-        DrawTimeline();
-        EditorGUILayout.Space();
-        DrawAttackEvents();
-        EditorGUILayout.Space();
-        DrawSave();
+        DrawPresetField();
+        if (preset != null)
+        {
+            if (presetObject == null || presetObject.targetObject != preset)
+                presetObject = new SerializedObject(preset);
+            presetObject.Update();
+
+            DrawRecipe();
+            EditorGUILayout.Space();
+            DrawPreviewTarget();
+            EditorGUILayout.Space();
+            DrawMuscleEdits();
+            EditorGUILayout.Space();
+            DrawAttackEvents();
+
+            if (presetObject.ApplyModifiedProperties()) dirty = true;   // also records Undo
+            ApplyDirectRequests();
+
+            EditorGUILayout.Space();
+            DrawTimeline();
+            EditorGUILayout.Space();
+            DrawSave();
+        }
 
         EditorGUILayout.EndScrollView();
 
-        if (dirty && sourceClip != null)
+        if (dirty && Source != null)
         {
             dirty = false;
             if (previewClip == null)
@@ -117,38 +130,59 @@ public class ClipMuscleEditWindow : EditorWindow
         }
     }
 
-    private void DrawSourceAndPreset()
+    private void DrawPresetField()
     {
-        EditorGUILayout.LabelField("Clip", EditorStyles.boldLabel);
-        EditorGUI.BeginChangeCheck();
-        sourceClip = (AnimationClip)EditorGUILayout.ObjectField(
-            new GUIContent("Source clip", "A Humanoid clip, e.g. Skeletons_Walking inside its FBX (expand the FBX in the Project window)."),
-            sourceClip, typeof(AnimationClip), false);
+        EditorGUILayout.LabelField("Preset (recipe)", EditorStyles.boldLabel);
         ClipMusclePreset newPreset = (ClipMusclePreset)EditorGUILayout.ObjectField(
-            new GUIContent("Preset", "The muscle edits. Create one with Create -> RPG -> Clip Muscle Preset."),
+            new GUIContent("Preset", "One preset per generated clip, e.g. ZombieMuscles_Walk. " +
+                                     "Create one with Create -> RPG -> Clip Muscle Preset."),
             preset, typeof(ClipMusclePreset), false);
         if (newPreset != preset)
         {
             preset = newPreset;
             presetObject = null;
+            previewTime = 0f;
+            dirty = true;
         }
-        if (EditorGUI.EndChangeCheck()) dirty = true;
-
-        if (sourceClip != null && !sourceClip.isHumanMotion)
-            EditorGUILayout.HelpBox("This clip is not Humanoid - it has no muscle curves to edit.", MessageType.Warning);
+        if (preset == null)
+            EditorGUILayout.HelpBox("Pick a preset, e.g. Assets/Animators/Zombie/ZombieMuscles_Walk.", MessageType.Info);
     }
+
+    private void DrawRecipe()
+    {
+        EditorGUILayout.PropertyField(presetObject.FindProperty("sourceClip"),
+            new GUIContent("Source clip", "The ORIGINAL clip, e.g. Skeletons_Walking inside its FBX."));
+        EditorGUILayout.PropertyField(presetObject.FindProperty("outputName"), new GUIContent("Output name"));
+        EditorGUILayout.PropertyField(presetObject.FindProperty("loop"), new GUIContent("Loop"));
+
+        AnimationClip src = Source;
+        if (src != null && !src.isHumanMotion)
+            EditorGUILayout.HelpBox("This clip is not Humanoid - it has no muscle curves to edit.", MessageType.Warning);
+        if (src != null && AssetDatabase.GetAssetPath(src).EndsWith(".anim"))
+            EditorGUILayout.HelpBox("The source is a standalone .anim. If it was made with this tool, its muscle " +
+                                    "edits get applied a second time - use the original FBX clip.", MessageType.Warning);
+        if (src != null)
+        {
+            AnimationClipSettings s = SourceSettings(src);
+            EditorGUILayout.LabelField("Source", Mathf.RoundToInt(src.length * src.frameRate) + " frames, loop " +
+                                       (s.loopTime ? "on" : "off") + ", root locked: rot " + YesNo(s.loopBlendOrientation) +
+                                       " / Y " + YesNo(s.loopBlendPositionY) + " / XZ " + YesNo(s.loopBlendPositionXZ),
+                                       EditorStyles.miniLabel);
+        }
+    }
+
+    private static string YesNo(bool b) => b ? "yes" : "no";
 
     private void DrawPreviewTarget()
     {
         EditorGUILayout.LabelField("Preview", EditorStyles.boldLabel);
         EditorGUILayout.BeginHorizontal();
-        EditorGUI.BeginChangeCheck();
         GameObject newTarget = (GameObject)EditorGUILayout.ObjectField(
-            new GUIContent("Preview on", "Any Humanoid character in the open scene, e.g. a skeleton enemy."),
+            new GUIContent("Preview on", "Any Humanoid character in the open scene, e.g. a skeleton model."),
             previewTarget, typeof(GameObject), true);
         if (GUILayout.Button("Use Selection", GUILayout.Width(100)) && Selection.activeGameObject != null)
             newTarget = Selection.activeGameObject;
-        if (EditorGUI.EndChangeCheck() || newTarget != previewTarget)
+        if (newTarget != previewTarget)
         {
             StopPreview();               // put the old target back first
             previewTarget = newTarget;
@@ -163,17 +197,6 @@ public class ClipMuscleEditWindow : EditorWindow
     private void DrawMuscleEdits()
     {
         EditorGUILayout.LabelField("Muscle edits  (value * scale + offset)", EditorStyles.boldLabel);
-        if (preset == null)
-        {
-            EditorGUILayout.HelpBox("Assign a preset (e.g. Assets/Animators/Zombie/ZombieMuscles).", MessageType.Info);
-            return;
-        }
-        EditorGUILayout.HelpBox("Sliders change the preset asset. Use one preset per clip " +
-                                "(e.g. ZombieMuscles_Walk / _Idle / _Claw).", MessageType.None);
-
-        if (presetObject == null || presetObject.targetObject != preset)
-            presetObject = new SerializedObject(preset);
-        presetObject.Update();
 
         SerializedProperty edits = presetObject.FindProperty("edits");
         string[] names = MuscleNames;
@@ -213,42 +236,67 @@ public class ClipMuscleEditWindow : EditorWindow
             added.FindPropertyRelative("scale").floatValue = 1f;
         }
 
-        if (presetObject.ApplyModifiedProperties()) dirty = true;   // also records Undo
-
-        // These two change the asset directly, so they run AFTER the SerializedObject is applied
-        // (otherwise ApplyModifiedProperties would write the old slider values back over them).
         EditorGUILayout.BeginHorizontal();
-        if (GUILayout.Button(new GUIContent("Reset to defaults", "The zombie baseline from ClipMusclePreset.Reset().")))
-        {
-            Undo.RecordObject(preset, "Reset Muscle Preset");
-            preset.Reset();
-            AfterDirectPresetChange();
-        }
+        if (GUILayout.Button(new GUIContent("Reset to defaults", "The zombie baseline from ClipMusclePreset.ResetEdits().")))
+            resetRequested = true;
         if (GUILayout.Button(new GUIContent("Zero all", "Offset 0 / scale 1 on every row = the original clip.")))
+            zeroRequested = true;
+        EditorGUILayout.EndHorizontal();
+    }
+
+    // These change the asset directly, so they run AFTER the SerializedObject is applied
+    // (otherwise ApplyModifiedProperties would write the old slider values back over them).
+    private void ApplyDirectRequests()
+    {
+        if (!resetRequested && !zeroRequested) return;
+
+        Undo.RecordObject(preset, resetRequested ? "Reset Muscle Preset" : "Zero Muscle Preset");
+        if (resetRequested)
         {
-            Undo.RecordObject(preset, "Zero Muscle Preset");
+            preset.ResetEdits();
+        }
+        else
+        {
             foreach (ClipMusclePreset.MuscleEdit e in preset.edits)
             {
                 e.offset = 0f;
                 e.scale = 1f;
             }
-            AfterDirectPresetChange();
         }
-        EditorGUILayout.EndHorizontal();
-    }
-
-    private void AfterDirectPresetChange()
-    {
+        resetRequested = false;
+        zeroRequested = false;
         EditorUtility.SetDirty(preset);
         presetObject.Update();
         dirty = true;
     }
 
+    private void DrawAttackEvents()
+    {
+        EditorGUILayout.LabelField("Attack events", EditorStyles.boldLabel);
+        AnimationClip src = Source;
+        string current = src == null ? "-" : string.Join(", ",
+            AnimationUtility.GetAnimationEvents(src)
+                .Select(e => e.functionName + " @ " + (e.time / Mathf.Max(0.01f, src.length)).ToString("F2")));
+        EditorGUILayout.LabelField("Source events (copied)", string.IsNullOrEmpty(current) ? "none" : current);
+
+        SerializedProperty write = presetObject.FindProperty("writeAttackEvents");
+        EditorGUILayout.PropertyField(write, new GUIContent("Write attack events",
+            "Replace PlayAttackSound + DealAttackDamage with one pair at the contact time."));
+        if (write.boolValue)
+        {
+            SerializedProperty contact = presetObject.FindProperty("contactTime");
+            EditorGUILayout.PropertyField(contact, new GUIContent("Contact (normalized)"));
+            if (src != null && GUILayout.Button("Contact = current preview time"))
+                contact.floatValue = Mathf.Clamp01(previewTime / Mathf.Max(0.01f, src.length));
+        }
+    }
+
     private void DrawTimeline()
     {
-        if (sourceClip == null) return;
-        float length = Mathf.Max(0.01f, sourceClip.length);
-        int frames = Mathf.Max(1, Mathf.RoundToInt(length * sourceClip.frameRate));
+        AnimationClip src = Source;
+        if (src == null) return;
+        float length = Mathf.Max(0.01f, src.length);
+        int frames = Mathf.Max(1, Mathf.RoundToInt(length * src.frameRate));
 
         EditorGUILayout.BeginHorizontal();
         if (GUILayout.Button(playing ? "Pause" : "Play", GUILayout.Width(60)))
@@ -271,46 +319,24 @@ public class ClipMuscleEditWindow : EditorWindow
         if (GUILayout.Button("Stop Preview (restore the pose)")) StopPreview();
     }
 
-    private void DrawAttackEvents()
-    {
-        EditorGUILayout.LabelField("Attack events", EditorStyles.boldLabel);
-        string current = sourceClip == null ? "-" : string.Join(", ",
-            AnimationUtility.GetAnimationEvents(sourceClip)
-                .Select(e => e.functionName + " @ " + (e.time / Mathf.Max(0.01f, sourceClip.length)).ToString("F2")));
-        EditorGUILayout.LabelField("Source events (copied)", string.IsNullOrEmpty(current) ? "none" : current);
-
-        EditorGUI.BeginChangeCheck();
-        writeAttackEvents = EditorGUILayout.Toggle(
-            new GUIContent("Write attack events", "Replace PlayAttackSound + DealAttackDamage with one pair at the contact time."),
-            writeAttackEvents);
-        if (writeAttackEvents)
-        {
-            contactTime = EditorGUILayout.Slider(new GUIContent("Contact (normalized)"), contactTime, 0f, 1f);
-            if (GUILayout.Button("Contact = current preview time"))
-                contactTime = sourceClip != null ? previewTime / Mathf.Max(0.01f, sourceClip.length) : contactTime;
-        }
-        if (EditorGUI.EndChangeCheck()) dirty = true;
-    }
-
     private void DrawSave()
     {
         EditorGUILayout.LabelField("Save", EditorStyles.boldLabel);
         outputFolder = EditorGUILayout.TextField("Folder", outputFolder);
-        outputName = EditorGUILayout.TextField("Name", outputName);
 
+        string outputName = preset.outputName;
         string path = OutputPath();
         bool exists = AssetDatabase.LoadAssetAtPath<AnimationClip>(path) != null;
-        string sourcePath = sourceClip != null ? AssetDatabase.GetAssetPath(sourceClip) : "";
+        string sourcePath = Source != null ? AssetDatabase.GetAssetPath(Source) : "";
         bool overwritesSource = sourcePath == path;
 
+        if (string.IsNullOrEmpty(outputName))
+            EditorGUILayout.HelpBox("Set the Output name in the recipe.", MessageType.Info);
         if (overwritesSource)
             EditorGUILayout.HelpBox("The source clip IS the output clip. Pick the original clip " +
                                     "(e.g. Skeletons_Walking inside its FBX) as the source.", MessageType.Error);
-        else if (sourcePath.EndsWith(".anim"))
-            EditorGUILayout.HelpBox("The source is a standalone .anim. If it was made with this tool, " +
-                                    "its muscle edits get applied a second time.", MessageType.Warning);
 
-        GUI.enabled = sourceClip != null && !string.IsNullOrEmpty(outputName) &&
+        GUI.enabled = Source != null && !string.IsNullOrEmpty(outputName) &&
                       outputFolder.StartsWith("Assets") && !overwritesSource;
         if (GUILayout.Button(exists ? "Save (overwrite " + outputName + ".anim)" : "Save as " + outputName + ".anim"))
             Save();
@@ -339,7 +365,6 @@ public class ClipMuscleEditWindow : EditorWindow
             previewStartRot = t.rotation;
             AnimationMode.StartAnimationMode();
         }
-
 
         AnimationMode.BeginSampling();
         AnimationMode.SampleAnimationClip(anim.gameObject, previewClip, previewTime);
@@ -378,45 +403,74 @@ public class ClipMuscleEditWindow : EditorWindow
 
     // ---------------------------------------------------------------- clip building
 
+    // Loop / root-motion settings. For a clip inside an FBX they live in the FBX import
+    // settings (ModelImporterClipAnimation), not in the clip, so read them from there.
+    private static AnimationClipSettings SourceSettings(AnimationClip src)
+    {
+        AnimationClipSettings s = AnimationUtility.GetAnimationClipSettings(src);
+        ModelImporter importer = AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(src)) as ModelImporter;
+        if (importer == null) return s;
+
+        ModelImporterClipAnimation[] clips = importer.clipAnimations;
+        if (clips == null || clips.Length == 0) clips = importer.defaultClipAnimations;
+        ModelImporterClipAnimation c = clips.FirstOrDefault(x => x.name == src.name);
+        if (c == null) return s;
+
+        s.loopTime = c.loopTime;
+        s.loopBlend = c.loopPose;
+        s.loopBlendOrientation = c.lockRootRotation;
+        s.loopBlendPositionY = c.lockRootHeightY;
+        s.loopBlendPositionXZ = c.lockRootPositionXZ;
+        s.keepOriginalOrientation = c.keepOriginalOrientation;
+        s.keepOriginalPositionY = c.keepOriginalPositionY;
+        s.keepOriginalPositionXZ = c.keepOriginalPositionXZ;
+        s.heightFromFeet = c.heightFromFeet;
+        s.mirror = c.mirror;
+        s.cycleOffset = c.cycleOffset;
+        s.orientationOffsetY = c.rotationOffset;
+        s.level = c.heightOffset;
+        return s;
+    }
+
     // Writes source curves + muscle edits + settings + events into clip (replacing its content).
     private void FillClip(AnimationClip clip)
     {
+        AnimationClip src = Source;
+
         // Read EVERYTHING from the source first: if source and target were the same clip,
         // clearing first would wipe the data we are about to read.
-        float length = Mathf.Max(0.01f, sourceClip.length);
-        float frameRate = sourceClip.frameRate;
-        List<EditorCurveBinding> bindings = AnimationUtility.GetCurveBindings(sourceClip).ToList();
-        List<AnimationCurve> curves = bindings.Select(b => AnimationUtility.GetEditorCurve(sourceClip, b)).ToList();
-        AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(sourceClip);
-        List<AnimationEvent> events = AnimationUtility.GetAnimationEvents(sourceClip).ToList();
+        float length = Mathf.Max(0.01f, src.length);
+        float frameRate = src.frameRate;
+        List<EditorCurveBinding> bindings = AnimationUtility.GetCurveBindings(src).ToList();
+        List<AnimationCurve> curves = bindings.Select(b => AnimationUtility.GetEditorCurve(src, b)).ToList();
+        AnimationClipSettings settings = SourceSettings(src);
+        List<AnimationEvent> events = AnimationUtility.GetAnimationEvents(src).ToList();
 
         // Now remove whatever the target had (null curve = remove).
         EditorCurveBinding[] old = AnimationUtility.GetCurveBindings(clip);
         if (old.Length > 0) AnimationUtility.SetEditorCurves(clip, old, new AnimationCurve[old.Length]);
 
-        if (preset != null)
+        foreach (ClipMusclePreset.MuscleEdit edit in preset.edits)
         {
-            foreach (ClipMusclePreset.MuscleEdit edit in preset.edits)
-            {
-                if (edit == null || string.IsNullOrEmpty(edit.muscle)) continue;
-                ApplyEdit(edit.muscle, edit, bindings, curves, length);
-                string other = Counterpart(edit.muscle);
-                if (edit.bothSides && other != null) ApplyEdit(other, edit, bindings, curves, length);
-            }
+            if (edit == null || string.IsNullOrEmpty(edit.muscle)) continue;
+            ApplyEdit(edit.muscle, edit, bindings, curves, length);
+            string other = Counterpart(edit.muscle);
+            if (edit.bothSides && other != null) ApplyEdit(other, edit, bindings, curves, length);
         }
 
         clip.frameRate = frameRate;
         AnimationUtility.SetEditorCurves(clip, bindings.ToArray(), curves.ToArray());
 
-        // Loop / root motion settings come from the source clip (its FBX import settings).
         settings.startTime = 0f;
         settings.stopTime = length;
+        if (preset.loop == ClipMusclePreset.LoopMode.Loop) settings.loopTime = true;
+        else if (preset.loop == ClipMusclePreset.LoopMode.NoLoop) settings.loopTime = false;
         AnimationUtility.SetAnimationClipSettings(clip, settings);
 
-        if (writeAttackEvents)
+        if (preset.writeAttackEvents)
         {
             events.RemoveAll(e => e.functionName == AttackSound || e.functionName == AttackDamage);
-            float t = Mathf.Clamp01(contactTime) * length;   // AnimationClip events are in seconds
+            float t = Mathf.Clamp01(preset.contactTime) * length;   // AnimationClip events are in seconds
             events.Add(new AnimationEvent { functionName = AttackSound, time = t });
             events.Add(new AnimationEvent { functionName = AttackDamage, time = t });
         }
@@ -458,7 +512,7 @@ public class ClipMuscleEditWindow : EditorWindow
 
     // ---------------------------------------------------------------- saving
 
-    private string OutputPath() => outputFolder.TrimEnd('/') + "/" + outputName + ".anim";
+    private string OutputPath() => outputFolder.TrimEnd('/') + "/" + preset.outputName + ".anim";
 
     private void Save()
     {
@@ -473,14 +527,14 @@ public class ClipMuscleEditWindow : EditorWindow
         }
         else
         {
-            AnimationClip clip = new AnimationClip { name = outputName };
+            AnimationClip clip = new AnimationClip { name = preset.outputName };
             FillClip(clip);
             AssetDatabase.CreateAsset(clip, path);
         }
 
         AssetDatabase.SaveAssets();
         EditorGUIUtility.PingObject(AssetDatabase.LoadAssetAtPath<AnimationClip>(path));
-        Debug.Log("Clip Muscle Edit: saved " + path);
+        Debug.Log("Clip Muscle Edit: saved " + path + " from " + Source.name + " (" + preset.name + ")");
     }
 
     private static void EnsureFolder(string folder)

@@ -8,6 +8,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 379667321448942075, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: aa7fac56c46c4e57971b3978e31c72e6, type: 2}
+    - target: {fileID: 430314639713374680, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: aa7fac56c46c4e57971b3978e31c72e6, type: 2}
     - target: {fileID: 2110713012232207241, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
       propertyPath: hitAngle
       value: 270
@@ -108,6 +116,30 @@ PrefabInstance:
       propertyPath: m_Name
       value: Enemy_0_with_sword_Boss_Variant
       objectReference: {fileID: 0}
+    - target: {fileID: 2834642540797806669, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: aa7fac56c46c4e57971b3978e31c72e6, type: 2}
+    - target: {fileID: 3453487932577968222, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: aa7fac56c46c4e57971b3978e31c72e6, type: 2}
+    - target: {fileID: 3473121449378216697, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: aa7fac56c46c4e57971b3978e31c72e6, type: 2}
+    - target: {fileID: 5486594167673076759, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: aa7fac56c46c4e57971b3978e31c72e6, type: 2}
+    - target: {fileID: 6347804376359362931, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: aa7fac56c46c4e57971b3978e31c72e6, type: 2}
+    - target: {fileID: 7238154136845978420, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: aa7fac56c46c4e57971b3978e31c72e6, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

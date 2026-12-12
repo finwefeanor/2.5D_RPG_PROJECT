@@ -2,13 +2,21 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// Muscle edits used by Tools -> RPG -> Clip Muscle Edit (ClipMuscleEditWindow).
-// One preset can be applied to several clips (walk, idle, attack) so they share the same
-// look - e.g. ZombieMuscles: arms forward + hunched back.
+// A RECIPE for Tools -> RPG -> Clip Muscle Edit (ClipMuscleEditWindow):
+// source clip + muscle edits + output settings. One preset = one generated clip,
+// e.g. ZombieMuscles_Walk = Skeletons_Walking + zombie arms -> Zombie_Walk.anim.
+// Picking the preset in the window fills in everything, so re-saving a clip later is one click.
 // Editor-only: the game uses the generated .anim files, never this asset.
 [CreateAssetMenu(menuName = "RPG/Clip Muscle Preset", fileName = "ClipMusclePreset")]
 public class ClipMusclePreset : ScriptableObject
 {
+    public enum LoopMode
+    {
+        FromSource,   // the source clip's own setting (FBX import settings)
+        Loop,         // always loop (e.g. an idle made from a non-looping clip)
+        NoLoop        // never loop
+    }
+
     [Serializable]
     public class MuscleEdit
     {
@@ -25,13 +33,36 @@ public class ClipMusclePreset : ScriptableObject
         public float scale = 1f;
     }
 
+    [Header("Recipe")]
+    [Tooltip("The ORIGINAL clip (e.g. Skeletons_Walking inside its FBX). Never a clip made by this tool.")]
+    public AnimationClip sourceClip;
+
+    [Tooltip("File name of the generated clip, without .anim (e.g. Zombie_Walk).")]
+    public string outputName = "";
+
+    [Tooltip("FromSource = the FBX clip's Loop Time. Loop / NoLoop override it.")]
+    public LoopMode loop = LoopMode.FromSource;
+
+    [Tooltip("Replace PlayAttackSound + DealAttackDamage with one pair at contactTime.")]
+    public bool writeAttackEvents;
+
+    [Tooltip("Normalized time (0..1) of the hit, like the Attack Events tool.")]
+    [Range(0f, 1f)]
+    public float contactTime = 0.43f;
+
+    [Header("Muscle edits")]
     public List<MuscleEdit> edits = new List<MuscleEdit>();
 
-
-    // Default zombie look (tuned on Zombie_Walk). Unity calls Reset() when the asset is created
-    // (Create -> RPG -> Clip Muscle Preset) and from the Inspector's Reset menu; the
-    // Clip Muscle Edit window calls it from its "Reset to defaults" button.
+    // Unity calls Reset() when the asset is created (Create -> RPG -> Clip Muscle Preset)
+    // and from the Inspector's Reset menu.
     public void Reset()
+    {
+        ResetEdits();
+    }
+
+    // Default zombie look (tuned on Zombie_Walk). The window's "Reset to defaults" button
+    // calls this; it leaves the recipe (source / output / events) alone.
+    public void ResetEdits()
     {
         edits = new List<MuscleEdit>
         {

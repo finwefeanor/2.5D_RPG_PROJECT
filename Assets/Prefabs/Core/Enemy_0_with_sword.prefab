@@ -150,20 +150,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &6593170357832929403
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2110713012232207252}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fc7a43e4a81e456f8eec724bca53202d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SandStamper
-  radius: 0.3
-  strength: 1
 --- !u!4 &2110713012232207243
 Transform:
   m_ObjectHideFlags: 0
@@ -228,6 +214,8 @@ MonoBehaviour:
     m_Bits: 576
   retargetInterval: 0.3
   loseTargetMargin: 2
+  aggroChaseRange: 12
+  aggroMemory: 4
   goldReward: 5
   goldPickupPrefab: {fileID: 5936751999796041709, guid: af18841a7bbe8534895cbf5fca60f1a0, type: 3}
   animator: {fileID: 6890284235173722031}
@@ -242,6 +230,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 7152ed0dd1c4405aaa3b0544459e90d5, type: 3}
   - {fileID: 8300000, guid: 7093e0fc98224dff8f57e3b314af264c, type: 3}
   getHitPitchVariation: 0.1
+  elementalHitClips: []
   dieClips:
   - {fileID: 8300000, guid: 0da9c70b844ac2048bcbae87b6da404d, type: 3}
   - {fileID: 8300000, guid: a054905c636645c6b39c192b63caa3b2, type: 3}
@@ -584,6 +573,20 @@ NavMeshAgent:
   m_BaseOffset: 0
   m_WalkableMask: 4294967295
   m_ObstacleAvoidanceType: 4
+--- !u!114 &6593170357832929403
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2110713012232207252}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc7a43e4a81e456f8eec724bca53202d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SandStamper
+  radius: 0.3
+  strength: 1
 --- !u!1 &2110713012338873699
 GameObject:
   m_ObjectHideFlags: 0
@@ -1436,31 +1439,39 @@ PrefabInstance:
     - target: {fileID: -8380783556237360187, guid: 0947bbd647ecfde46803655f0dc26404, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: a49ce60aebab124e9b4a0ab7d4f184ce, type: 2}
+      objectReference: {fileID: 2100000, guid: c96a7a5da0a549819c6c59e59b96ba6d, type: 2}
     - target: {fileID: -6838469388590892448, guid: 0947bbd647ecfde46803655f0dc26404, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: a49ce60aebab124e9b4a0ab7d4f184ce, type: 2}
+      objectReference: {fileID: 2100000, guid: c96a7a5da0a549819c6c59e59b96ba6d, type: 2}
     - target: {fileID: -4408481997133810135, guid: 0947bbd647ecfde46803655f0dc26404, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: a49ce60aebab124e9b4a0ab7d4f184ce, type: 2}
+      objectReference: {fileID: 2100000, guid: c96a7a5da0a549819c6c59e59b96ba6d, type: 2}
     - target: {fileID: -2962718905970087091, guid: 0947bbd647ecfde46803655f0dc26404, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: a49ce60aebab124e9b4a0ab7d4f184ce, type: 2}
+      objectReference: {fileID: 2100000, guid: c96a7a5da0a549819c6c59e59b96ba6d, type: 2}
     - target: {fileID: -1547348769253965558, guid: 0947bbd647ecfde46803655f0dc26404, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: a49ce60aebab124e9b4a0ab7d4f184ce, type: 2}
+      objectReference: {fileID: 2100000, guid: c96a7a5da0a549819c6c59e59b96ba6d, type: 2}
     - target: {fileID: 796407376638139366, guid: 0947bbd647ecfde46803655f0dc26404, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: a49ce60aebab124e9b4a0ab7d4f184ce, type: 2}
+      objectReference: {fileID: 2100000, guid: c96a7a5da0a549819c6c59e59b96ba6d, type: 2}
     - target: {fileID: 919132149155446097, guid: 0947bbd647ecfde46803655f0dc26404, type: 3}
       propertyPath: m_Name
       value: Skeleton_Minion
       objectReference: {fileID: 0}
+    - target: {fileID: 3000256035407954547, guid: 0947bbd647ecfde46803655f0dc26404, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c96a7a5da0a549819c6c59e59b96ba6d, type: 2}
+    - target: {fileID: 4523480060844978375, guid: 0947bbd647ecfde46803655f0dc26404, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c96a7a5da0a549819c6c59e59b96ba6d, type: 2}
     - target: {fileID: 5866666021909216657, guid: 0947bbd647ecfde46803655f0dc26404, type: 3}
       propertyPath: m_Controller
       value: 

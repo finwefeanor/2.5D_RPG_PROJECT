@@ -84,10 +84,13 @@ Assets/
   Animators/          MageAnimationController (shared by ALL player visuals) + LegsMask (Avatar Mask),
                       EnemyAnimationController (+ EnemyRunnerAnimationController override),
                       SummonAnimationController (Mage's summoned skeletons),
-                      Zombie/ (ZombieMuscles preset + Zombie_* clips made with Clip Muscle Edit)
+                      Zombie/ (ZombieMuscles_Walk / _Idle / _Attack recipes, Zombie_* clips made with
+                      Clip Muscle Edit, ZombieAnimationController override)
   Shaders/            Sand.shader (RPG/Sand) + SandMat, SandStamp.shader + M_SandStamp (trail painting),
                       SG_Sand.shadergraph (first attempt, unused - see 19)
   PlayerNoFriction.physicMaterial   on the player capsule (no sticking to walls)
+  Materials/Enemies/  Enemy_Base / _Runner / _Boss / _Zombie _Mat: tinted copies of SkeletonMat1, one per
+                      enemy type (8.5). Summons keep SkeletonMat1
   Audio and Sounds/   every clip (wav / ogg / mp3). Bone_Hit_* / Bone_Death_* / Player_Hurt_* are
                       generated (section 8.6)
   Prefabs/
@@ -290,6 +293,11 @@ is the only file that changes.
   `airControl`, plus extra gravity. `MoveFactor` 0 also stops the turning (a rooted swing keeps facing
   its target).
 - `rootMotionActive` makes it skip movement (only used by the legacy `CharacterMotor`).
+- **Leap** (7.9): while `isLeaping`, `FixedUpdate` ignores input and moves the body along the leap
+  path (`leapStart + leapDir * distance * progress`, progress fed by `PlayerAttack`). `BeginLeap` turns
+  to the target and shortens the leap for walls (SphereCast at `leapProbeHeight`) and for missing
+  ground (down-rays, steps back 0.5 m). The legs layer stays off during the leap. `MoveInput` exposes
+  the stick / WASD direction for aiming.
 
 How much the player may move during an attack is decided by `PlayerAttack.attackMovement` and the
 ability's `moveWhileAttacking` (7.8). Attack clips use *Bake Into Pose* so the clip itself doesn't move
@@ -417,6 +425,10 @@ every skeleton sharing the KayKit material.
 | `damageMultiplier` | x `PlayerAttack.baseAttackDamage` |
 | `damageType` | `Physical` / `Fire` / `Ice` / `Poison` (`DamageType` enum). Passed with every hit; the enemy picks its hurt sound by it (8.6). Fireball = Fire, everything else Physical. Later: hit VFX, resistances |
 | `range` | Melee only: radius of the hit sphere around `AttackPoint` |
+| `leapDistance` | Leap only (7.9): max travel in metres. 0 = not a leap |
+| `leapFrom` / `leapTo` | Leap only: normalized take-off / landing times in the clip (JumpChop 0.14 / 0.52) |
+| `leapMaxSpeedUp` | Leap only: cap on how much faster the airborne part plays for a short leap (3) |
+| `leapTargetAngle` | Leap only: full cone (deg) around the aim in which an enemy becomes the target (90) |
 | `delivery` | What the contact-frame event does. `Melee` = hit sphere + front arc (`PlayerAttack.meleeHitAngle`). `Projectile` = spawns `projectilePrefab` at `FirePoint`. `Summon` = `PlayerSummons.Spawn` (7.7) |
 | `summonPrefab` | Summon only: prefab with a `Summon` component |
 | `summonCount` | Summon only: how many appear per cast |
@@ -596,7 +608,7 @@ it can't fire later by surprise.
 - `ResetAttackState` (class switch) clears the cooldown; `SkillButtonUI` resets its overlay on
   `OnPlayerClassChanged`.
 - Skill assets are separate from weapon attacks: `Skill_Leap` uses the JumpChop clip (AttackIndex 1)
-  with its own damage (1.8), range (2) and cooldown (6 s). The Axe has its own overhead
+  with its own damage (1.8), range (2), cooldown (3 s) and a 6 m leap (7.9). The Axe has its own overhead
   `Attack_1H_Chop` (AttackIndex 5), so the jump chop is Barbarian-only.
 - Later: a skill list per class + which one is on right-click (F1-F4), weapon-type requirements, mana.
 
@@ -693,6 +705,35 @@ as the default for now (it looks right with the legs layer). The rooted modes st
 - `cancelFrom` (queued attack cuts the clip) and `moveCancelFrom` (movement cuts the clip) are
   separate on purpose: walking away may be allowed earlier than chaining the next swing.
 - A dodge / evade is not planned for now (only needed if a rooted mode becomes the default).
+
+---
+
+### 7.9 Leap (abilities with `leapDistance` > 0)
+
+D2-style Leap Attack: the leap length comes from the situation, the airtime follows the length,
+and the chop always lands after touchdown.
+
+- **Clock**: the clip's normalized time (`swingTime`, from `PlayerAttackState`). `leapFrom` = take-off,
+  `leapTo` = landing - measured from the JumpChop hips curve (frames ~5.5 and ~21 of 40). No seconds and
+  no clip lengths in code, so it works at any `animationSpeed`.
+- **Take-off** (`PlayerAttack.StartLeap`, when `swingTime` reaches `leapFrom`):
+  - aim = stick / WASD direction, else facing;
+  - target = nearest living enemy inside `leapTargetAngle` whose EDGE is within `leapDistance`
+    (`FindLeapTarget`); land `LeapGap` (0.1 m) in front of it. No target = the full distance (escape);
+  - `PlayerController.BeginLeap` turns to the direction and shortens it for walls / missing ground;
+  - the airborne part plays faster for a short leap:
+    `AttackSpeed = animationSpeed * attackSpeed * clamp(leapDistance / distance, 1, leapMaxSpeedUp)`.
+    Full distance ~0.53 s in the air, 3 m twice as fast, an adjacent enemy = a quick hop in place.
+- **Flight**: every animator update `SetLeapProgress(InverseLerp(leapFrom, leapTo, swingTime))`;
+  the controller follows the path with a capped velocity (`leapMaxSpeed`). The Rigidbody stays on the
+  ground - the clip's own arc lifts the model.
+- **Landing** (`swingTime >= leapTo`): `AttackSpeed` back to normal, `FinishLeap` (one last physics step
+  onto the end point). The contact event (0.576) then deals the damage.
+- Cancelled by a new swing, the chain ending early, or a class switch (`CancelLeap`).
+- Scene-view gizmo (`DrawLeapGizmo`, Player selected): faint circle = reach (edge to edge), cyan
+  lines = target cone and aim.
+- Later: mouse targeting (clicked enemy / ground point = the wanted distance), improved leap through
+  progression (phase B), a Game-view indicator.
 
 ---
 
@@ -805,12 +846,23 @@ event, not `GameEvents`) and billboards toward the camera in `LateUpdate`.
 | `Enemy_0_with_sword` | - | Walking_B (speed 1) | 500 (prefab, testing value) | 3 | Slice, dmg 2, recovery 0.4 | detectRange 3.5, gold 5 |
 | `Enemy_0_with_sword_Boss_Variant` | variant | Walking_B | 150 | 2.6 | recovery 0.7, dmg 4, hitAngle 270 | scale 2, neverFlinch |
 | `Enemy_1_Runner` | variant | **Running_A** (`moveClipSpeed` 3.3) | 20 | 4.2 | `attackAnimSpeed` 1.3, recovery 0.15 | detectRange 7, flinchImmunity 0.8, gold 8 |
+| `Enemy_2_Zombie` | variant | **Zombie_Walk** (`moveClipSpeed` 0.7) | 60 | 0.9 | Zombie_Attack (double claw), dmg 3, recovery 0.9 | no sword, no cloak, turnSpeed 200, detectRange 5, gold 6 |
 
 The runner is a Prefab Variant (inherits every fix to the base) whose Animator uses
 **`EnemyRunnerAnimationController`** - an *Animator Override Controller* of EnemyAnimationController
 that swaps only Walking_B -> Running_A. States, parameters and `EnemyAttackState` stay shared.
 `moveSpeed` 4.2 is just under the slowest class (Barbarian 4.6), so the player can still outrun it.
 Running_B (~5 m/s, measured roughly) is the faster option, but its clip has Loop Time off.
+
+**Zombie**: Prefab Variant made by `RPG Scene Builder -> Build Zombie Variant + Enemy Colours` (13).
+Its Animator uses **`ZombieAnimationController`** (override of EnemyAnimationController): Walking_B ->
+Zombie_Walk, Idle_B -> Zombie_Idle, all three attack states -> Zombie_Attack (Dualwield_Chop with
+the zombie muscles, contact at 0.70 = the second claw). The clips come from the Clip Muscle Edit
+recipes in `Animators/Zombie` (13). Bone sounds for now.
+
+**Colours**: every enemy type has its own tinted body material (`Materials/Enemies`): base white,
+runner pale yellow, boss dark red, zombie green. Set by the same builder; change the colour on the
+material, not on the prefab.
 
 Clip speeds were measured from the FBX: the planted foot's backward speed during ground contact.
 Walking_B ~1.1, Running_A ~3.4, Skeletons_Walking ~0.7 m/s.
@@ -1032,7 +1084,7 @@ Class skills: Barbarian = `Skill_Leap`; Mage = `Ranged_Magic_Summon`; Rogue = no
 | Ranged_Bow_Release | 20 | 1.0 | 1.0 | Projectile: speed 15, range 15 | none |
 | Attack_Staff_Fireball (Mage_Staff) | 30 | 1.0 | 1.2 | Projectile: speed 12, range 14, damage type **Fire** | none |
 | Ranged_Magic_Summon (Mage skill) | 31 | 1.0 | 0.4 (per skeleton hit, no item bonus) | Summon: 2 per cast, 20 s, max 4, spacing 3 | none. Cooldown currently 0 (testing; planned 12 s, animationSpeed 1.5) |
-| Skill_Leap (Barbarian skill) | 1 | 1.0 | 1.8 | 2.0 | none. Cooldown **3 s**, displayName Leap, JumpChop sounds |
+| Skill_Leap (Barbarian skill) | 1 | 1.0 | 1.8 | 2.0 | none. Cooldown **3 s**, displayName Leap, JumpChop sounds. **Leap 6 m**, window 0.14-0.52, speed-up cap 3, cone 90 (7.9) |
 
 Cancel and movement windows (normalized time, all after the contact frame):
 
@@ -1085,7 +1137,8 @@ Cancel and movement windows (normalized time, all after the contact frame):
 | `RPG Scene Builder -> Clear Save Data` | `SaveMenu` | Deletes the PlayerPrefs save |
 | `RPG Scene Builder -> Build / Clear / Rebuild Scene` | `RPGSceneBuilder` | Old greybox village generator (primitives) |
 | `Tools -> RPG -> Attack Events` | `AttackEventTool` | Pick an FBX + clip, type the contact frame; writes `PlayAttackSound` + `DealAttackDamage` events at that normalized time into the FBX import settings |
-| `Tools -> RPG -> Clip Muscle Edit` | `ClipMuscleEditWindow` + `ClipMusclePreset` | Copies a Humanoid clip, applies muscle edits from a preset (`value * scale + offset`, "Both sides" = left + right), previews live on a skeleton in the Scene view (AnimationMode, nothing saved in the scene), saves a standalone `.anim` (overwrite keeps the GUID). Optional `PlayAttackSound` + `DealAttackDamage` at a contact time. Used for the zombie clips |
+| `Tools -> RPG -> Clip Muscle Edit` | `ClipMuscleEditWindow` + `ClipMusclePreset` | Pick a preset = a **recipe** (source clip, muscle edits, output name, loop mode, attack events + contact time). Previews live on a skeleton in the Scene view (AnimationMode, nothing saved in the scene, root re-based on where the character stands), saves a standalone `.anim` (overwrite keeps the GUID). Loop / root-motion settings come from the source FBX's import settings; `Loop` can force loop on/off. Muscle edits: `value * scale + offset` per frame, "Both sides" = left + right; **Reset to defaults** / **Zero all**. Refuses to save over its own source. Recipes: `Animators/Zombie/ZombieMuscles_*` |
+| `RPG Scene Builder -> Build Zombie Variant + Enemy Colours` | `EnemyVariantBuilder` | Gives each enemy prefab its tinted material (`Materials/Enemies`) and creates / updates `Enemy_2_Zombie` (variant of Enemy_0: sword + cloak off, ZombieAnimationController, starting stats). Safe to run again - but it re-applies its stats over hand-tuned zombie values |
 
 ---
 
@@ -1303,7 +1356,9 @@ Gameplay
 - [ ] Blade: a faster chop-style strike (the Axe's non-jump Chop reads better than a horizontal
       slice). The Blade combo is Slice -> SliceDiagonal -> Stab today; e.g. use the Chop clip as a
       Blade combo step with a higher `animationSpeed`.
+- [x] Leap with distance (7.9): auto-target in a cone, airtime follows distance, walls / edges safe.
 - [ ] Leap distance / height scaling through the progression system (phase B).
+- [ ] Game-view indicators (leap reach / target), sword trails.
 - [ ] Per-class hurt voices (`hurtClips` on `CharacterClassDefinition`) once there are recordings.
 - [ ] Base enemy walk: slow skeleton (`moveSpeed` ~1.6 + `moveClipSpeed` 1.1), Running_A, or a
       walk/run blend (16).
@@ -1311,9 +1366,9 @@ Gameplay
 - [x] Player foot sliding (5.3, 7.2). `attackMovement` = `Free` (7.8). Dodge / evade: not needed now.
 
 Content
-- [ ] Zombie enemy (skeleton model, own colour): `Zombie_Walk` / `Zombie_Idle` / `Zombie_Claw`
-      (Dualwield_Chop) made with Clip Muscle Edit + `ZombieMuscles`; later D2-style voice (attack /
-      idle groans, hit, death) and a Fire entry in `elementalHitClips`.
+- [x] Zombie enemy (8.5): Enemy_2_Zombie, Zombie_Walk / _Idle / _Attack, own colour; all enemy types
+      tinted.
+- [ ] Zombie voice (attack / idle groans, hit, death) and a Fire entry in `elementalHitClips`.
 - [ ] Zombie bite / head-butt attack: the head lean at the end of `Melee_Dualwield_Attack_Slice`.
 - [ ] VFX: ice damage, different fire damages, a summon effect (skeletons rising from the ground,
       timed with Skeletons_Awaken_Floor).
@@ -1337,13 +1392,14 @@ Content
 | `CharacterVisualController` | Player | Shows equipment on the current model |
 | `ClassSelectMenu` | GameManager | Class picker screen (built in code) |
 | `ClipMuscleEditWindow` | editor | Tools -> RPG -> Clip Muscle Edit: muscle-edited copies of Humanoid clips, live preview |
-| `ClipMusclePreset` | asset (editor) | List of muscle edits (muscle, both sides, offset, scale) shared by several clips |
+| `ClipMusclePreset` | asset (editor) | Recipe for one generated clip: source clip, muscle edits, output name, loop, attack events |
 | `ControlsHelpMenu` | GameManager | Controls screen built in code; first start + Pause -> Controls |
 | `DamageType` | - | Enum Physical / Fire / Ice / Poison, set on `AbilityDefinition` |
 | `DebugInventoryTester` | - | Legacy test keys |
 | `Enemy` | enemy root | AI: find the nearest `ICombatTarget`, chase (NavMesh), attack, flinch, die, drop gold |
 | `EnemyAttackState` | enemy / summon Animator | Reports attack start / end to the `ICombatAnimationReceiver` |
 | `EnemyHealthBar` | enemy child canvas | World-space HP bar |
+| `EnemyVariantBuilder` | editor | RPG Scene Builder -> Build Zombie Variant + Enemy Colours |
 | `EquipmentManager` | Player | Equipped items, current attack, class restrictions |
 | `GameEvents` | static | Global event hub |
 | `GameManager` | GameManager | Singleton; holds `Player` (`PlayerRefs`) |

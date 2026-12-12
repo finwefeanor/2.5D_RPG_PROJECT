@@ -38,7 +38,7 @@ MonoBehaviour:
   cancelFrom: 0.7
   moveCancelFrom: 0.7
   displayName: Leap
-  cooldown: 0
+  cooldown: 3
   swingSounds:
   - {fileID: 8300000, guid: b8939a6714f84799a8383f26fad1915a, type: 3}
   - {fileID: 8300000, guid: 770f06579c5f4f9cb17f717f249dac1f, type: 3}
