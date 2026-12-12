@@ -77,13 +77,14 @@ prefabs. The ground needs a `NavMeshSurface` and a baked NavMesh for enemies to 
 ```
 Assets/
   Scripts/            runtime code (all MonoBehaviours, ScriptableObjects, static classes)
-  Editor/             editor-only tools (menu items, builders, AttackEventTool)
+  Editor/             editor-only tools (menu items, builders, AttackEventTool, ClipMuscleEditWindow)
   Data_Abilities/     AbilityDefinition assets   (Unarmed_Punch, Attack_1H_Slice, ...)
   Data_Classes/       CharacterClassDefinition assets (Class_Mage, Class_Barbarian, Class_Rogue)
   Data_Items/         ItemData assets            (Axe, Blade, Shield, Hat_For_Mage, ...)
   Animators/          MageAnimationController (shared by ALL player visuals) + LegsMask (Avatar Mask),
                       EnemyAnimationController (+ EnemyRunnerAnimationController override),
-                      SummonAnimationController (Mage's summoned skeletons)
+                      SummonAnimationController (Mage's summoned skeletons),
+                      Zombie/ (ZombieMuscles preset + Zombie_* clips made with Clip Muscle Edit)
   Shaders/            Sand.shader (RPG/Sand) + SandMat, SandStamp.shader + M_SandStamp (trail painting),
                       SG_Sand.shadergraph (first attempt, unused - see 19)
   PlayerNoFriction.physicMaterial   on the player capsule (no sticking to walls)
@@ -1084,6 +1085,7 @@ Cancel and movement windows (normalized time, all after the contact frame):
 | `RPG Scene Builder -> Clear Save Data` | `SaveMenu` | Deletes the PlayerPrefs save |
 | `RPG Scene Builder -> Build / Clear / Rebuild Scene` | `RPGSceneBuilder` | Old greybox village generator (primitives) |
 | `Tools -> RPG -> Attack Events` | `AttackEventTool` | Pick an FBX + clip, type the contact frame; writes `PlayAttackSound` + `DealAttackDamage` events at that normalized time into the FBX import settings |
+| `Tools -> RPG -> Clip Muscle Edit` | `ClipMuscleEditWindow` + `ClipMusclePreset` | Copies a Humanoid clip, applies muscle edits from a preset (`value * scale + offset`, "Both sides" = left + right), previews live on a skeleton in the Scene view (AnimationMode, nothing saved in the scene), saves a standalone `.anim` (overwrite keeps the GUID). Optional `PlayAttackSound` + `DealAttackDamage` at a contact time. Used for the zombie clips |
 
 ---
 
@@ -1309,8 +1311,10 @@ Gameplay
 - [x] Player foot sliding (5.3, 7.2). `attackMovement` = `Free` (7.8). Dodge / evade: not needed now.
 
 Content
-- [ ] Zombie enemy (KayKit model, D2-style voice: attack / idle groans, 6 hit, 4 death sounds, a Fire
-      entry in `elementalHitClips`).
+- [ ] Zombie enemy (skeleton model, own colour): `Zombie_Walk` / `Zombie_Idle` / `Zombie_Claw`
+      (Dualwield_Chop) made with Clip Muscle Edit + `ZombieMuscles`; later D2-style voice (attack /
+      idle groans, hit, death) and a Fire entry in `elementalHitClips`.
+- [ ] Zombie bite / head-butt attack: the head lean at the end of `Melee_Dualwield_Attack_Slice`.
 - [ ] VFX: ice damage, different fire damages, a summon effect (skeletons rising from the ground,
       timed with Skeletons_Awaken_Floor).
 - [ ] Sand island (19): delete `Ground (1)`, re-bake, sharper trails (smaller ground or 2048 map),
@@ -1332,6 +1336,8 @@ Content
 | `CharacterVisual` | player visual root | Refs inside the model: animator, sockets, head / chest pieces |
 | `CharacterVisualController` | Player | Shows equipment on the current model |
 | `ClassSelectMenu` | GameManager | Class picker screen (built in code) |
+| `ClipMuscleEditWindow` | editor | Tools -> RPG -> Clip Muscle Edit: muscle-edited copies of Humanoid clips, live preview |
+| `ClipMusclePreset` | asset (editor) | List of muscle edits (muscle, both sides, offset, scale) shared by several clips |
 | `ControlsHelpMenu` | GameManager | Controls screen built in code; first start + Pause -> Controls |
 | `DamageType` | - | Enum Physical / Fire / Ice / Poison, set on `AbilityDefinition` |
 | `DebugInventoryTester` | - | Legacy test keys |

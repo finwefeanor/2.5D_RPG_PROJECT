@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 08b29c2c71cd4817ae1a2c23f602d1e4, type: 3}
+  m_Name: ZombieMuscles_Idle
+  m_EditorClassIdentifier: Assembly-CSharp-Editor::ClipMusclePreset
+  edits:
+  - muscle: Left Arm Down-Up
+    bothSides: 1
+    offset: -0.38
+    scale: 1
+  - muscle: Left Arm Front-Back
+    bothSides: 1
+    offset: -0.68
+    scale: 1
+  - muscle: Left Forearm Stretch
+    bothSides: 1
+    offset: 0.52
+    scale: 1
+  - muscle: Spine Front-Back
+    bothSides: 0
+    offset: 0.1
+    scale: 3
+  - muscle: Head Nod Down-Up
+    bothSides: 0
+    offset: -0.99
+    scale: 1.19
