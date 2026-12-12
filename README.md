@@ -94,7 +94,7 @@ Assets/
   Audio and Sounds/   every clip (wav / ogg / mp3). Bone_Hit_* / Bone_Death_* / Player_Hurt_* are
                       generated (section 8.6)
   Prefabs/
-    |VFX/ | | | | | | VFX_HitSpark and VFX_*_Mat
+    VFX/              VFX_Fireball, VFX_Iceball (fireball copy, colours swapped to blue), VFX_HitSparks
     Core/             everything Build MVP Scene spawns:
                       GameManager, Player, Merchant, Enemy_0_with_sword (+ Boss_Variant),
                       Enemy_1_Runner, Summon_Prefab (spawned by the Mage skill, not placed),
@@ -423,7 +423,7 @@ every skeleton sharing the KayKit material.
 | `animatorIndex` | Written to Animator int `AttackIndex`; picks the clip inside `Attacks_SubState`. 0-9 = one-handed melee, 10-19 = unarmed, 20-29 = ranged weapons, 30-39 = magic |
 | `animationSpeed` | Clip playback speed. Multiplied by the class's `attackSpeed` and written to Animator float `AttackSpeed` |
 | `damageMultiplier` | x `PlayerAttack.baseAttackDamage` |
-| `damageType` | `Physical` / `Fire` / `Ice` / `Poison` (`DamageType` enum). Passed with every hit; the enemy picks its hurt sound by it (8.6). Fireball = Fire, everything else Physical. Later: hit VFX, resistances |
+| `damageType` | `Physical` / `Fire` / `Ice` / `Poison` (`DamageType` enum). Passed with every hit; the enemy picks its hurt sound by it (8.6). Fireball = Fire, Iceball = Ice, everything else Physical. Later: hit VFX, resistances |
 | `range` | Melee only: radius of the hit sphere around `AttackPoint` |
 | `leapDistance` | Leap only (7.9): max travel in metres. 0 = not a leap |
 | `leapFrom` / `leapTo` | Leap only: normalized take-off / landing times in the clip (JumpChop 0.14 / 0.52) |
@@ -563,7 +563,9 @@ overwrite a root rotation.
 
 Examples:
 - `Unarmed_Punch -> Unarmed_Kick -> Unarmed_Punch -> ...` (each points at the other).
-- Blade: `Attack_1H_Slice -> Attack_1H_SliceDiagonal -> Attack_1H_Stab` (Stab is the finisher, chain ends).
+- Blade: `Attack_1H_Slice -> Attack_1H_BladeChop -> Attack_1H_Stab` (Stab is the finisher, chain ends).
+  BladeChop = the Axe's top-down Chop clip (AttackIndex 5) played faster (1.4) with blade sounds.
+  `Attack_1H_SliceDiagonal` is no longer in any combo (kept for later).
 
 Contact frames for new clips can be estimated from the FBX: the frame of peak angular speed of the
 right arm chain matches the hand-placed events of Slice / JumpChop / Kick / Punch within ~1 frame.
@@ -888,7 +890,11 @@ Walking_B ~1.1, Running_A ~3.4, Skeletons_Walking ~0.7 m/s.
 - **By damage type**: `Physical` hits use `getHitClips`. Other types use the matching entry of
   `elementalHitClips` (type + clips); no entry, or an empty list = **no hurt sound**. Skeletons have
   none, so a fireball no longer plays the bone crack - its own impact sound (the ability's
-  `hitSounds`) still plays. A future zombie can add a Fire entry with burning groans.
+  `hitSounds`) still plays. A future zombie can add a Fire entry with burning groans. Ice hits work the same way (no
+entry = only the ice ball's own shatter).
+- `Ice_Cast_01-03` / `Ice_Hit_01-03` (Ice_Staff) were **generated**: swept-noise whoosh + inharmonic
+  'crystal' partials for the cast; crack + low thump + falling shard pings for the hit, small room.
+  Replace with recordings when available.
 
 ---
 
@@ -1089,12 +1095,14 @@ Class skills: Barbarian = `Skill_Leap`; Mage = `Ranged_Magic_Summon`; Rogue = no
 |---|---|---|---|---|---|
 | Unarmed_Punch | 10 | 1.15 | 0.5 | 1.2 | -> Unarmed_Kick (at 0.5) |
 | Unarmed_Kick | 11 | 1.0 | 0.7 | 1.4 | -> Unarmed_Punch (at 0.55) |
-| Attack_1H_Slice | 0 | 1.3 | 1.0 | 1.5 | -> Attack_1H_SliceDiagonal (opens 0.15, at 0.42) |
-| Attack_1H_SliceDiagonal | 3 | 1.2 | 1.1 | 1.5 | -> Attack_1H_Stab (opens 0.25, at 0.6) |
+| Attack_1H_Slice | 0 | 1.3 | 1.0 | 1.5 | -> Attack_1H_BladeChop (opens 0.15, at 0.42) |
+| Attack_1H_BladeChop | 5 | 1.4 | 1.2 | 1.5 | -> Attack_1H_Stab (opens 0.3, at 0.66; Chop contact 0.594) |
+| Attack_1H_SliceDiagonal | 3 | 1.2 | 1.1 | 1.5 | -> Attack_1H_Stab (opens 0.25, at 0.6). Not used by any item now |
 | Attack_1H_Stab | 4 | 1.25 | 1.5 | 1.8 | none (finisher) |
 | Attack_1H_Chop (Axe) | 5 | 1.1 | 1.3 | 1.4 | none. Sounds: JumpChop_Slam_01-03 / JumpChop_Hit_01-03 |
 | Ranged_Bow_Release | 20 | 1.0 | 1.0 | Projectile: speed 15, range 15 | none |
 | Attack_Staff_Fireball (Mage_Staff) | 30 | 1.0 | 1.2 | Projectile: speed 12, range 14, damage type **Fire** | none |
+| Attack_Staff_Iceball (Ice_Staff) | 30 | 1.0 | 1.1 | Projectile `VFX_Iceball`: speed 13, range 14, damage type **Ice** | none. Sounds Ice_Cast_01-03 / Ice_Hit_01-03 |
 | Ranged_Magic_Summon (Mage skill) | 31 | 1.0 | 0.4 (per skeleton hit, no item bonus) | Summon: 2 per cast, 20 s, max 4, spacing 3 | none. Cooldown currently 0 (testing; planned 12 s, animationSpeed 1.5) |
 | Skill_Leap (Barbarian skill) | 1 | 1.0 | 1.8 | 2.0 | none. Cooldown **3 s**, displayName Leap, JumpChop sounds. **Leap 6 m**, window 0.14-0.52, speed-up cap 3, cone 90 (7.9) |
 
@@ -1106,10 +1114,12 @@ Cancel and movement windows (normalized time, all after the contact frame):
 | Unarmed_Kick | 0.5 | 0.5 | 0 |
 | Attack_1H_Slice | 0.25 | 0.25 | 1 |
 | Attack_1H_SliceDiagonal | 0.46 | 0.46 | 1 |
+| Attack_1H_BladeChop | 0.62 | 0.62 | 1 |
 | Attack_1H_Stab | 0.3 | 0.3 | 1 |
 | Attack_1H_Chop | 0.62 | 0.62 | 1 |
 | Ranged_Bow_Release | 0.16 | 0.16 | 1 |
 | Attack_Staff_Fireball | 0.22 | 0.22 | 1 |
+| Attack_Staff_Iceball | 0.22 | 0.22 | 1 |
 | Ranged_Magic_Summon | 0.77 | 0.77 | 1 |
 | Skill_Leap | 0.7 | 0.7 (default, not saved in the asset yet) | 0 (default) |
 
@@ -1132,6 +1142,7 @@ Cancel and movement windows (normalized time, all after the contact frame):
 | Cape_For_Rogue | Chest | 0 | 0 | - | Rogue |
 | Crossbow | RightHand | 0 | 0 | Ranged_Bow_Release | Rogue |
 | Mage_Staff | RightHand | 0 | 0 | Attack_Staff_Fireball | Mage |
+| Ice_Staff | RightHand | 0 | 0 | Attack_Staff_Iceball | Mage |
 
 > Balance note: the Axe's `damageBonus 25` is huge compared to base damage 9-14. Expect it to be
 > retuned when the progression phase adds stat growth.
@@ -1365,9 +1376,9 @@ Gameplay
 - [x] Summon polish 1: aggro on damage - the enemy turns on whoever hit it (summon or player), 8.2.
 - [ ] Summon polish 2: summon variants (`FastSkeletonSummon`: Prefab Variant + Override Controller +
       `walkAnimSpeed`), quiet bone-rattle footsteps (D2 style).
-- [ ] Blade: a faster chop-style strike (the Axe's non-jump Chop reads better than a horizontal
-      slice). The Blade combo is Slice -> SliceDiagonal -> Stab today; e.g. use the Chop clip as a
-      Blade combo step with a higher `animationSpeed`.
+- [x] Blade combo: Slice -> BladeChop (Chop clip, speed 1.4) -> Stab (7.4).
+- [x] Ice ball: `Ice_Staff` (shop, Mage) -> `Attack_Staff_Iceball`, `VFX_Iceball`, generated sounds.
+- [ ] Ice, part 2: slow / freeze effect on hit, an ice area attack (needs a new delivery type).
 - [x] Leap with distance (7.9): auto-target in a cone, airtime follows distance, walls / edges safe.
 - [ ] Leap distance / height scaling through the progression system (phase B).
 - [ ] Game-view indicators (leap reach / target), sword trails.
