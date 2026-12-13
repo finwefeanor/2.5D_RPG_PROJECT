@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Crossbow
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemName: Crossbow
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 8f920052602428115a47d68a5fcba95f, type: 3}
   description: 
   price: 10
   slot: 3

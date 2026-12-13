@@ -1,8 +1,9 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-// The inventory panel's address book (on ShopCanvas/InventoryPanel).
-// Written by RPG Scene Builder -> Build Inventory Grid; read by InventoryUIController.
+// Address book of a grid panel on ShopCanvas: the inventory (InventoryUIController) and the
+// merchant shop (ShopManager) use the same layout. Written by
+// RPG Scene Builder -> Build Inventory + Shop Grid.
 public class InventoryGridRefs : MonoBehaviour
 {
     [Header("Item grid")]
@@ -18,8 +19,10 @@ public class InventoryGridRefs : MonoBehaviour
     [Header("Details + actions")]
     public Text detailsTitle;
     public Text detailsBody;
-    public Button actionButton;              // Equip / Unequip
+    public Button actionButton;              // inventory: Equip / Unequip, shop: Buy
     public Text actionLabel;
-    public Text statsText;                   // total defense / damage bonus
+    public Button secondaryButton;           // shop only: Sell (null in the inventory)
+    public Text secondaryLabel;
+    public Text statsText;                   // inventory: defense / damage bonus, shop: gold
     public Button closeButton;
 }

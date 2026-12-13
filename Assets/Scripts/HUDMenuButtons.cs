@@ -9,14 +9,14 @@ using UnityEngine.UI;
 // HUD buttons (it borrows the ATTACK button's sprite).
 public class HUDMenuButtons : MonoBehaviour
 {
-    [Tooltip("Button size in canvas units (HUD reference resolution 1080 x 1920).")]
-    [SerializeField] private float size = 130f;
+    [Tooltip("Button size in canvas units (HUD reference resolution 1920 x 1080).")]
+    [SerializeField] private float size = 160f;
 
     [Tooltip("Centre of the right-most button, measured from the top-right corner.")]
-    [SerializeField] private Vector2 margin = new Vector2(110f, 110f);
+    [SerializeField] private Vector2 margin = new Vector2(130f, 130f);
 
     [Tooltip("Space between the two buttons.")]
-    [SerializeField] private float gap = 30f;
+    [SerializeField] private float gap = 40f;
 
     void Start()
     {
@@ -60,7 +60,7 @@ public class HUDMenuButtons : MonoBehaviour
 
         var text = textGO.GetComponent<TextMeshProUGUI>();
         text.text = label;
-        text.fontSize = 36;
+        text.fontSize = 44;
         text.fontStyle = FontStyles.Bold;
         text.alignment = TextAlignmentOptions.Center;
         text.color = Color.white;

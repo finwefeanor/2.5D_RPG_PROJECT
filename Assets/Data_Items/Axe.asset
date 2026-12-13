@@ -13,13 +13,14 @@ MonoBehaviour:
   m_Name: Axe
   m_EditorClassIdentifier: 
   itemName: Axe
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 8da057ec3cccf5d3b8ed771232f9e60c, type: 3}
   description: 
   price: 10
   slot: 3
   defenseBonus: 0
   damageBonus: 25
   attack: {fileID: 11400000, guid: 47e709388db14e499f12935be09d3c97, type: 2}
+  allowedClasses: []
   equipPrefab: {fileID: 919132149155446097, guid: db641bb3151642c41be0bd99704a6e45, type: 3}
   equipPositionOffset: {x: 0, y: 0, z: 0}
   equipRotationOffset: {x: 0, y: 0, z: 0}

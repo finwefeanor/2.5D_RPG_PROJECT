@@ -13,13 +13,14 @@ MonoBehaviour:
   m_Name: Blade
   m_EditorClassIdentifier: 
   itemName: Blade
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 6d8238012f76fc3aeba675be50ff3e80, type: 3}
   description: 
   price: 10
   slot: 3
   defenseBonus: 0
   damageBonus: 0
   attack: {fileID: 11400000, guid: 72bc9e3e0a6349ec9a9ccbe107bfb560, type: 2}
+  allowedClasses: []
   equipPrefab: {fileID: 919132149155446097, guid: d32a98594b76fd94cb0cbd2470afc810, type: 3}
   equipPositionOffset: {x: 0, y: 0, z: 0}
   equipRotationOffset: {x: 0, y: -150, z: -15}

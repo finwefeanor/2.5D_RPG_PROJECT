@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Hood_For_Rogue
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemName: Hood_For_Rogue
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 44f6d06d9ed259f9ab5ef05a7fc9d2e8, type: 3}
   description: 
   price: 10
   slot: 1

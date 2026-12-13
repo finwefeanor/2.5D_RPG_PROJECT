@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Mage_Staff
   m_EditorClassIdentifier: 
   itemName: Mage_staff
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 480ec2871320643ae89161ad02fb5e40, type: 3}
   description: 
   price: 10
   slot: 3
