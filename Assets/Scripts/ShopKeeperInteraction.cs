@@ -7,19 +7,15 @@ public class ShopKeeperInteraction : MonoBehaviour
     private bool isPlayerInRange;
     private bool isShopOpen;
     public ShopUIController shopUIController;
+    private ShopManager shopManager;   // on the same Merchant GameObject
 
-        void Start()
+    void Start()
     {
-        var ui = ShopUIRefs.Instance;
-        if (ui != null && ui.shopCloseButton != null)
-        {
-            ui.shopCloseButton.onClick.RemoveAllListeners();
-            ui.shopCloseButton.onClick.AddListener(CloseShop);
-            Debug.Log("Close button wired");
-        }
+        shopManager = GetComponent<ShopManager>();
+        // The X button is wired in OpenShop: with several merchants, the open one owns it.
     }
 
-        void OnEnable()
+    void OnEnable()
     {
         GameEvents.OnInteractPressed += HandleInteract;
     }
@@ -63,11 +59,16 @@ public class ShopKeeperInteraction : MonoBehaviour
 
     public void OpenShop()
     {
+        var ui = ShopUIRefs.Instance;
+        if (ui != null && ui.shopCloseButton != null)
+        {
+            ui.shopCloseButton.onClick.RemoveAllListeners();
+            ui.shopCloseButton.onClick.AddListener(CloseShop);
+        }
+
         shopUIController.OpenShop();
-        
-        // uncomment if you want the item list to refresh every time the shop opens
-        //shopManager.RefreshShopItems();
-        
+        if (shopManager != null) shopManager.Show();   // this merchant's stock, this merchant's buttons
+
         isShopOpen = true;
         Debug.Log("Shop opened");
     }
@@ -75,6 +76,7 @@ public class ShopKeeperInteraction : MonoBehaviour
     public void CloseShop()
     {
         shopUIController.CloseShop();
+        if (shopManager != null) shopManager.Hide();
         isShopOpen = false;
         Debug.Log("Shop closed");
     }

@@ -51,6 +51,17 @@ public class ShopManager : MonoBehaviour
         }
 
         if (refs.cellTemplate != null) refs.cellTemplate.gameObject.SetActive(false);
+        if (equipmentManager != null) equipmentManager.OnEquipmentChanged += Refresh;
+        // No drawing here: the panel is shared by every merchant. Show() draws it.
+    }
+
+    // Called by ShopKeeperInteraction when THIS merchant's shop opens: take over the shared
+    // panel (buttons, grid) and draw this merchant's stock.
+    public void Show()
+    {
+        if (refs == null) return;
+        isOpen = true;
+
         if (refs.actionButton != null)
         {
             refs.actionButton.onClick.RemoveAllListeners();
@@ -66,8 +77,18 @@ public class ShopManager : MonoBehaviour
         WireSlot(refs.weaponSlot, EquipSlot.RightHand);
         WireSlot(refs.shieldSlot, EquipSlot.LeftHand);
 
-        if (equipmentManager != null) equipmentManager.OnEquipmentChanged += Refresh;
+        // Cells another merchant left in the shared grid.
+        if (refs.gridContent != null)
+            for (int i = refs.gridContent.childCount - 1; i >= 0; i--)
+                Destroy(refs.gridContent.GetChild(i).gameObject);
+        spawnedCells.Clear();
+
         Refresh();
+    }
+
+    public void Hide()
+    {
+        isOpen = false;
     }
 
     void OnEnable()

@@ -1064,7 +1064,7 @@ Transform:
   m_GameObject: {fileID: 105130522}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -186, y: 0, z: 0}
+  m_LocalPosition: {x: -151.6, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3271,7 +3271,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8703420346472770788, guid: 4a4cab2f5e1748a2a8155301f357f98a, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.0000015968076
+      value: 4.7
       objectReference: {fileID: 0}
     - target: {fileID: 8703420346472770788, guid: 4a4cab2f5e1748a2a8155301f357f98a, type: 3}
       propertyPath: m_LocalPosition.z
@@ -3422,7 +3422,7 @@ Transform:
   m_GameObject: {fileID: 457179445}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: -1.6, y: 0, z: 0}
   m_LocalScale: {x: 15, y: 1, z: 15}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3442,7 +3442,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshSurface
   m_SerializedVersion: 0
   m_AgentTypeID: 0
-  m_CollectObjects: 0
+  m_CollectObjects: 2
   m_Size: {x: 10, y: 10, z: 10}
   m_Center: {x: 0, y: 2, z: 0}
   m_LayerMask:
@@ -3824,7 +3824,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2110713012232207243, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: 4.6999984
       objectReference: {fileID: 0}
     - target: {fileID: 2110713012232207243, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
       propertyPath: m_LocalPosition.z
@@ -5392,7 +5392,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5596409295848407454, guid: fe1644fdccb2aaf97a31f11b4512a3aa, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.00000006999085
+      value: 4.6999984
       objectReference: {fileID: 0}
     - target: {fileID: 5596409295848407454, guid: fe1644fdccb2aaf97a31f11b4512a3aa, type: 3}
       propertyPath: m_LocalPosition.z
@@ -5930,7 +5930,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshSurface
   m_SerializedVersion: 0
   m_AgentTypeID: 0
-  m_CollectObjects: 0
+  m_CollectObjects: 2
   m_Size: {x: 10, y: 10, z: 10}
   m_Center: {x: 0, y: 2, z: 0}
   m_LayerMask:
@@ -5946,7 +5946,7 @@ MonoBehaviour:
   m_OverrideVoxelSize: 0
   m_VoxelSize: 0.16666667
   m_MinRegionArea: 2
-  m_NavMeshData: {fileID: 23800000, guid: dcd053e724b9b6449983be68d3516d8b, type: 2}
+  m_NavMeshData: {fileID: 23800000, guid: ccfb1de8bf42b6148b94c90ea7055aa3, type: 2}
   m_BuildHeightMesh: 0
 --- !u!23 &1131548712
 MeshRenderer:
@@ -6036,7 +6036,7 @@ Transform:
   m_GameObject: {fileID: 1131548710}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -186, y: 0, z: 0}
+  m_LocalPosition: {x: -151.6, y: 0, z: 0}
   m_LocalScale: {x: 15, y: 1, z: 15}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -6764,7 +6764,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5596409295848407454, guid: fe1644fdccb2aaf97a31f11b4512a3aa, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.00000006999085
+      value: 4.6999984
       objectReference: {fileID: 0}
     - target: {fileID: 5596409295848407454, guid: fe1644fdccb2aaf97a31f11b4512a3aa, type: 3}
       propertyPath: m_LocalPosition.z
@@ -7849,6 +7849,10 @@ PrefabInstance:
       propertyPath: playerTranform
       value: 
       objectReference: {fileID: 1876850319}
+    - target: {fileID: 2406439159582205321, guid: 656a1ee3c28196336b6a28b00407de94, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 2655262813198044529, guid: 656a1ee3c28196336b6a28b00407de94, type: 3}
       propertyPath: m_LocalPosition.y
       value: 0.13413222
@@ -8684,7 +8688,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8703420346472770788, guid: 4a4cab2f5e1748a2a8155301f357f98a, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.0000015968076
+      value: 4.7
       objectReference: {fileID: 0}
     - target: {fileID: 8703420346472770788, guid: 4a4cab2f5e1748a2a8155301f357f98a, type: 3}
       propertyPath: m_LocalPosition.z
@@ -9609,11 +9613,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 428674548891780563, guid: 656a1ee3c28196336b6a28b00407de94, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -208
+      value: -118.1
       objectReference: {fileID: 0}
     - target: {fileID: 428674548891780563, guid: 656a1ee3c28196336b6a28b00407de94, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.5
+      value: 5.1999984
       objectReference: {fileID: 0}
     - target: {fileID: 428674548891780563, guid: 656a1ee3c28196336b6a28b00407de94, type: 3}
       propertyPath: m_LocalPosition.z
@@ -11242,7 +11246,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2110713012232207243, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: 4.6999984
       objectReference: {fileID: 0}
     - target: {fileID: 2110713012232207243, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
       propertyPath: m_LocalPosition.z
