@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 08b29c2c71cd4817ae1a2c23f602d1e4, type: 3}
   m_Name: ZombieMuscles_Idle
   m_EditorClassIdentifier: Assembly-CSharp-Editor::ClipMusclePreset
-  sourceClip: {fileID: 345275505875579249, guid: 2cf45e2c39988d341a0b5190bb77457f, type: 3}
+  sourceClip: {fileID: -8597891682817377953, guid: e3de90dff8c5b4e4fb5f2a512cc02c8b, type: 3}
   outputName: Zombie_Idle
-  loop: 1
+  loop: 0
   writeAttackEvents: 0
   contactTime: 0.43
   edits:
