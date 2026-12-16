@@ -1,0 +1,211 @@
+// ============================================================
+//  PlayerDash.cs  -  Assets/Scripts/
+//  Attach to the Player root.
+//
+//  The ONE place that decides dashing: charges, direction,
+//  invulnerability. Input: GameEvents.OnDashPressed (HUD DASH
+//  button) and Space. The dash itself comes from the class
+//  (CharacterClassDefinition.dash):
+//    Dash  - plays the Animator "Dash" state; PlayerDashState (its
+//            StateMachineBehaviour) feeds the clip time, the body
+//            follows PlayerController's scripted path (same path
+//            as the leap: walls / edges safe).
+//    Blink - PlayerController.Teleport, VFX at both ends.
+//  A Dash cancels a running attack (PlayerAttack.AbortForDash);
+//  a Blink does not (a cast goes on from the new spot).
+// ============================================================
+using UnityEngine;
+
+public class PlayerDash : MonoBehaviour
+{
+    [Tooltip("Safety: if the Dash state never reports back, the dash ends after this many seconds.")]
+    public float timeout = 1.2f;
+
+    static readonly int DashHash = Animator.StringToHash("Dash");
+    static readonly int DashSpeedHash = Animator.StringToHash("DashSpeed");
+
+    private PlayerClass playerClass;
+    private PlayerController controller;
+    private PlayerAttack playerAttack;
+    private PlayerHealth health;
+
+    private int charges;
+    private float rechargeProgress;      // seconds into refilling the next charge
+    private bool dashing;
+    private float dashStartedAt;
+    private float invulnerableUntil;     // blink
+    private bool invulnerableInClip;     // dash, from the clip window
+    private bool moving;                 // the body is on the dash path
+
+    public DashDefinition Definition =>
+        playerClass != null && playerClass.Definition != null ? playerClass.Definition.dash : null;
+    public bool IsDashing => dashing;
+    public bool IsInvulnerable => invulnerableInClip || Time.time < invulnerableUntil;
+    public int Charges => charges;
+    public int MaxCharges => Definition != null ? Definition.charges : 0;
+    // 0..1 progress of the charge being refilled (1 when full).
+    public float Recharge01 => Definition == null || charges >= MaxCharges ? 1f
+                               : Mathf.Clamp01(rechargeProgress / Mathf.Max(0.01f, Definition.rechargeTime));
+
+    void Awake()
+    {
+        playerClass = GetComponent<PlayerClass>();
+        controller = GetComponent<PlayerController>();
+        playerAttack = GetComponent<PlayerAttack>();
+        health = GetComponent<PlayerHealth>();
+    }
+
+    void OnEnable()
+    {
+        GameEvents.OnDashPressed += TryDash;
+        GameEvents.OnPlayerClassChanged += HandleClassChanged;
+    }
+
+    void OnDisable()
+    {
+        GameEvents.OnDashPressed -= TryDash;
+        GameEvents.OnPlayerClassChanged -= HandleClassChanged;
+    }
+
+    void Start()
+    {
+        lastClass = playerClass != null ? playerClass.Definition : null;
+        charges = MaxCharges;
+        GameEvents.DashChanged(this);
+    }
+
+    // New class = its own dash, full charges. A level-up (same class) keeps the count.
+    private CharacterClassDefinition lastClass;
+    private void HandleClassChanged(CharacterClassDefinition c)
+    {
+        if (c == lastClass) return;
+        lastClass = c;
+        EndDash();
+        charges = MaxCharges;
+        rechargeProgress = 0f;
+        GameEvents.DashChanged(this);
+    }
+
+    void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.Space)) TryDash();
+
+        DashDefinition def = Definition;
+        if (def != null && charges < def.charges)
+        {
+            rechargeProgress += Time.deltaTime;
+            if (rechargeProgress >= def.rechargeTime)
+            {
+                rechargeProgress = 0f;
+                charges++;
+                GameEvents.DashChanged(this);
+            }
+        }
+
+        if (dashing && Time.time - dashStartedAt > timeout) EndDash();
+    }
+
+    public void TryDash()
+    {
+        DashDefinition def = Definition;
+        if (!enabled || def == null || charges <= 0 || dashing || controller == null) return;
+        if (health != null && !health.IsAlive) return;
+        if (controller.rootMotionActive) return;
+
+        // Direction: stick / WASD, else facing.
+        Vector3 dir = controller.MoveInput;
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.01f) dir = transform.forward;
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.0001f) return;
+        dir.Normalize();
+
+        charges--;
+        if (charges == def.charges - 1) rechargeProgress = 0f;   // the refill clock starts with the first use
+        PlayFeedback(def, transform.position);
+
+        if (def.mode == DashMode.Blink) Blink(def, dir);
+        else StartDash(def, dir);
+
+        GameEvents.DashChanged(this);
+    }
+
+    private void Blink(DashDefinition def, Vector3 dir)
+    {
+        controller.Teleport(dir, def.distance, def.maxDrop);
+        invulnerableUntil = Time.time + def.blinkInvulnerableTime;
+        PlayFeedback(def, transform.position, false);   // VFX where we appear (no second sound)
+    }
+
+    private void StartDash(DashDefinition def, Vector3 dir)
+    {
+        if (playerAttack != null) playerAttack.AbortForDash();   // a dash cancels the swing
+        controller.CancelLeap();                                // and any leap path in flight
+
+        controller.BeginLeap(dir, def.distance, def.maxDrop);    // turns to dir; 0 = blocked, dodge in place
+        moving = true;
+        dashing = true;
+        dashStartedAt = Time.time;
+        invulnerableInClip = def.invulnerableFrom <= 0f;
+
+        Animator anim = controller.animator;
+        if (anim != null)
+        {
+            anim.SetFloat(DashSpeedHash, def.animationSpeed);
+            anim.SetTrigger(DashHash);
+        }
+        else
+        {
+            controller.FinishLeap();   // no animator: jump to the end
+            EndDash();
+        }
+    }
+
+    // --- called by PlayerDashState (the StateMachineBehaviour on the Dash state) ---
+    public void OnDashAnimationUpdate(float normalizedTime)
+    {
+        DashDefinition def = Definition;
+        if (!dashing || def == null) return;
+
+        invulnerableInClip = normalizedTime >= def.invulnerableFrom && normalizedTime < def.invulnerableTo;
+
+        if (moving)
+        {
+            controller.SetLeapProgress(Mathf.InverseLerp(def.moveFrom, def.moveTo, normalizedTime));
+            if (normalizedTime >= def.moveTo)
+            {
+                controller.FinishLeap();
+                moving = false;
+            }
+        }
+    }
+
+    public void OnDashAnimationEnd()
+    {
+        if (moving) controller.FinishLeap();
+        EndDash();
+    }
+
+    private void EndDash()
+    {
+        if (moving && controller != null) controller.CancelLeap();
+        moving = false;
+        dashing = false;
+        invulnerableInClip = false;
+    }
+
+    private void PlayFeedback(DashDefinition def, Vector3 at, bool withSound = true)
+    {
+        if (def.vfx != null)
+        {
+            GameObject v = Instantiate(def.vfx, at + Vector3.up * 0.1f, Quaternion.identity);
+            Destroy(v, def.vfxLifetime);
+        }
+        if (withSound && def.sounds != null && def.sounds.Length > 0)
+        {
+            AudioClip clip = def.sounds[Random.Range(0, def.sounds.Length)];
+            Vector3 ear = Camera.main != null ? Camera.main.transform.position : at;   // top-down camera is far away
+            if (clip != null) AudioSource.PlayClipAtPoint(clip, ear, def.volume);
+        }
+    }
+}

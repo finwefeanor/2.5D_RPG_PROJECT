@@ -17,8 +17,10 @@ public static class GameEvents
     public static event Action OnInteractPressed;
     public static event Action OnAttackPressed;
     public static void AttackPressed() => OnAttackPressed?.Invoke();
-    public static event Action OnJumpPressed;                       // JUMP button (HUD)
-    public static void JumpPressed() => OnJumpPressed?.Invoke();
+    public static event Action OnDashPressed;                       // DASH button (HUD; Space on PC)
+    public static void DashPressed() => OnDashPressed?.Invoke();
+    public static event Action<PlayerDash> OnDashChanged;           // charges used / refilled, for the HUD
+    public static void DashChanged(PlayerDash d) => OnDashChanged?.Invoke(d);
     public static event Action OnSkillPressed;                      // SKILL button (HUD)
     public static void SkillPressed() => OnSkillPressed?.Invoke();
     public static event Action<float> OnSkillUsed;                  // cooldown seconds, for the HUD overlay

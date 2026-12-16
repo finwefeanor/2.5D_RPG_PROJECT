@@ -31,7 +31,7 @@ public class ControlsHelpMenu : MonoBehaviour
     {
         { "WASD / Arrows",   "Move" },
         { "Caps Lock",       "Walk / run" },
-        { "Space",           "Jump" },
+        { "Space",           "Dash (charges refill)" },
         { "Left mouse / J",  "Attack - press again for a combo" },
         { "Right mouse / Q", "Class skill" },
         { "E",               "Talk to the merchant (shop)" },
@@ -44,7 +44,7 @@ public class ControlsHelpMenu : MonoBehaviour
         { "Left stick",      "Move - push further to run" },
         { "ATTACK",          "Attack - tap again for a combo" },
         { "SKILL",           "Class skill" },
-        { "JUMP",            "Jump" },
+        { "DASH",            "Dash (charges refill)" },
         { "USE",             "Talk to the merchant (shop)" },
         { "BAG (top right)", "Inventory" },
         { "II (top right)",  "Pause menu" },

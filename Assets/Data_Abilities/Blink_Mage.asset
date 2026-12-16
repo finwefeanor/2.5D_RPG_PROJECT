@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ff2188a9ce47485e98672f63c0a07618, type: 3}
+  m_Name: Blink_Mage
+  m_EditorClassIdentifier: Assembly-CSharp::DashDefinition
+  mode: 1
+  distance: 5.5
+  maxDrop: 10
+  animationSpeed: 1
+  moveFrom: 0
+  moveTo: 0.85
+  invulnerableFrom: 0
+  invulnerableTo: 0.8
+  blinkInvulnerableTime: 0.25
+  charges: 2
+  rechargeTime: 1.8
+  vfx: {fileID: 4562975233626040619, guid: 62d945f8f1594a27a07bb807fcbd9f60, type: 3}
+  vfxLifetime: 1
+  sounds:
+  - {fileID: 8300000, guid: 4e2a6ef03dd0413988858a90a5c9497f, type: 3}
+  - {fileID: 8300000, guid: 5849152e87374a7694033477fc910422, type: 3}
+  volume: 0.7

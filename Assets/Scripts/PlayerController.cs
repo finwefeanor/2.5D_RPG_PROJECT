@@ -3,19 +3,23 @@ using UnityEngine;
 // ============================================================
 //  PlayerController.cs  -  Player root
 //  Movement for every class: walk / run (one ratio for all
-//  classes), turning, and a physics jump.
+//  classes), turning, falling, and the scripted paths of the
+//  leap and the dash (no jump since Phase C - the DASH button
+//  took its place).
 //
 //  Speeds:   moveSpeed is the RUN speed (set by PlayerClass from
 //            the class). Walk = moveSpeed * walkSpeedRatio.
 //            Caps Lock toggles walk / run. The joystick is analog
 //            on top of that: a half tilt moves at half speed.
 //  Animator: MoveSpeed (m/s) drives the Locomotion blend tree
-//            (Idle 0 / Walk ~2.2 / Run ~5). IsGrounded + Jump
-//            drive Jump_Start -> Jump_Idle -> Jump_Land.
-//  Jump:     the animation is the clock. RequestJump() only plays
-//            Jump_Start (crouch); its JumpTakeoff event (frame 9)
-//            calls JumpTakeoff(), which launches the Rigidbody.
-//            No jumping while attacking, no attacking in the air.
+//            (Idle 0 / Walk ~2.2 / Run ~5 / 6 / 7.5). IsGrounded
+//            false (walking or dashing off a ledge) plays Jump_Idle
+//            (falling), landing plays Jump_Land.
+//  Paths:    BeginLeap / SetLeapProgress / FinishLeap / CancelLeap
+//            move the body along a straight path whose progress
+//            comes from an animation (leap: PlayerAttack, dash:
+//            PlayerDash). Teleport = the Mage's blink.
+//            No attacking in the air.
 // ============================================================
 [RequireComponent(typeof(Rigidbody))]
 public class PlayerController : MonoBehaviour
@@ -31,13 +35,10 @@ public class PlayerController : MonoBehaviour
     [Tooltip("Start in run mode. Caps Lock toggles walk / run.")]
     public bool startRunning = true;
 
-    public float turnSpeed = 720f;   // degrees per second
+    public float turnSpeed = 1440f;   // degrees per second (snappy: a full turn-around in ~0.12 s)
 
-    [Header("Jump")]
-    [Tooltip("Peak height of a jump in metres.")]
-    public float jumpHeight = 1.2f;
-
-    [Tooltip("Gravity multiplier while airborne. >1 = snappier, less floaty jump.")]
+    [Header("Falling")]
+    [Tooltip("Gravity multiplier while airborne. >1 = snappier, less floaty fall.")]
     public float gravityMultiplier = 2f;
 
     [Tooltip("How fast you can change horizontal velocity in the air (m/s per second).")]
@@ -52,9 +53,6 @@ public class PlayerController : MonoBehaviour
     [Tooltip("Walking off an edge only counts as falling after this many seconds (no anim flicker on bumps).")]
     public float coyoteTime = 0.12f;
 
-    [Tooltip("If Jump_Start's JumpTakeoff event never arrives (e.g. a flinch cut the crouch), the jump " +
-             "request is dropped after this long.")]
-    public float takeoffTimeout = 0.6f;
 
     [Header("Leap (abilities with leapDistance > 0)")]
     [Tooltip("Height above the feet of the obstacle probe. Walls / rocks taller than this stop the leap.")]
@@ -83,10 +81,6 @@ public class PlayerController : MonoBehaviour
     private bool isRunning;
     private bool grounded = true;
     private float lastGroundedTime;
-    private bool jumpPending;            // Jump_Start playing, waiting for JumpTakeoff
-    private float jumpPendingSince;
-    private bool leftGroundByJump;       // airborne because of a jump (not a fall)
-    private float ignoreGroundUntil;     // right after takeoff the probe still touches the floor
 
     // --- leap (driven by PlayerAttack, see BeginLeap) ---
     private bool isLeaping;
@@ -99,15 +93,14 @@ public class PlayerController : MonoBehaviour
 
     public bool IsRunning => isRunning;
     public bool IsGrounded => grounded;
-    // True from the jump press until landing. PlayerAttack / PlayerHealth read this.
-    public bool IsBusyJumping => jumpPending || !grounded;
+    // In the air (walked or dashed off a ledge). PlayerAttack / PlayerHealth read this.
+    public bool IsAirborne => !grounded;
 
     public bool IsLeaping => isLeaping;
     // Current stick / WASD direction (length 0..1). PlayerAttack aims the leap with it.
     public Vector3 MoveInput => movementDirection;
 
     static readonly int MoveSpeedHash = Animator.StringToHash("MoveSpeed");
-    static readonly int JumpHash = Animator.StringToHash("Jump");
     static readonly int IsGroundedHash = Animator.StringToHash("IsGrounded");
 
     void Awake()
@@ -124,9 +117,6 @@ public class PlayerController : MonoBehaviour
         joystick = VirtualJoystick.Instance;
         lastGroundedTime = Time.time;
     }
-
-    void OnEnable()  { GameEvents.OnJumpPressed += RequestJump; }
-    void OnDisable() { GameEvents.OnJumpPressed -= RequestJump; }
 
     void Update()
     {
@@ -147,15 +137,7 @@ public class PlayerController : MonoBehaviour
             playerAttack.TryCancelIntoMovement();
 
         if (Input.GetKeyDown(KeyCode.CapsLock)) isRunning = !isRunning;
-        if (Input.GetKeyDown(KeyCode.Space)) RequestJump();
-
-        // Crouch was interrupted (flinch, death...) and the takeoff event never came.
-        if (jumpPending && Time.time - jumpPendingSince > takeoffTimeout)
-        {
-            jumpPending = false;
-            if (animator != null) animator.ResetTrigger(JumpHash);
-        }
-
+        // Space = DASH (PlayerDash).
 
         if (animator != null)
         {
@@ -172,45 +154,18 @@ public class PlayerController : MonoBehaviour
             float w = Mathf.MoveTowards(animator.GetLayerWeight(1), legsRun ? 1f : 0f, Time.deltaTime / 0.1f);
             animator.SetLayerWeight(1, w);
             // Coyote time: a short step off a ledge doesn't flash the falling pose.
-            bool animGrounded = grounded ||
-                                (!leftGroundByJump && Time.time - lastGroundedTime < coyoteTime);
+            bool animGrounded = grounded || Time.time - lastGroundedTime < coyoteTime;
             animator.SetBool(IsGroundedHash, animGrounded);
         }
     }
 
     private float CurrentSpeed => moveSpeed * (isRunning ? 1f : walkSpeedRatio);
 
-    // Space / JUMP button. Only starts the crouch; JumpTakeoff (animation event) launches.
-    public void RequestJump()
-    {
-        if (!enabled || !grounded || jumpPending || rootMotionActive) return;
-        if (playerAttack != null && playerAttack.IsAttacking) return;   // finish the swing first
-
-        jumpPending = true;
-        jumpPendingSince = Time.time;
-        if (animator != null) animator.SetTrigger(JumpHash);
-        else JumpTakeoff();   // no animator: jump right away
-    }
-
-    // Jump_Start clip, frame 9 (end of the crouch) - through PlayerAnimationEventRelay.
-    public void JumpTakeoff()
-    {
-        if (!jumpPending) return;
-        jumpPending = false;
-
-        float g = -Physics.gravity.y * gravityMultiplier;
-        Vector3 vel = rb.linearVelocity;
-        vel.y = Mathf.Sqrt(2f * g * jumpHeight);   // v0 that reaches jumpHeight under gravity g
-        rb.linearVelocity = vel;
-
-        grounded = false;
-        leftGroundByJump = true;
-        ignoreGroundUntil = Time.time + 0.15f;
-    }
-
-    // Called by PlayerAttack at the leap's take-off. Turns to dir, shortens the leap for walls
-    // and missing ground, and returns the distance that will really be travelled (0 = in place).
-    public float BeginLeap(Vector3 dir, float wanted)
+    // Called at the take-off of a leap (PlayerAttack) or a dash (PlayerDash). Turns to dir,
+    // shortens the path for walls and missing ground, and returns the distance that will really
+    // be travelled (0 = in place). maxDrop: how far below the start the end point may be
+    // (leap 3 m; a dash may carry you down from high ground).
+    public float BeginLeap(Vector3 dir, float wanted, float maxDrop = 3f)
     {
         dir.y = 0f;
         if (dir.sqrMagnitude < 0.0001f) return 0f;
@@ -218,7 +173,7 @@ public class PlayerController : MonoBehaviour
 
         rb.rotation = Quaternion.LookRotation(dir);   // face the leap (and the target) at take-off
 
-        float distance = ClearLeapDistance(dir, wanted);
+        float distance = ClearLeapDistance(dir, wanted, maxDrop, out _);
         leapFinishing = false;
         if (distance < MinLeapDistance)
         {
@@ -262,10 +217,38 @@ public class PlayerController : MonoBehaviour
         }
     }
 
-    // How far we can leap along dir: stop before walls, and step back until the landing
-    // spot has ground under it (no leaping off the island edge).
-    private float ClearLeapDistance(Vector3 dir, float wanted)
+    // Mage blink: jump to the end of the cleared path at once (walls / edges as for a leap).
+    // Returns the distance moved.
+    public float Teleport(Vector3 dir, float wanted, float maxDrop)
     {
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.0001f) return 0f;
+        dir.Normalize();
+
+        CancelLeap();
+        Quaternion face = Quaternion.LookRotation(dir);
+        float distance = ClearLeapDistance(dir, wanted, maxDrop, out Vector3 landing);
+        if (distance < MinLeapDistance)
+        {
+            rb.rotation = face;
+            return 0f;
+        }
+
+        // Set both, so interpolation doesn't smear the body across the gap for a frame.
+        rb.position = landing;
+        rb.rotation = face;
+        transform.SetPositionAndRotation(landing, face);
+        Vector3 v = rb.linearVelocity;
+        rb.linearVelocity = new Vector3(0f, Mathf.Min(0f, v.y), 0f);
+        return distance;
+    }
+
+    // How far we can go along dir: stop before walls, and step back until the end point has
+    // ground under it no deeper than maxDrop (no leaping / dashing off the island edge).
+    // landing = the ground point at the end.
+    private float ClearLeapDistance(Vector3 dir, float wanted, float maxDrop, out Vector3 landing)
+    {
+        landing = rb.position;
         Vector3 origin = rb.position + Vector3.up * leapProbeHeight;
         if (Physics.SphereCast(origin, leapProbeRadius, dir, out RaycastHit wall, wanted,
                                groundLayers, QueryTriggerInteraction.Ignore))
@@ -274,8 +257,12 @@ public class PlayerController : MonoBehaviour
         for (float d = wanted; d >= MinLeapDistance; d -= 0.5f)
         {
             Vector3 above = rb.position + dir * d + Vector3.up * 3f;
-            if (Physics.Raycast(above, Vector3.down, 6f, groundLayers, QueryTriggerInteraction.Ignore))
+            if (Physics.Raycast(above, Vector3.down, out RaycastHit ground, 3f + maxDrop,
+                                groundLayers, QueryTriggerInteraction.Ignore))
+            {
+                landing = ground.point;
                 return d;
+            }
         }
         return 0f;
     }
@@ -328,17 +315,12 @@ public class PlayerController : MonoBehaviour
 
     private void UpdateGrounded()
     {
-        bool touching = Time.time >= ignoreGroundUntil &&
-                        Physics.CheckSphere(transform.position + Vector3.up * (groundCheckRadius - 0.1f),
+        bool touching = Physics.CheckSphere(transform.position + Vector3.up * (groundCheckRadius - 0.1f),
                                             groundCheckRadius, groundLayers, QueryTriggerInteraction.Ignore);
         // Still rising = not landed yet, even if the probe brushes a ledge.
         bool nowGrounded = touching && rb.linearVelocity.y <= 0.5f;
 
-        if (nowGrounded)
-        {
-            lastGroundedTime = Time.time;
-            leftGroundByJump = false;
-        }
+        if (nowGrounded) lastGroundedTime = Time.time;
         grounded = nowGrounded;
     }
 

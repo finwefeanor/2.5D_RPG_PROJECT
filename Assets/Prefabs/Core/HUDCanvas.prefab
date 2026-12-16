@@ -859,7 +859,7 @@ GameObject:
   - component: {fileID: 898545538688963576}
   - component: {fileID: 6824124349278416559}
   m_Layer: 0
-  m_Name: JumpButton
+  m_Name: DashButton
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -976,9 +976,11 @@ MonoBehaviour:
   m_GameObject: {fileID: 3611823210090535785}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7f504fb2f06143b0965903a4ffe2cd50, type: 3}
+  m_Script: {fileID: 11500000, guid: ad4891ddf02e4158aa7f176da9c56a41, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::InteractButtonRelay
+  m_EditorClassIdentifier: Assembly-CSharp::DashButtonUI
+  dotSize: 16
+  dotGap: 8
 --- !u!1 &4995882120558327684
 GameObject:
   m_ObjectHideFlags: 0
@@ -1044,7 +1046,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: JUMP
+  m_text: DASH
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

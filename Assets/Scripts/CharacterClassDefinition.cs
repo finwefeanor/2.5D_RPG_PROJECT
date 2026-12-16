@@ -51,6 +51,9 @@ public class CharacterClassDefinition : ScriptableObject
              "Uses the ability's cooldown and displayName. Null = this class has no skill yet.")]
     public AbilityDefinition skill;
 
+    [Tooltip("DASH button (Space on PC): Barbarian charge, Rogue roll, Mage blink. Null = no dash.")]
+    public DashDefinition dash;
+
     [Header("Growth per level (Phase B)")]
     [Tooltip("Max health added per level above 1.")]
     public int healthPerLevel = 3;

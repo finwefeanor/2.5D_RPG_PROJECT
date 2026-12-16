@@ -54,6 +54,7 @@ public class PlayerHealth : MonoBehaviour, ICombatTarget
     private EquipmentManager equipmentManager;
     private PlayerAttack playerAttack;
     private PlayerController playerController;
+    private PlayerDash dash;
 
     [SerializeField] private Animator animator;
 
@@ -69,6 +70,7 @@ public class PlayerHealth : MonoBehaviour, ICombatTarget
         equipmentManager = GetComponent<EquipmentManager>();
         playerAttack = GetComponent<PlayerAttack>();
         playerController = GetComponent<PlayerController>();
+        dash = GetComponent<PlayerDash>();
 
         CapsuleCollider capsule = GetComponent<CapsuleCollider>();
         if (capsule != null)
@@ -89,6 +91,7 @@ public class PlayerHealth : MonoBehaviour, ICombatTarget
     public void TakeDamage(int damage)
     {
         if (isDead) return;
+        if (dash != null && dash.IsInvulnerable) return;   // dodged (dash / blink window)
 
         int defense = equipmentManager != null ? equipmentManager.GetTotalDefense() : 0;
         int mitigated = Mathf.Max(1, damage - defense);
@@ -106,7 +109,7 @@ public class PlayerHealth : MonoBehaviour, ICombatTarget
         //  - never mid-swing (unless flinchWhileAttacking), so the player can fight back,
         //  - at most once per flinchImmunity seconds, so two skeletons can't chain-stun.
         bool attacking = playerAttack != null && playerAttack.IsAttacking;
-        bool jumping = playerController != null && playerController.IsBusyJumping;   // keep the jump arc
+        bool jumping = playerController != null && playerController.IsAirborne;   // keep the fall
         bool canFlinch = Time.time >= nextFlinchTime && !jumping && (flinchWhileAttacking || !attacking);
 
         if (canFlinch && animator != null)

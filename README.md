@@ -34,6 +34,7 @@ system works. Read sections 1-4 once; after that, use it as a reference.
 18. [Script index (A-Z)](#18-script-index-a-z)
 19. [Environment: sand ground, sand shader, trails](#19-environment-sand-ground-sand-shader-trails)
 20. [Progression (Phase B): XP, levels, saves, skill upgrades](#20-progression-phase-b-xp-levels-saves-skill-upgrades)
+21. [Phase C - feel: movement and dash](#21-phase-c---feel-movement-and-dash)
 
 ---
 
@@ -54,7 +55,7 @@ system works. Read sections 1-4 once; after that, use it as a reference.
 |---|---|---|
 | WASD / arrows | Move | `PlayerController` |
 | Caps Lock | Toggle walk / run (starts in run) | `PlayerController` |
-| Space | Jump | `PlayerController` |
+| Space | Dash (Mage: blink) | `PlayerDash` |
 | Left mouse / J | Attack (press again mid-swing = combo). Mouse is ignored over UI and on phones | `PlayerAttack` |
 | Right mouse / Q | Class skill (cooldown). Same mouse rules | `PlayerAttack.TrySkill` |
 | E | Open / close shop (near the merchant) | `ShopKeeperInteraction` |
@@ -282,16 +283,17 @@ is the only file that changes.
     copy of Locomotion while the upper body plays the attack (7.2). The layer is addressed by index
     1 - keep it second in the Layers list.
   - Any movement input calls `PlayerAttack.TryCancelIntoMovement()` (7.8).
-- **Jump** (physics hop, `jumpHeight` 1.2 m, `gravityMultiplier` 2, `airControl` 12):
-  - `RequestJump()` (Space / `GameEvents.JumpPressed` from the JUMP button) only works grounded and not
-    mid-attack. It sets the `Jump` trigger - Jump_Start plays the crouch.
-  - Animation is the clock: Jump_Start's **`JumpTakeoff`** event (frame 9, normalized 0.5) ->
-    `PlayerAnimationEventRelay` -> `JumpTakeoff()` sets the upward velocity `sqrt(2 g h)`.
-  - If the event never comes (a flinch cut the crouch), the request is dropped after `takeoffTimeout`.
+- **No jump** since Phase C (21): the JUMP button became DASH. Falling still works: walking or dashing
+  off a ledge leaves the ground, `IsGrounded` false plays Jump_Idle (falling) and Jump_Land on landing
+  (`gravityMultiplier` 2, `airControl` 12, `coyoteTime` 0.12 s for the falling pose).
   - Grounded = sphere probe at the feet (`groundLayers`: everything except Player, Enemy, Ignore Raycast,
-    UI; triggers ignored) and not still rising. The probe is ignored for 0.15 s after takeoff.
-  - `IsBusyJumping` (crouch -> landing): `PlayerAttack` buffers attack presses instead of attacking,
-    `PlayerHealth` doesn't flinch (Hit_A mid-air would skip the landing).
+    UI; triggers ignored) and not rising.
+  - `IsAirborne`: `PlayerAttack` buffers attack presses instead of attacking, `PlayerHealth` doesn't
+    flinch (Hit_A mid-air would skip the landing).
+- **Scripted paths** (leap 7.9, dash 21): `BeginLeap(dir, distance, maxDrop)` turns, clears the path
+  (walls; the end point needs ground no deeper than `maxDrop` below - leap 3 m, dash 10 m),
+  `SetLeapProgress` / `FinishLeap` / `CancelLeap` follow the animation's progress. `Teleport(dir,
+  distance, maxDrop)` = the Mage's blink (same clearing, instant move).
 - `FixedUpdate`: rotates toward the move direction (`turnSpeed` deg/s). Grounded: velocity = direction *
   speed * `PlayerAttack.MoveFactor`. Airborne: horizontal velocity moves toward the input by
   `airControl`, plus extra gravity. `MoveFactor` 0 also stops the turning (a rooted swing keeps facing
@@ -458,15 +460,16 @@ every skeleton sharing the KayKit material.
 
 ### 7.2 Player Animator (`MageAnimationController`, shared by all classes)
 
-Parameters: `MoveSpeed` (float, m/s), `Jump` (trigger), `IsGrounded` (bool, default true),
+Parameters: `MoveSpeed` (float, m/s), `Dash` (trigger), `DashSpeed` (float), `IsGrounded` (bool,
+default true), `Jump` (trigger, unused since Phase C),
 `Attack` (trigger), `AttackIndex` (int), `AttackSpeed` (float), `ComboNext` (trigger), `Hit` (trigger),
 `Death` (trigger), `isDead` (bool).
 
 ```
 Base Layer
   Locomotion (default) = 1D blend tree on MoveSpeed (see the speed table below)
-  AnyState --Jump-----------> Jump_Start (speed 1.5, JumpTakeoff event @ 0.5)
-  Jump_Start --exit 0.75----> Jump_Idle (loops in the air)
+  AnyState --Dash-----------> Dash (Dodge_Forward at DashSpeed, PlayerDashState) --exit 0.9--> Locomotion
+  AnyState --Jump-----------> Jump_Start (unused since Phase C - nothing sets Jump)
   Jump_Idle  --IsGrounded---> Jump_Land (speed 1.3)
   Jump_Land  --exit 0.55----> Locomotion      (or --Attack--> Attacks_SubState)
   Locomotion --!IsGrounded--> Jump_Idle       (walked off a ledge)
@@ -521,7 +524,7 @@ Clip import settings for attacks: root transform rotation / position Y / positio
 ```
 Left mouse / J / ATTACK button
   -> PlayerAttack.TryAttack()
-       jumping (crouch to landing)? -> queue the press (queueTime)
+       in the air or dashing?  -> queue the press (queueTime)
        already attacking?  -> combo attack: QueueComboInput()  (see 7.4)
                               no combo:     queue the press (queueTime)
        still in recovery?  -> queue the press (queueTime)
@@ -1010,7 +1013,7 @@ Builder -> Build Inventory + Shop Grid`** (13); its refs live in `InventoryGridR
 | `PlayerHealthBarCanvas` | `PlayerHealthUI`, `PlayerStatsHUD`, `PlayerUIRefs` | Health slider, class + gold text under it, death panel |
 | `ShopCanvas` | `ShopUIRefs` | Shop panel, inventory panel |
 | `PauseMenuCanvas` | `PauseMenu`, `PauseUIRefs` | Pause panel with Continue / Save / New Game / Restart / Quit + **Controls** (added in code by `PauseMenu.AddControlsButton`: a copy of the lowest button, its OnClick replaced) |
-| `HUDCanvas` | `VirtualJoystick`, `AttackButtonRelay`, `InteractButtonRelay`, `JumpButtonRelay`, `SkillButtonUI`, `HUDMenuButtons` | Mobile controls. `HUDMenuButtons` builds II (pause) and BAG (inventory) top-right in code, using the ATTACK button's sprite |
+| `HUDCanvas` | `VirtualJoystick`, `AttackButtonRelay`, `InteractButtonRelay`, `DashButtonUI`, `SkillButtonUI`, `HUDMenuButtons` | Mobile controls. `HUDMenuButtons` builds II (pause) and BAG (inventory) top-right in code, using the ATTACK button's sprite |
 | (built in code) `ClassSelectCanvas` | `ClassSelectMenu` on GameManager | Class picker (sorting order 50) |
 | (built in code) `ControlsHelpCanvas` | `ControlsHelpMenu` on GameManager | Keyboard + touch controls (sorting order 60). Columns side by side in landscape, stacked in portrait; text shrinks to fit |
 
@@ -1050,7 +1053,8 @@ Resume can't un-freeze the game under the picker.
 | `OnPlayerDied()` | `PlayerHealth` | `Enemy` |
 | `OnAttackPressed()` | `AttackButtonRelay` (UI button) | `PlayerAttack` |
 | `OnInteractPressed()` | `InteractButtonRelay` (UI button) | `ShopKeeperInteraction` |
-| `OnJumpPressed()` / `OnSkillPressed()` | `JumpButtonRelay` / `SkillButtonUI` | `PlayerController` / `PlayerAttack` |
+| `OnDashPressed()` / `OnSkillPressed()` | `DashButtonUI` / `SkillButtonUI` | `PlayerDash` / `PlayerAttack` |
+| `OnDashChanged(PlayerDash)` | `PlayerDash` | `DashButtonUI` |
 | `OnSkillUsed(cooldown)` | `PlayerAttack` | `SkillButtonUI` |
 | `OnPausePressed()` | `HUDMenuButtons` (II) | `PauseMenu.TogglePause` |
 | `OnInventoryPressed()` | `HUDMenuButtons` (BAG) | `InventoryUIController.TogglePanel` |
@@ -1072,8 +1076,9 @@ outlive scene reloads, so a missing `-=` keeps a destroyed object subscribed.
     `AttackButtonRelay.OnPointerDown` fires on finger DOWN. The Button's `OnClick` list is empty on
     purpose (OnClick fires on release - laggy, and wiring both would attack twice per tap).
   - **USE** (160 px, up-left of ATTACK): Button `OnClick` -> `InteractButtonRelay` (release is fine there).
-  - **JUMP** (160 px, left of ATTACK at (-480, 230)): `JumpButtonRelay.OnPointerDown` ->
-    `GameEvents.JumpPressed`; its Button `OnClick` is empty (press tint only).
+  - **DASH** (the old JUMP button, `DashButton`): `DashButtonUI.OnPointerDown` -> `GameEvents.DashPressed`;
+    charge dots under the label, a radial overlay while the next charge refills, dimmed at 0 charges
+    (all built in code, fed by `GameEvents.OnDashChanged`). Button `OnClick` is empty (press tint only).
   - **SKILL** (160 px, above ATTACK at (-230, 520)): `SkillButtonUI` - pointer down ->
     `GameEvents.SkillPressed`; label = the skill's `displayName`; child `CooldownOverlay` (Image Filled /
     Radial 360, black 65%) unwinds on `GameEvents.OnSkillUsed`; a `CanvasGroup` hides the button when the
@@ -1098,11 +1103,13 @@ outlive scene reloads, so a missing `-=` keeps a destroyed object subscribed.
 
 | Class | HP | Base dmg | Attack speed | Move speed | Unarmed attack | Visual |
 |---|---|---|---|---|---|---|
-| Mage | 30 | 10 | 1.0 | 5.0 (walk 2.25) | Unarmed_Punch | MagePlayerVisual |
-| Barbarian | 50 | 14 | 0.9 | 4.6 (walk 2.07) | Unarmed_Punch | BarbarianPlayerVisual |
-| Rogue | 25 | 9 | 1.25 | 5.6 (walk 2.52) | Unarmed_Punch | RoguePlayerVisual |
+| Mage | 30 | 10 | 1.0 | 6.3 (walk 2.84) | Unarmed_Punch | MagePlayerVisual |
+| Barbarian | 50 | 14 | 0.9 | 6.0 (walk 2.7) | Unarmed_Punch | BarbarianPlayerVisual |
+| Rogue | 25 | 9 | 1.25 | 7.0 (walk 3.15) | Unarmed_Punch | RoguePlayerVisual |
 
 Class skills: Barbarian = `Skill_Leap` (-> `Skill_Leap_2` at level 3); Mage = `Ranged_Magic_Summon`; Rogue = none yet.
+Dashes (21): Barbarian `Dash_Barbarian` (4.5 m, 2 charges), Rogue `Dash_Rogue` (4 m, faster, 3 charges),
+Mage `Blink_Mage` (5.5 m teleport, 2 charges). Run speeds raised ~25% in Phase C (were 4.6 / 5.0 / 5.6).
 
 Growth per level (20.2): Mage +3 HP / +1 dmg, Barbarian +6 HP / +1.5 dmg (rounded), Rogue +3 HP / +1.2 dmg.
 XP: `Progression_Default` = `100 * level^1.5` per level (100, 283, 520, 800, ...), max level 10.
@@ -1177,6 +1184,7 @@ Cancel and movement windows (normalized time, all after the contact frame):
 | `RPG Scene Builder -> Make Shop + Inventory Scrollable` | `ScrollablePanelLayout` | **Obsolete** - for the old list panels. Don't run it on the grid panels |
 | `RPG Scene Builder -> Build Inventory + Shop Grid` | `InventoryGridBuilder` | Rebuilds `ShopCanvas/InventoryPanel` and `ShopCanvas/ShopPanel` in the same D2-style grid layout (9.3, 9.4) and sets the ShopCanvas scaler to 1920x1080 / 0.5. Safe to run again. Run it again after `Build Shop UI`. On 4:3 tablets the 1800-wide panels are a bit wider than the screen |
 | `RPG Scene Builder -> Generate Item Icons` | `ItemIconGenerator` | Renders a 256 px icon for every `ItemData` into `Assets/Icons/Items` and assigns `ItemData.icon`. Weapons / shields: the `equipPrefab`, face-on. Head / chest pieces: the piece on the first allowed class's visual. A non-white `outfitColor` tints the icon. Transparent background (rendered on black and on white, alpha from the difference). Safe to run again - re-run after adding or changing items |
+| `RPG Scene Builder -> Set Up Dash Animations` | `DashAnimationSetup` | Makes `Rig_Medium_MovementAdvanced.fbx` Humanoid (avatar copied from CombatMelee), bakes Dodge_* root motion, adds `Dash` / `DashSpeed` + the `Dash` state (Dodge_Forward, `PlayerDashState`, Any State -> Dash -> Locomotion) to `MageAnimationController`, and a 7.5 m/s Running_A row to the locomotion blend trees. Safe to run again |
 | `RPG Scene Builder -> Refresh Item Database` | `ItemDatabaseAutoFill` | Fills `ItemDatabase.allItems` with every `ItemData` asset in the project |
 | `RPG Scene Builder -> Clear Save Data` | `SaveMenu` | Deletes the PlayerPrefs save |
 | `RPG Scene Builder -> Build / Clear / Rebuild Scene` | `RPGSceneBuilder` | Old greybox village generator (primitives) |
@@ -1380,6 +1388,7 @@ Claude reviews by cloning the branch - it never pushes to the repo.
 | Movement feel | Real-velocity anim params, attack movement modes, legs layer, locomotion speeds, enemy facing factor | Done (base enemy walk open) |
 | Sand area | `SandGround` dunes, `RPG/Sand` shader, trails (`SandTrailPainter` / `SandStamper`) | First version on a test island - next: island cleanup, sea, dust |
 | **Next phase - UI** | Controls screen + touch II / BAG buttons, canvas scaling (done); wider inventory grid, shop canvas scaling | In progress |
+| **C - Feel** | C1 faster movement, C2 class dashes (21); C3 hit feedback + knockback / stun / AoE; C4 auto-aim (+ Rogue Shadow Step); C5 mouse / tap targeting | C1 + C2 done locally |
 | **Next phase - Gameplay** | Damage types + typed hurt sounds, aggro on damage (done); Blade chop step, summon variants / footsteps, zombie, VFX | In progress |
 
 ### 17.1 TODO (next steps)
@@ -1452,6 +1461,8 @@ Progression / later (20.6)
 | `Enemy` | enemy root | AI: find the nearest `ICombatTarget`, chase (NavMesh), attack, flinch, die, drop gold |
 | `EnemyAttackState` | enemy / summon Animator | Reports attack start / end to the `ICombatAnimationReceiver` |
 | `EnemyHealthBar` | enemy child canvas | World-space HP bar |
+| `DashButtonUI` | HUDCanvas/DashButton | DASH button: press -> `GameEvents.DashPressed`, charge dots, refill overlay |
+| `DashDefinition` | asset | One class's dash: mode (Dash / Blink), distance, clip window, invulnerability, charges, VFX, sounds |
 | `EncounterBuilderWindow` | editor | RPG Scene Builder -> Encounter Builder: place enemy groups |
 | `EnemyVariantBuilder` | editor | RPG Scene Builder -> Build Zombie Variant + Enemy Colours |
 | `EquipmentManager` | Player | Equipped items, current attack, class restrictions |
@@ -1461,7 +1472,6 @@ Progression / later (20.6)
 | `ICombatAnimationReceiver` | interface | What `AnimationEventRelay` / `EnemyAttackState` call: `Enemy`, `Summon` |
 | `ICombatTarget` | interface | What an enemy can attack: `PlayerHealth`, `Summon` |
 | `InteractButtonRelay` | HUDCanvas | Interact button -> `GameEvents.InteractPressed` |
-| `JumpButtonRelay` | HUDCanvas | Jump button (pointer down) -> `GameEvents.JumpPressed` |
 | `SkillButtonUI` | HUDCanvas | Skill button: pointer down -> `GameEvents.SkillPressed`, cooldown overlay, hide when no skill |
 | `HUDMenuButtons` | HUDCanvas | Builds the II (pause) and BAG (inventory) touch buttons |
 | `Interactions` | - | Legacy 2D-era NPC / shopkeeper |
@@ -1481,7 +1491,9 @@ Progression / later (20.6)
 | `PlayerAttack` | Player | Attacks, combos, damage, sounds, attack movement modes (`MoveFactor`) |
 | `PlayerAttackState` | `Attacks_SubState` | Reports swing start / progress / end to `PlayerAttack` |
 | `PlayerClass` | Player | Applies / switches class |
-| `PlayerController` | Player | Movement: walk / run, jump, ground check, legs layer weight |
+| `PlayerController` | Player | Movement: walk / run, falling, ground check, legs layer weight, leap / dash paths, blink |
+| `PlayerDash` | Player | Dash / blink: charges, direction, invulnerability; cancels attacks |
+| `PlayerDashState` | Dash state (behaviour) | Feeds the Dash clip's normalized time to `PlayerDash` |
 | `PlayerHealth` | Player | HP, damage after armour, death |
 | `PlayerHealthUI` | PlayerHealthBarCanvas | Health slider |
 | `PlayerInventory` | - | Legacy outfit system |
@@ -1682,3 +1694,53 @@ cover + the same reason on the button; details show "Requires level N". Set it p
 - **Auto-save** (on level-up, on leaving a level).
 - **Death penalty**: lose some gold.
 - **Float damage**: `baseAttackDamage` is an int; switch to float if growth per level needs fractions.
+
+---
+
+## 21. Phase C - feel: movement and dash
+
+Playtest feedback (Ravenswatch-like goal: fast movement, dashing, zig-zag) -> Phase C:
+C1 movement, C2 dash, C3 hit feedback + knockback / stun / AoE, C4 auto-aim (+ Rogue Shadow Step),
+C5 mouse / tap targeting.
+
+### 21.1 C1 - faster movement
+- Run speeds ~25% up: Barbarian 6.0, Mage 6.3, Rogue 7.0 (walk = x0.45). Enemies unchanged, so kiting
+  and escaping work.
+- `turnSpeed` 720 -> 1440 deg/s (a full turn-around in ~0.12 s). Ground velocity is already instant (no
+  acceleration ramp).
+- Locomotion blend trees got a Running_A row at 7.5 m/s (timeScale scaled from the 6 m/s row) via
+  *Set Up Dash Animations*, so the Rogue's 7 m/s doesn't slide the feet.
+
+### 21.2 C2 - the dash (every class)
+- **Input**: the DASH button (old JUMP) and Space -> `GameEvents.DashPressed` -> `PlayerDash.TryDash`.
+  The jump is gone; ledges are left by walking / dashing off (falling, 5.3).
+- **Data**: `CharacterClassDefinition.dash` -> a `DashDefinition` asset (`Data_Abilities`):
+
+  | Asset | Mode | Distance | Clip speed | Charges | Refill / charge | Feedback |
+  |---|---|---|---|---|---|---|
+  | `Dash_Barbarian` | Dash | 4.5 m | 1.2 | 2 | 1.5 s | Dash_Whoosh_01-02 |
+  | `Dash_Rogue` | Dash | 4 m | 1.5 | 3 | 1.2 s | Dash_Whoosh_01-02 |
+  | `Blink_Mage` | Blink | 5.5 m | - | 2 | 1.8 s | `VFX_Blink` at both ends, Blink_01-02 |
+
+- **Dash mode**: direction = stick / WASD, else facing. Cancels a running attack
+  (`PlayerAttack.AbortForDash`: the swing's remaining updates and its contact event are ignored) and a
+  leap. Plays the Animator `Dash` state (Dodge_Forward, 12 frames) at `animationSpeed`; `PlayerDashState`
+  reports the clip time, the body follows the controller's path between `moveFrom` / `moveTo`
+  (0 / 0.85). **Invulnerable** between `invulnerableFrom` / `invulnerableTo` (0 / 0.8):
+  `PlayerHealth.TakeDamage` ignores hits.
+- **Blink mode** (Mage): instant `PlayerController.Teleport`, invulnerable `blinkInvulnerableTime`
+  (0.25 s), no animation; a cast keeps going from the new spot.
+- **Walls / edges**: walls shorten the path; the end point needs ground at most `maxDrop` (10 m) below,
+  so dashing down from high ground works but not off the island edge.
+- **Charges**: refill one at a time (`rechargeTime` each); a class switch refills them, a level-up doesn't.
+- No attacks during a dash (pressed attacks are buffered and fire right after).
+- Generated sounds (`Dash_Whoosh_01-02`, `Blink_01-02`) and `VFX_Blink` (purple burst, a recoloured
+  `VFX_HitSparks`) - first versions.
+
+### 21.3 Next
+- **C3**: hit stop, white flash, damage numbers, typed hit sparks, camera shake; `AbilityDefinition`
+  `knockback` / `stunDuration` / AoE (`NavMeshAgent.Move` slide, NavMesh-safe); a stronger Hit_A via a
+  Clip Muscle Edit recipe (values given when we get there).
+- Ideas: a dash that knocks enemies aside (Barbarian), a Rogue somersault (the Dodge clips are quick
+  lunges, not rolls - a procedural flip of the visual could fake it), re-dash before the clip ends for
+  faster zig-zags.

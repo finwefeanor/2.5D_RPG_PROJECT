@@ -27,6 +27,7 @@ GameObject:
   - component: {fileID: 4944903950311277122}
   - component: {fileID: 7626743320690874855}
   - component: {fileID: 7185387049568108966}
+  - component: {fileID: 841672608351579101}
   - component: {fileID: 4388644381726684248}
   - component: {fileID: 4657553681325659647}
   m_Layer: 6
@@ -126,7 +127,7 @@ MonoBehaviour:
   moveSpeed: 5
   walkSpeedRatio: 0.45
   startRunning: 1
-  turnSpeed: 720
+  turnSpeed: 1440
   jumpHeight: 1.2
   gravityMultiplier: 2
   airControl: 12
@@ -1133,3 +1134,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   vfxHeight: 0.1
+--- !u!114 &841672608351579101
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 102258945551000686}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2baf19d6f1f04184aa6b7b9bd1039e33, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  timeout: 1.2

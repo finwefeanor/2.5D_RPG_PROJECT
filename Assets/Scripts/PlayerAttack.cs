@@ -43,6 +43,8 @@ public class PlayerAttack : MonoBehaviour
 
     private EquipmentManager equipmentManager;
     private PlayerController controller;
+    private PlayerDash dash;
+    private bool abortedByDash;   // a dash cut this swing: ignore its remaining updates / events
     private PlayerClass playerClass;
     private PlayerSummons playerSummons;
 
@@ -108,6 +110,7 @@ public class PlayerAttack : MonoBehaviour
         equipmentManager = GetComponent<EquipmentManager>();
         CombatSelf = GetComponent<ICombatTarget>();
         controller = GetComponent<PlayerController>();
+        dash = GetComponent<PlayerDash>();
         playerClass = GetComponent<PlayerClass>();
         playerSummons = GetComponent<PlayerSummons>();
     }
@@ -135,9 +138,10 @@ public class PlayerAttack : MonoBehaviour
     private static bool PointerOverUI() =>
         EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
 
-    // No attacks from the jump press until landing; the press is buffered instead,
-    // so attacking just before touching down swings on landing.
-    private bool JumpBlocksAttack => controller != null && controller.IsBusyJumping;
+    // No attacks in the air (falling off a ledge) or during a dash; the press is buffered
+    // instead, so attacking just before landing / at the end of a dash swings right after.
+    private bool JumpBlocksAttack => (controller != null && controller.IsAirborne) ||
+                                     (dash != null && dash.IsDashing);
 
     // Fires a remembered press once attacking is allowed again - only if the press is
     // recent, so an old press can't fire a surprise shot seconds later.
@@ -236,6 +240,7 @@ public class PlayerAttack : MonoBehaviour
     private void StartAttack(AbilityDefinition attack, int triggerHash)
     {
         CancelLeap();          // a new swing never inherits a leap in flight
+        abortedByDash = false;
         activeAttack = attack;
         comboQueued = false;
         contactDone = false;   // the new swing hasn't hit yet
@@ -327,6 +332,20 @@ public class PlayerAttack : MonoBehaviour
         CancelLeap();               // the old animator is gone - its landing will never come
     }
 
+    // A dash cuts the swing (PlayerDash). The Animator leaves the attack state through the
+    // Dash transition; until it is gone, its updates and contact events are ignored. The leap
+    // path is NOT cancelled here - the dash has just taken it over.
+    public void AbortForDash()
+    {
+        if (!IsAttacking) return;
+        abortedByDash = true;
+        leapPhase = LeapPhase.None;   // forget the leap without touching the controller
+        comboQueued = false;
+        chainPending = false;
+        bufferedPressTime = -1f;
+        if (animator != null) animator.ResetTrigger(ComboNextHash);
+    }
+
     // --- called by PlayerAttackState (the StateMachineBehaviour) ---
     public void OnAttackAnimationStart(int stateHash)
     {
@@ -339,7 +358,7 @@ public class PlayerAttack : MonoBehaviour
     public void OnAttackAnimationUpdate(int stateHash, float normalizedTime)
     {
         // During a combo crossfade BOTH attack states update; only the newest one counts.
-        if (stateHash != currentSwingHash || chainPending) return;
+        if (abortedByDash || stateHash != currentSwingHash || chainPending) return;
 
         swingTime = normalizedTime;
         UpdateLeap();
@@ -392,8 +411,9 @@ public class PlayerAttack : MonoBehaviour
         attackStatesActive = Mathf.Max(0, attackStatesActive - 1);
         if (attackStatesActive > 0) return;   // old half of a combo crossfade - the chain goes on
 
-        // The chain is over: finished normally, or interrupted (Hit_A, death).
+        // The chain is over: finished normally, or interrupted (Hit_A, death, a dash).
         CancelLeap();          // interrupted mid-air: stop; landed normally: nothing to stop
+        abortedByDash = false;
         comboQueued = false;
         chainPending = false;
         if (animator != null) animator.ResetTrigger(ComboNextHash);   // never let it fire later
@@ -506,8 +526,7 @@ public class PlayerAttack : MonoBehaviour
     // The clip decides WHEN, the ability's delivery decides HOW.
     public void DealAttackDamage()
     {
-
-        if (activeAttack == null) return;
+        if (activeAttack == null || abortedByDash) return;
         contactDone = true;   // the hit is out - the cancel window may open now
 
         if (activeAttack.delivery == AbilityDelivery.Summon)

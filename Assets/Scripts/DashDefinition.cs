@@ -1,0 +1,56 @@
+// ============================================================
+//  DashDefinition.cs  -  Assets/Scripts/
+//
+//  ScriptableObject: one class's DASH (the button that used to
+//  be JUMP; Space on PC). Every class has one, each with its own
+//  flavour:
+//    Dash  - the body slides along the ground (Barbarian charge,
+//            Rogue roll). The Animator "Dash" state is the clock:
+//            the body moves between moveFrom and moveTo (normalized
+//            clip time), invulnerable between invulnerableFrom/To.
+//    Blink - instant teleport (Mage), no animation; invulnerable
+//            for blinkInvulnerableTime seconds.
+//  Charges: several dashes in a row, each charge refills after
+//  rechargeTime seconds (zig-zag movement).
+//
+//  Create via: Create -> RPG -> Dash
+// ============================================================
+using UnityEngine;
+
+public enum DashMode { Dash, Blink }
+
+[CreateAssetMenu(fileName = "Dash", menuName = "RPG/Dash")]
+public class DashDefinition : ScriptableObject
+{
+    public DashMode mode = DashMode.Dash;
+
+    [Header("Distance")]
+    [Tooltip("Metres. Shortened by walls; a drop deeper than maxDrop ends it at the edge.")]
+    public float distance = 4.5f;
+    [Tooltip("How far down the dash may carry you off a ledge (high ground -> lower ground). " +
+             "Deeper drops (the island edge, a pit) stop the dash at the edge.")]
+    public float maxDrop = 10f;
+
+    [Header("Dash mode (animation clock)")]
+    [Tooltip("Playback speed of the Dash state (Dodge_Forward, 12 frames = 0.4 s at 1).")]
+    public float animationSpeed = 1.3f;
+    [Range(0f, 1f)] public float moveFrom = 0f;
+    [Range(0f, 1f)] public float moveTo = 0.85f;
+    [Range(0f, 1f)] public float invulnerableFrom = 0f;
+    [Range(0f, 1f)] public float invulnerableTo = 0.8f;
+
+    [Header("Blink mode")]
+    public float blinkInvulnerableTime = 0.25f;
+
+    [Header("Charges")]
+    [Min(1)] public int charges = 2;
+    [Tooltip("Seconds to refill ONE charge.")]
+    public float rechargeTime = 1.5f;
+
+    [Header("Feedback")]
+    [Tooltip("Spawned where the dash starts (and, for a blink, where it ends).")]
+    public GameObject vfx;
+    public float vfxLifetime = 1f;
+    public AudioClip[] sounds;
+    [Range(0f, 1f)] public float volume = 0.7f;
+}

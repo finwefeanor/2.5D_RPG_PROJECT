@@ -19,9 +19,10 @@ MonoBehaviour:
   maxHealth: 50
   baseAttackDamage: 14
   attackSpeed: 0.9
-  moveSpeed: 4.6
+  moveSpeed: 6
   unarmedAttack: {fileID: 11400000, guid: f4d7e2f4c961425592e9772c51259028, type: 2}
   skill: {fileID: 11400000, guid: 2ecd84f62e8a4daea1cb07778fdfc928, type: 2}
+  dash: {fileID: 11400000, guid: 5874f2deef474cd0be0bde5f5da3dfca, type: 2}
   healthPerLevel: 6
   damagePerLevel: 1.5
   skillUpgrades:
