@@ -1,23 +1,55 @@
-using System.Collections;
-using System.Collections.Generic;
+// ============================================================
+//  SaveSystem.cs  -  Assets/Scripts/
+//  Static, PlayerPrefs. Stores and restores; decides nothing.
+//
+//  Saved: class (asset name), level, XP, gold, owned items,
+//  equipped item per slot.
+//  Load order matters: class -> level/XP -> gold/items, because
+//  equipping checks the class and the item's required level.
+//
+//  Later: player position / checkpoints (when there are levels),
+//  one key prefix per player for co-op, a save version number.
+// ============================================================
 using System.Linq;
 using UnityEngine;
 
 public static class SaveSystem
 {
+    private const string ClassKey = "SaveClass";
+    private const string LevelKey = "SaveLevel";
+    private const string XpKey = "SaveXp";
     private const string GoldKey = "SaveGold";
     private const string OwnedItemsKey = "SaveOwnedItems";
     private const string EquippedPrefix = "SaveEquipped_"; // + slot name
 
-    public static void Save(InventoryManager inventory, EquipmentManager equipment)
+    // A save made since Phase B (it knows the class). Used to skip the class picker.
+    public static bool HasProgress() => PlayerPrefs.HasKey(ClassKey);
+
+    public static void Save(PlayerRefs player)
     {
+        if (player == null || player.Inventory == null || player.Equipment == null)
+        {
+            Debug.LogWarning("SaveSystem: no player to save.");
+            return;
+        }
+
+        if (player.Class != null && player.Class.Definition != null)
+            PlayerPrefs.SetString(ClassKey, player.Class.Definition.name);
+        if (player.Progression != null)
+        {
+            PlayerPrefs.SetInt(LevelKey, player.Progression.Level);
+            PlayerPrefs.SetInt(XpKey, player.Progression.Xp);
+        }
+
+        InventoryManager inventory = player.Inventory;
+        EquipmentManager equipment = player.Equipment;
         PlayerPrefs.SetInt(GoldKey, inventory.gold);
 
-        // Owned items � comma-separated names
+        // Owned items - comma-separated names
         string ownedNames = string.Join(",", inventory.GetAllItems().Select(i => i.itemName));
         PlayerPrefs.SetString(OwnedItemsKey, ownedNames);
 
-        // Equipped items � one key per slot
+        // Equipped items - one key per slot
         foreach (EquipSlot slot in System.Enum.GetValues(typeof(EquipSlot)))
         {
             if (slot == EquipSlot.None) continue;
@@ -26,27 +58,44 @@ public static class SaveSystem
         }
 
         PlayerPrefs.Save();
-        Debug.Log($"SAVE: gold={inventory.gold}, items=[{ownedNames}]"); // <-- see exact values written
+        Debug.Log($"SAVE: class={PlayerPrefs.GetString(ClassKey, "-")}, level={PlayerPrefs.GetInt(LevelKey, 1)}, " +
+                  $"xp={PlayerPrefs.GetInt(XpKey, 0)}, gold={inventory.gold}, items=[{ownedNames}]");
     }
 
-    public static void Load(InventoryManager inventory, EquipmentManager equipment, ItemDatabase database)
+    public static void Load(PlayerRefs player, ItemDatabase database)
     {
+        if (player == null || database == null) return;
+
+        // 1. Class and level first: item checks (class, required level) depend on them.
+        if (PlayerPrefs.HasKey(ClassKey) && player.Class != null)
+        {
+            CharacterClassDefinition saved = database.GetClassByName(PlayerPrefs.GetString(ClassKey));
+            if (saved != null) player.Class.SetClass(saved);   // no-op if it is already that class
+        }
+        if (PlayerPrefs.HasKey(LevelKey) && player.Progression != null)
+            player.Progression.SetProgress(PlayerPrefs.GetInt(LevelKey, 1), PlayerPrefs.GetInt(XpKey, 0));
+
+        // 2. Gold and items.
+        LoadItems(player.Inventory, player.Equipment, database);
+    }
+
+    private static void LoadItems(InventoryManager inventory, EquipmentManager equipment, ItemDatabase database)
+    {
+        if (inventory == null || equipment == null) return;
         if (!PlayerPrefs.HasKey(GoldKey))
         {
-            Debug.Log("No save data found � using defaults.");
+            Debug.Log("No save data found - using defaults.");
             return;
         }
 
         inventory.gold = PlayerPrefs.GetInt(GoldKey);
         string ownedNames = PlayerPrefs.GetString(OwnedItemsKey, "");
-        Debug.Log($"LOAD: gold={inventory.gold}, raw saved items string=[{ownedNames}]"); // <-- see what's actually stored
 
         if (!string.IsNullOrEmpty(ownedNames))
         {
             foreach (string name in ownedNames.Split(','))
             {
                 ItemData item = database.GetByName(name);
-                Debug.Log($"LOAD: resolving '{name}' -> {(item != null ? item.itemName : "NULL")}");
                 if (item != null)
                     inventory.AddItem(item);
             }
@@ -68,14 +117,18 @@ public static class SaveSystem
             }
         }
 
-        Debug.Log("Game loaded.");
+        Debug.Log($"LOAD: gold={inventory.gold}, items=[{ownedNames}]");
     }
 
     public static void ClearSave()
     {
+        PlayerPrefs.DeleteKey(ClassKey);
+        PlayerPrefs.DeleteKey(LevelKey);
+        PlayerPrefs.DeleteKey(XpKey);
         PlayerPrefs.DeleteKey(GoldKey);
         PlayerPrefs.DeleteKey(OwnedItemsKey);
         foreach (EquipSlot slot in System.Enum.GetValues(typeof(EquipSlot)))
             PlayerPrefs.DeleteKey(EquippedPrefix + slot);
+        PlayerPrefs.Save();
     }
 }

@@ -45,6 +45,9 @@ public class ItemData : ScriptableObject
     [Tooltip("Classes that may use this item. EMPTY = every class (weapons, shields, generic armour).")]
     public CharacterClassDefinition[] allowedClasses;
 
+    [Tooltip("Player level needed to equip (and buy) it. 1 = no requirement.")]
+    [Min(1)] public int requiredLevel = 1;
+
     // True if the given class may use this item. A player with no class assigned is never blocked.
     public bool CanBeUsedBy(CharacterClassDefinition playerClass)
     {

@@ -48,9 +48,15 @@ public class SkillButtonUI : MonoBehaviour, IPointerDownHandler
         if (hasSkill) GameEvents.SkillPressed();
     }
 
+    private CharacterClassDefinition lastClass;
+
+    // Fired on class switch AND on level-up / load (PlayerClass.RefreshStats), so an upgraded
+    // skill (Leap -> Leap II) shows here. The skill is asked from PlayerClass (class + level).
     private void OnClassChanged(CharacterClassDefinition c)
     {
-        AbilityDefinition skill = c != null ? c.skill : null;
+        PlayerRefs player = GameManager.Instance != null ? GameManager.Instance.Player : null;
+        AbilityDefinition skill = player != null && player.Class != null ? player.Class.CurrentSkill
+                                                                         : (c != null ? c.skill : null);
         hasSkill = skill != null;
 
         if (group != null)
@@ -62,10 +68,15 @@ public class SkillButtonUI : MonoBehaviour, IPointerDownHandler
         if (label != null)
             label.text = hasSkill && !string.IsNullOrEmpty(skill.displayName) ? skill.displayName.ToUpper() : "SKILL";
 
-        // New class = new skill, ready immediately (PlayerAttack resets its timer too).
-        cooldownEnd = 0f;
-        cooldownLength = 0f;
-        if (cooldownOverlay != null) cooldownOverlay.fillAmount = 0f;
+        // A new CLASS clears the overlay. A level-up (same class, maybe an upgraded skill) keeps a
+        // running cooldown: PlayerAttack's timer keeps running too.
+        if (c != lastClass)
+        {
+            cooldownEnd = 0f;
+            cooldownLength = 0f;
+            if (cooldownOverlay != null) cooldownOverlay.fillAmount = 0f;
+        }
+        lastClass = c;
     }
 
     private void OnSkillUsed(float cooldown)

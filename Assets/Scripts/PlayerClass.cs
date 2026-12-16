@@ -7,7 +7,8 @@
 //       (replacing the one baked into the Player prefab),
 //    2. hands that visual's Animator / sockets / pieces to the
 //       Player-root scripts,
-//    3. applies the class's level-1 stats.
+//    3. applies the class's stats for the current level
+//       (PlayerProgression owns the level).
 //
 //  Runs before every other Player script's Awake (execution
 //  order -100), so they all start with the right class.
@@ -23,6 +24,19 @@ public class PlayerClass : MonoBehaviour
  
     public CharacterClassDefinition Definition => classDefinition;
     public CharacterVisual Visual { get; private set; }
+
+    // Level from PlayerProgression (1 when there is none, e.g. in edit mode).
+    public int Level
+    {
+        get
+        {
+            PlayerProgression p = GetComponent<PlayerProgression>();
+            return p != null ? p.Level : 1;
+        }
+    }
+
+    // The ONE place that says which skill this player has now (class + level).
+    public AbilityDefinition CurrentSkill => classDefinition != null ? classDefinition.SkillAt(Level) : null;
  
     void Awake()
     {
@@ -81,6 +95,23 @@ public class PlayerClass : MonoBehaviour
         GameEvents.PlayerClassChanged(classDefinition);
     }
  
+    // Level-up / loaded save: same class, new level. Re-applies the stats (full heal) and
+    // re-announces the class so the skill button picks up an upgraded skill.
+    public void RefreshStats()
+    {
+        if (classDefinition == null) return;
+        ApplyStats(classDefinition);
+
+        PlayerHealth health = GetComponent<PlayerHealth>();
+        if (health != null) GameEvents.PlayerHealthChanged(health.health, health.maxHealth);
+
+        // Level-gated items: nothing gets LESS usable on level-up, but a loaded save might.
+        EquipmentManager equipment = GetComponent<EquipmentManager>();
+        if (equipment != null) equipment.UnequipUnusable();
+
+        GameEvents.PlayerClassChanged(classDefinition);
+    }
+
     // Replaces the current visual child with the class's own one.
     private CharacterVisual SpawnVisual(CharacterClassDefinition c)
     {
@@ -132,17 +163,19 @@ public class PlayerClass : MonoBehaviour
  
     private void ApplyStats(CharacterClassDefinition c)
     {
+        int level = Level;
+
         PlayerHealth health = GetComponent<PlayerHealth>();
         if (health != null)
         {
-            health.maxHealth = c.maxHealth;
-            health.health    = c.maxHealth;   // start at full
+            health.maxHealth = c.MaxHealthAt(level);
+            health.health    = health.maxHealth;   // start at full (also the level-up heal)
         }
  
         PlayerAttack attack = GetComponent<PlayerAttack>();
         if (attack != null)
         {
-            attack.baseAttackDamage = c.baseAttackDamage;
+            attack.baseAttackDamage = c.DamageAt(level);
             attack.attackSpeed      = c.attackSpeed;
         }
  

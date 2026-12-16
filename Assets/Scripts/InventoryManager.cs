@@ -32,8 +32,9 @@ public class InventoryManager : MonoBehaviour
  
     void Start()
     {
+        // Class + level first, then gold / items (item checks depend on class and level).
         if (itemDatabase != null)
-            SaveSystem.Load(this, _equipmentManager, itemDatabase);
+            SaveSystem.Load(GetComponent<PlayerRefs>(), itemDatabase);
  
         GameEvents.GoldChanged(gold);   // announce the starting / loaded gold to the HUD
     }

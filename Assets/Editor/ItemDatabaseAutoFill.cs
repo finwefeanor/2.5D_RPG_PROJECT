@@ -28,7 +28,15 @@ public static class ItemDatabaseAutoFill
                 database.allItems.Add(item);
         }
 
+        // Classes too: a save stores its class by asset name (SaveSystem).
+        database.classes.Clear();
+        foreach (string guid in AssetDatabase.FindAssets("t:CharacterClassDefinition"))
+        {
+            var c = AssetDatabase.LoadAssetAtPath<CharacterClassDefinition>(AssetDatabase.GUIDToAssetPath(guid));
+            if (c != null) database.classes.Add(c);
+        }
+
         EditorUtility.SetDirty(database); // marks the scene/object as changed so Unity saves it
-        Debug.Log($"ItemDatabase refreshed: {database.allItems.Count} items found.");
+        Debug.Log($"ItemDatabase refreshed: {database.allItems.Count} items, {database.classes.Count} classes found.");
     }
 }

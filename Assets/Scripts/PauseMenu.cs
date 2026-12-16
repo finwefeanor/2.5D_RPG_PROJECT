@@ -103,7 +103,7 @@ public class PauseMenu : MonoBehaviour
     // Wire this to the Save button
     public void OnSaveButton()
     {
-        SaveSystem.Save(inventoryManager, equipmentManager);
+        SaveSystem.Save(GameManager.Instance != null ? GameManager.Instance.Player : null);
     }
 
     public void OnNewGameButton()

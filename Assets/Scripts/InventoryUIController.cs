@@ -189,7 +189,7 @@ public class InventoryUIController : MonoBehaviour
         bool canUse = CanUse(selected);
         refs.actionButton.interactable = equipped || canUse;
         if (refs.actionLabel != null)
-            refs.actionLabel.text = equipped ? "Unequip" : (canUse ? "Equip" : selected.AllowedClassNames() + " only");
+            refs.actionLabel.text = equipped ? "Unequip" : (canUse ? "Equip" : equipmentManager.WhyCantUse(selected));
     }
 
     private void ShowStats()
@@ -211,6 +211,7 @@ public class InventoryUIController : MonoBehaviour
             if (item.attack.damageType != DamageType.Physical) sb.Append(" (").Append(item.attack.damageType).Append(")");
         }
         sb.Append("\nClasses: ").Append(item.AllowedClassNames());
+        if (item.requiredLevel > 1) sb.Append("   Requires level ").Append(item.requiredLevel);
         if (!string.IsNullOrEmpty(item.description)) sb.Append("\n").Append(item.description);
         return sb.ToString();
     }

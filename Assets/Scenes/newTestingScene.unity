@@ -9395,6 +9395,34 @@ PrefabInstance:
       propertyPath: m_Name
       value: Player
       objectReference: {fileID: 0}
+    - target: {fileID: 279345262520346713, guid: e4aa3dc50204288b1817edaf6b824b4d, type: 3}
+      propertyPath: classes.Array.size
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 279345262520346713, guid: e4aa3dc50204288b1817edaf6b824b4d, type: 3}
+      propertyPath: 'classes.Array.data[0]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 1b585408c03b4d4c8ea055b11055c552, type: 2}
+    - target: {fileID: 279345262520346713, guid: e4aa3dc50204288b1817edaf6b824b4d, type: 3}
+      propertyPath: 'classes.Array.data[1]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 48c73d9eb82a4008bc846273a8459ba2, type: 2}
+    - target: {fileID: 279345262520346713, guid: e4aa3dc50204288b1817edaf6b824b4d, type: 3}
+      propertyPath: 'classes.Array.data[2]'
+      value: 
+      objectReference: {fileID: 11400000, guid: c37b050b18674ac68da161c8d7acb3ad, type: 2}
+    - target: {fileID: 279345262520346713, guid: e4aa3dc50204288b1817edaf6b824b4d, type: 3}
+      propertyPath: 'allItems.Array.data[9]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 1fdacfa55cd443859fd58d59326a9281, type: 2}
+    - target: {fileID: 279345262520346713, guid: e4aa3dc50204288b1817edaf6b824b4d, type: 3}
+      propertyPath: 'allItems.Array.data[10]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 2a8d4733a57984cb184a8b8629fe5cb4, type: 2}
+    - target: {fileID: 279345262520346713, guid: e4aa3dc50204288b1817edaf6b824b4d, type: 3}
+      propertyPath: 'allItems.Array.data[11]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 2deb670568d1537479029806ec7d2080, type: 2}
     - target: {fileID: 432477820134533389, guid: e4aa3dc50204288b1817edaf6b824b4d, type: 3}
       propertyPath: groundLayers.m_Bits
       value: 275

@@ -99,6 +99,8 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
     [Header("Rewards")]
     public int goldReward = 5;
+    [Tooltip("XP every player gets when this enemy dies (whoever killed it). Phase B.")]
+    public int xpReward = 10;
     public GameObject goldPickupPrefab;
 
     [Header("Refs")]
@@ -543,6 +545,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         StopMoving();
 
         DropGold();
+        GameEvents.EnemyKilled(this, xpReward);   // PlayerProgression takes the XP
 
         lastDieClip = RandomSound.Play(enemyDieSound, dieClips, diePitchVariation, lastDieClip);
 

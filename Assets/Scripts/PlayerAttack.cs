@@ -168,9 +168,8 @@ public class PlayerAttack : MonoBehaviour
         GameEvents.OnSkillPressed -= TrySkill;
     }
 
-    // The skill comes from the CLASS, not the weapon - so it works with any weapon in hand.
-    private AbilityDefinition CurrentSkill =>
-        playerClass != null && playerClass.Definition != null ? playerClass.Definition.skill : null;
+    // The skill comes from the CLASS (and its level), not the weapon - so it works with any weapon.
+    private AbilityDefinition CurrentSkill => playerClass != null ? playerClass.CurrentSkill : null;
 
     // Q / right mouse / SKILL button. Same pipeline as a basic attack (animation is the clock,
     // contact-frame event, delivery branch) - only the ability's source and the cooldown differ.
@@ -631,7 +630,7 @@ public class PlayerAttack : MonoBehaviour
     private void DrawLeapGizmo()
     {
         PlayerClass pc = playerClass != null ? playerClass : GetComponent<PlayerClass>();
-        AbilityDefinition skill = pc != null && pc.Definition != null ? pc.Definition.skill : null;
+        AbilityDefinition skill = pc != null ? pc.CurrentSkill : null;
         if (skill == null || skill.leapDistance <= 0f) return;
 
         float selfRadius = CombatSelf != null ? CombatSelf.Radius : 0.5f;

@@ -11,6 +11,7 @@ public class PlayerRefs : MonoBehaviour
  
     public EquipmentManager Equipment { get; private set; }
     public PlayerClass Class { get; private set; }
+    public PlayerProgression Progression { get; private set; }
  
     // Called by PlayerClass when it swaps the visual at runtime.
     public void SetAnimator(Animator a) => Animator = a;
@@ -28,6 +29,7 @@ void Awake()
     
     Equipment = GetComponent<EquipmentManager>();
     Class     = GetComponent<PlayerClass>();
+    Progression = GetComponent<PlayerProgression>();
 }
  
     // PlayerRefs.cs - temporary verification

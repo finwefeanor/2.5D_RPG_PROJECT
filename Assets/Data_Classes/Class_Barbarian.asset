@@ -22,3 +22,8 @@ MonoBehaviour:
   moveSpeed: 4.6
   unarmedAttack: {fileID: 11400000, guid: f4d7e2f4c961425592e9772c51259028, type: 2}
   skill: {fileID: 11400000, guid: 2ecd84f62e8a4daea1cb07778fdfc928, type: 2}
+  healthPerLevel: 6
+  damagePerLevel: 1.5
+  skillUpgrades:
+  - level: 3
+    ability: {fileID: 11400000, guid: b4a677d732bb478caaea5243f0c659e3, type: 2}

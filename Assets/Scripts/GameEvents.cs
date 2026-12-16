@@ -42,4 +42,18 @@ public static class GameEvents
 
     public static void PlayerHealthChanged(int current, int max) => OnPlayerHealthChanged?.Invoke(current, max);
     public static void InventoryChanged() => OnInventoryChanged?.Invoke();
+
+    // -- Progression (Phase B) -------------------------------------------------
+    // An enemy died (by anyone: the player, a summon, later a co-op partner). Every
+    // PlayerProgression listens and takes the XP, so XP is shared by design. The enemy is
+    // passed along so a later co-op rule can share only within range.
+    public static event Action<Enemy, int> OnEnemyKilled;
+    public static void EnemyKilled(Enemy enemy, int xp) => OnEnemyKilled?.Invoke(enemy, xp);
+
+    // These carry the PlayerProgression that changed, so with several players each HUD
+    // can react only to its own player.
+    public static event Action<PlayerProgression> OnXpChanged;
+    public static void XpChanged(PlayerProgression p) => OnXpChanged?.Invoke(p);
+    public static event Action<PlayerProgression> OnLevelUp;
+    public static void LevelUp(PlayerProgression p) => OnLevelUp?.Invoke(p);
 }

@@ -27,6 +27,8 @@ GameObject:
   - component: {fileID: 4944903950311277122}
   - component: {fileID: 7626743320690874855}
   - component: {fileID: 7185387049568108966}
+  - component: {fileID: 4388644381726684248}
+  - component: {fileID: 4657553681325659647}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -1104,3 +1106,30 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8660223031584857978, guid: 9a1a73f7bc4922c4b963be1c1a58150a, type: 3}
   m_PrefabInstance: {fileID: 1502292578129790667}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &4388644381726684248
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 102258945551000686}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b30ae1bfcb649c4af63c2bcfeb45771, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  progression: {fileID: 11400000, guid: 386d4292bc60404aa6b6799a6924ed68, type: 2}
+  takesKillXp: 1
+--- !u!114 &4657553681325659647
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 102258945551000686}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b9bbbdb523514ce885ded72c796efd32, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  vfxHeight: 0.1

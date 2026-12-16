@@ -41,7 +41,7 @@ public class ClassSelectMenu : MonoBehaviour
         }
 
         BuildUI();
-        if (showOnStart) Open();
+        if (OpensOnStart) Open();          // a saved game skips the picker (SaveSystem restores the class)
         else panel.SetActive(false);
     }
 
@@ -71,7 +71,7 @@ public class ClassSelectMenu : MonoBehaviour
     }
 
     // True when the picker will open (or is open) at scene start. ControlsHelpMenu waits for it.
-    public bool OpensOnStart => showOnStart && classes != null && classes.Length > 0;
+    public bool OpensOnStart => showOnStart && classes != null && classes.Length > 0 && !SaveSystem.HasProgress();
 
     private void Choose(CharacterClassDefinition chosen)
     {

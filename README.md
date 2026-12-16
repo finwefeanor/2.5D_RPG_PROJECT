@@ -33,6 +33,7 @@ system works. Read sections 1-4 once; after that, use it as a reference.
 17. [Roadmap](#17-roadmap)
 18. [Script index (A-Z)](#18-script-index-a-z)
 19. [Environment: sand ground, sand shader, trails](#19-environment-sand-ground-sand-shader-trails)
+20. [Progression (Phase B): XP, levels, saves, skill upgrades](#20-progression-phase-b-xp-levels-saves-skill-upgrades)
 
 ---
 
@@ -80,7 +81,8 @@ Assets/
   Scripts/            runtime code (all MonoBehaviours, ScriptableObjects, static classes)
   Editor/             editor-only tools (menu items, builders, AttackEventTool, ClipMuscleEditWindow)
   Data_Abilities/     AbilityDefinition assets   (Unarmed_Punch, Attack_1H_Slice, ...)
-  Data_Classes/       CharacterClassDefinition assets (Class_Mage, Class_Barbarian, Class_Rogue)
+  Data_Classes/       CharacterClassDefinition assets (Class_Mage, Class_Barbarian, Class_Rogue),
+                      Progression_Default (XP curve, level cap, level-up VFX + sound)
   Data_Items/         ItemData assets            (Axe, Blade, Shield, Hat_For_Mage, ...)
   Animators/          MageAnimationController (shared by ALL player visuals) + LegsMask (Avatar Mask),
                       EnemyAnimationController (+ EnemyRunnerAnimationController override),
@@ -913,6 +915,7 @@ entry = only the ice ball's own shatter).
 | `damageBonus` | Added to every player hit |
 | `attack` | `AbilityDefinition` this item grants in the RightHand slot |
 | `allowedClasses` | Empty = every class. Otherwise only these classes may buy / equip |
+| `requiredLevel` | Player level needed to buy / equip (1 = none). `EquipmentManager.WhyCantUse` gives "Needs level 3" |
 | `equipPrefab`, `equipPositionOffset`, `equipRotationOffset` | Weapon / shield model spawned at the hand socket |
 | `outfitColor` | Tint for the chest piece, the colour swatch (no icon) and the generated icon |
 
@@ -949,6 +952,8 @@ built by `Build Inventory + Shop Grid`, refs in `InventoryGridRefs` on `ShopCanv
 - Bottom: details (slot, price, bonuses, attack + damage type, classes, description), **Buy** button
   showing the price or why not ("Owned", "Mage only", "Need 10 g"). **Sell (soon)** is there but disabled.
 - Tap a cell = select, tap it again (or Buy) = buy. `TryBuyItem`: `SpendGold` + `AddItem` (which equips).
+- Several merchants share ONE ShopPanel: only the merchant whose shop is open draws it and owns its
+  buttons (`ShopKeeperInteraction.OpenShop` -> `ShopManager.Show()` / `Hide()`, X wired on open).
 - Header: "Gold: N". Redraws on `OnGoldChanged`, `OnInventoryChanged`, `OnEquipmentChanged`,
   `OnPlayerClassChanged`.
 
@@ -980,17 +985,21 @@ Builder -> Build Inventory + Shop Grid`** (13); its refs live in `InventoryGridR
 
 | Key | Value |
 |---|---|
+| `SaveClass` | class asset name (`Class_Barbarian`) |
+| `SaveLevel`, `SaveXp` | int, int (XP inside the level) |
 | `SaveGold` | int |
 | `SaveOwnedItems` | comma-separated `itemName`s |
 | `SaveEquipped_<Slot>` | `itemName` or empty, one per slot |
 
-- **Save**: only from the pause menu's Save button.
-- **Load**: `InventoryManager.Start`. Resolves names via `ItemDatabase.GetByName`, re-adds owned items,
-  then re-applies the saved equipment exactly.
-- **Clear**: pause menu New Game, or `RPG Scene Builder -> Clear Save Data`.
-- Not saved yet: class, health, level, position (Phase B adds class + level + XP).
-- `ItemDatabase` (on the Player) must list every `ItemData` - use `RPG Scene Builder -> Refresh Item
-  Database` after creating items.
+- **Save**: the pause menu's Save button (`SaveSystem.Save(PlayerRefs)`). No auto-save yet.
+- **Load**: `InventoryManager.Start` -> `SaveSystem.Load(PlayerRefs, ItemDatabase)`. Order: **class ->
+  level / XP -> gold / items**, because equipping checks the class and `requiredLevel`.
+- A save with a class skips the class picker (`SaveSystem.HasProgress`, `ClassSelectMenu.OpensOnStart`).
+  Older saves (no class) still load their items and show the picker.
+- **Clear**: pause menu New Game (-> class picker, level 1), or `RPG Scene Builder -> Clear Save Data`.
+- Not saved yet: health (a load starts at full), position / checkpoint (20.6).
+- `ItemDatabase` (on the Player) must list every `ItemData` **and every class** - use `RPG Scene Builder
+  -> Refresh Item Database` after creating items or classes.
 
 ---
 
@@ -1093,7 +1102,11 @@ outlive scene reloads, so a missing `-=` keeps a destroyed object subscribed.
 | Barbarian | 50 | 14 | 0.9 | 4.6 (walk 2.07) | Unarmed_Punch | BarbarianPlayerVisual |
 | Rogue | 25 | 9 | 1.25 | 5.6 (walk 2.52) | Unarmed_Punch | RoguePlayerVisual |
 
-Class skills: Barbarian = `Skill_Leap`; Mage = `Ranged_Magic_Summon`; Rogue = none yet.
+Class skills: Barbarian = `Skill_Leap` (-> `Skill_Leap_2` at level 3); Mage = `Ranged_Magic_Summon`; Rogue = none yet.
+
+Growth per level (20.2): Mage +3 HP / +1 dmg, Barbarian +6 HP / +1.5 dmg (rounded), Rogue +3 HP / +1.2 dmg.
+XP: `Progression_Default` = `100 * level^1.5` per level (100, 283, 520, 800, ...), max level 10.
+Enemy `xpReward`: base 10, runner 8, zombie 15, boss 100.
 
 ### Abilities
 
@@ -1357,7 +1370,7 @@ Claude reviews by cloning the branch - it never pushes to the repo.
 | Phase A | Wearables for every class, scrollable shop + inventory | Done (`3d8180a`) |
 | NavMesh enemies | NavMeshAgent chase, obstacle avoidance, no pushing | Done locally |
 | Class select + HUD | Class picker, class + gold under the health bar | Done |
-| **B - Progression** | `CharacterProgression` (level, XP, `GainXP`, `OnLevelUp`), `XPCurve` asset, per-class stat growth, `Enemy.xpReward`, level + XP bar on HUD, save class / level / XP | Next |
+| **B - Progression** | `PlayerProgression`, `ProgressionDefinition`, per-class growth, `Enemy.xpReward`, XP bar, level-up VFX / sound, item `requiredLevel`, save class / level / XP, skill upgrades (20) | Done locally |
 | **B - In Progress** | `ClassIdentity` (locomotion, delivery types, crossbow, staff, VFX) |
 | C - Skills | Ability loadout / skill bar, `requiredLevel`, resources (mana / rage / energy) | |
 | D - Ranged | Projectile system: crossbow, mage staff, VFX | |
@@ -1389,7 +1402,7 @@ Gameplay
 - [x] Ice ball: `Ice_Staff` (shop, Mage) -> `Attack_Staff_Iceball`, `VFX_Iceball`, generated sounds.
 - [ ] Ice, part 2: slow / freeze effect on hit, an ice area attack (needs a new delivery type).
 - [x] Leap with distance (7.9): auto-target in a cone, airtime follows distance, walls / edges safe.
-- [ ] Leap distance / height scaling through the progression system (phase B).
+- [x] Leap distance scaling through progression: `Skill_Leap_2` (9 m, x2.2) at level 3 (20.3).
 - [ ] Game-view indicators (leap reach / target), sword trails.
 - [ ] Per-class hurt voices (`hurtClips` on `CharacterClassDefinition`) once there are recordings.
 - [ ] Base enemy walk: slow skeleton (`moveSpeed` ~1.6 + `moveClipSpeed` 1.1), Running_A, or a
@@ -1406,6 +1419,14 @@ Content
       timed with Skeletons_Awaken_Floor).
 - [ ] Sand island (19): delete `Ground (1)`, re-bake, sharper trails (smaller ground or 2048 map),
       `cellsPerMetre` 1 at 150 m; then sea + shoreline foam, sand-dust puffs, sand footsteps, props.
+
+Progression / later (20.6)
+- [ ] Skill slots: several skills per class, pick which one sits on Q / SKILL (inventory screen),
+      keyboard shortcuts on PC. Then a skill tree.
+- [ ] Rogue skills (brainstorm, 20.6).
+- [ ] Save position / checkpoints once there are levels; auto-save.
+- [ ] Death penalty (some gold), later.
+- [ ] Co-op groundwork follow-ups (20.5).
 
 ---
 
@@ -1450,8 +1471,10 @@ Content
 | `InventoryUIController` | Player | Inventory grid: slots, item cells, details, equip / unequip |
 | `ItemIconGenerator` | editor | RPG Scene Builder -> Generate Item Icons |
 | `ItemData` | asset | One item |
-| `ItemDatabase` | Player | Name -> item lookup for saves |
+| `ItemDatabase` | Player | Name -> item / class lookup for saves |
 | `MusicManager` | GameManager | Looping 2D background music (`Music_Crypt_Loop`, Streaming) |
+| `ProgressionDefinition` | asset | XP curve, level cap, level-up VFX + sound |
+| `LevelUpFeedback` | Player | Level-up VFX + sound for its own player |
 | `PauseMenu` | PauseMenuCanvas | Pause (Esc / II button), save, new game, restart, quit; adds the Controls button |
 | `PauseUIRefs` | PauseMenuCanvas | Pause panel ref |
 | `PlayerAnimationEventRelay` | player visuals | Forwards Animation Events to `PlayerAttack` / `PlayerHealth` |
@@ -1463,7 +1486,8 @@ Content
 | `PlayerHealthUI` | PlayerHealthBarCanvas | Health slider |
 | `PlayerInventory` | - | Legacy outfit system |
 | `PlayerRefs` | Player | Component cache, registers with GameManager |
-| `PlayerStatsHUD` | PlayerHealthBarCanvas | Class name + gold under the health bar |
+| `PlayerProgression` | Player | Level + XP, takes kill XP, level-up -> `PlayerClass.RefreshStats` |
+| `PlayerStatsHUD` | PlayerHealthBarCanvas | XP bar, class + level + gold under the health bar |
 | `PlayerSummons` | Player | Spawns / caps / despawns the Mage's summons |
 | `RandomSound` | static | One clip from a set, never twice in a row, random pitch |
 | `PlayerUIRefs` | PlayerHealthBarCanvas | Death panel ref |
@@ -1577,3 +1601,84 @@ sharpness 0.4, wind 35 deg, flat border 5 m.
 
 Sea + shoreline foam, dust puffs, sand footsteps, desert props. The reference video's dust trails are
 particles, not the shader.
+
+---
+
+## 20. Progression (Phase B): XP, levels, saves, skill upgrades
+
+### 20.1 Who decides what
+
+| Thing | Decided by | Data from |
+|---|---|---|
+| Level, XP, level-up | `PlayerProgression` (Player) | `ProgressionDefinition` (`Data_Classes/Progression_Default`) |
+| Stats for the level (HP, damage), full heal | `PlayerClass.ApplyStats` (via `RefreshStats`) | `CharacterClassDefinition` (base + per level) |
+| Which skill is on Q / SKILL | `PlayerClass.CurrentSkill` | `CharacterClassDefinition.SkillAt(level)` |
+| May this player equip / buy an item | `EquipmentManager.WhyCantUse` (class + `requiredLevel`) | `ItemData` |
+| XP per kill | `Enemy.xpReward` -> `GameEvents.EnemyKilled(enemy, xp)` | enemy prefab |
+| Level-up VFX + sound | `LevelUpFeedback` (Player) - only listens | `ProgressionDefinition` |
+| XP bar, "Lv N" | `PlayerStatsHUD` - only listens | |
+| Saved class / level / XP | `SaveSystem` (9.6) | |
+
+`CharacterClassDefinition`, `ProgressionDefinition`, `AbilityDefinition`, `ItemData` are all
+**ScriptableObject assets** (data, edited in the Inspector). `PlayerClass` and `PlayerProgression` are
+**components on the Player** that read them.
+
+### 20.2 XP and levels
+
+- `Enemy.Die` -> `GameEvents.EnemyKilled(this, xpReward)`. Every `PlayerProgression` takes it: XP goes
+  to the player whoever killed the enemy (the player, a summon).
+- XP needed for level L -> L+1: `xpBase * L^xpExponent` = 100, 283, 520, 800, 1118, ... `maxLevel` 10.
+  `Xp` counts inside the current level; one big kill can give several levels.
+- Level-up: `PlayerClass.RefreshStats()` -> `ApplyStats` (max HP = `maxHealth + healthPerLevel * (L-1)`,
+  damage = `baseAttackDamage + round(damagePerLevel * (L-1))`, **full heal**), `UnequipUnusable`,
+  `PlayerClassChanged` (skill button + shop / inventory redraw), then `GameEvents.LevelUp(this)` and
+  `XpChanged(this)`.
+- Feedback: `VFX_LevelUp` (gold spark fountain, a recoloured copy of `VFX_HitSparks`) on the player,
+  `LevelUp.wav` (generated bell arpeggio C-E-G-C) played at the camera.
+- Testing: right-click `PlayerProgression` in Play mode -> *Give 100 XP* / *Level up*.
+- Death costs nothing (for now). Enemies do NOT scale with the player (Diablo-style fixed enemies;
+  difficulty comes from the Encounter Builder mix).
+
+### 20.3 Skill upgrades
+
+`CharacterClassDefinition.skillUpgrades` = list of (level, ability). `SkillAt(level)` returns the highest
+unlocked one, else `skill`. Barbarian: `Skill_Leap` -> **`Skill_Leap_2` at level 3** (leap 9 m, damage
+x2.2, button label "LEAP II"). A running cooldown survives the level-up (`SkillButtonUI` resets only on a
+class change).
+
+### 20.4 Item level requirements
+
+`ItemData.requiredLevel` (default 1). Shop: Buy shows "Needs level 3" and is disabled; inventory: dark
+cover + the same reason on the button; details show "Requires level N". Set it per item in the Inspector
+(all items are 1 today).
+
+### 20.5 Co-op groundwork (not built, but nothing here blocks it)
+
+- Per player, no statics: `PlayerProgression`, `LevelUpFeedback`, `PlayerClass` live on the Player, so a
+  second player prefab gets its own level, XP, class and stats.
+- XP sharing is the event: every `PlayerProgression` listening to `EnemyKilled` gets the XP (D2 party
+  style). The enemy is passed along, so "only players within N m" is a one-line rule later;
+  `takesKillXp` can turn it off per player.
+- `OnXpChanged` / `OnLevelUp` carry the `PlayerProgression`, so each HUD can filter its own player
+  (`PlayerStatsHUD` already does).
+- **Needs a design change later** (examine before co-op):
+  - `GameManager.Player` is ONE player -> a list / player index; every `...Instance.Player` user.
+  - `SaveSystem` keys are global -> one prefix per player slot (`P1_SaveLevel`), or one save per player.
+  - Input: keyboard / touch events in `GameEvents` are global (`AttackPressed`, ...) -> per-player input.
+  - UI singletons (`ShopUIRefs`, `PauseUIRefs`, HUD) assume one player; split-screen or shared HUD?
+  - Camera follows one player.
+  - Networked co-op (not local) is a much bigger change: authority over enemies, XP, loot.
+
+### 20.6 Later / to brainstorm
+
+- **Skill slots and a skill tree**: several skills per class (Barbarian: Leap, Dash, War Cry / shout,
+  Stun ...); choose which one sits on Q / SKILL from the inventory screen, PC keys 1-4. Data idea: a
+  `learnedSkills` list + `equippedSkill` per player (saved), `CharacterClassDefinition.skills` with
+  `requiredLevel` each; `PlayerClass.CurrentSkill` stays the one place that answers.
+- **Rogue skills** (brainstorm): ideas to discuss - Shadow Step / dash behind the target, Smoke Bomb
+  (enemies lose the target), Fan of Bolts (crossbow spread), Poison Bolt (`DamageType.Poison`, damage
+  over time), Caltrops / trap on the ground, Evasion (short dodge window). Add your own here.
+- **Position / checkpoints** in the save once there are real levels (or only at checkpoints).
+- **Auto-save** (on level-up, on leaving a level).
+- **Death penalty**: lose some gold.
+- **Float damage**: `baseAttackDamage` is an int; switch to float if growth per level needs fractions.

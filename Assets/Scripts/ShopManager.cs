@@ -208,6 +208,7 @@ public class ShopManager : MonoBehaviour
             if (item.attack.damageType != DamageType.Physical) sb.Append(" (").Append(item.attack.damageType).Append(")");
         }
         sb.Append("\nClasses: ").Append(item.AllowedClassNames());
+        if (item.requiredLevel > 1) sb.Append("   Requires level ").Append(item.requiredLevel);
         if (!string.IsNullOrEmpty(item.description)) sb.Append("\n").Append(item.description);
         return sb.ToString();
     }
@@ -237,7 +238,7 @@ public class ShopManager : MonoBehaviour
     private string WhyCantBuy(ItemData item)
     {
         if (inventoryManager.OwnsItem(item)) return "Owned";
-        if (!CanUse(item)) return item.AllowedClassNames() + " only";
+        if (!CanUse(item)) return equipmentManager.WhyCantUse(item);
         if (inventoryManager.gold < item.price) return "Need " + item.price + " g";
         return null;
     }

@@ -31,10 +31,18 @@ public class EquipmentManager : MonoBehaviour
     }
 
     // The ONE place that answers "may this player use this item?" (shop + equip + inventory UI).
-    public bool CanUse(ItemData item)
+    // Class AND level. The one rule for "may this player equip it" (shop, inventory, Equip).
+    public bool CanUse(ItemData item) => item != null && WhyCantUse(item) == null;
+
+    // null = usable. Otherwise a short reason for the UI: "Mage only" / "Needs level 3".
+    public string WhyCantUse(ItemData item)
     {
-        if (item == null) return false;
-        return item.CanBeUsedBy(_playerClass != null ? _playerClass.Definition : null);
+        if (item == null) return "Nothing";
+        if (!item.CanBeUsedBy(_playerClass != null ? _playerClass.Definition : null))
+            return item.AllowedClassNames() + " only";
+        int level = _playerClass != null ? _playerClass.Level : 1;
+        if (level < item.requiredLevel) return "Needs level " + item.requiredLevel;
+        return null;
     }
 
     // After a class switch: unequip anything the new class can't use (it stays owned).
@@ -77,7 +85,7 @@ public class EquipmentManager : MonoBehaviour
 
         if (!CanUse(item))
         {
-            Debug.Log($"EquipmentManager: {item.itemName} is for {item.AllowedClassNames()} only.");
+            Debug.Log($"EquipmentManager: can't equip {item.itemName}: {WhyCantUse(item)}.");
             return;
         }
 
