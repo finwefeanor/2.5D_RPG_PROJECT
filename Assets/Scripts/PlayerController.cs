@@ -244,12 +244,12 @@ public class PlayerController : MonoBehaviour
         return distance;
     }
 
-    // Dash: the body slips through enemies (like the Mage's blink) instead of stopping at them.
-    // Walls still block - only the Enemy layer is ignored, and only while the dash moves.
+    // Dash: the body slips through enemies and summons (like the Mage's blink) instead of
+    // stopping at them. Walls still block - only these layers are ignored, only while the dash moves.
     public void SetPassThroughEnemies(bool on)
     {
         if (rb == null) return;
-        int enemies = LayerMask.GetMask("Enemy");
+        int enemies = LayerMask.GetMask("Enemy", "Summon");
         rb.excludeLayers = on ? (rb.excludeLayers | enemies) : (rb.excludeLayers & ~enemies);
     }
 

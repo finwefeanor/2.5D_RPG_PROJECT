@@ -1092,8 +1092,11 @@ outlive scene reloads, so a missing `-=` keeps a destroyed object subscribed.
   `deadZone` (0.1). Exposes `Horizontal` / `Vertical` and a static `Instance`. `PlayerController`
   reads it when the keyboard axes are idle.
 - **`TopDownCameraController`** (on Main Camera, in the scene): follows
-  `GameManager.Instance.Player` with `offset (0, 22, -14)`, `pitchAngle 58`, lerp in `LateUpdate`
-  (`smoothSpeed` 14). Snaps to the player on the first frame and on a blink (`GameEvents.PlayerTeleported`).
+  `GameManager.Instance.Player` with `offset (0, 22, -14)`, `pitchAngle 58`. Dead-zone follow: the
+  camera stays still while the player is inside a box around its focus (`deadZone` 3.5 x 2 m, drawn as
+  a yellow gizmo); past the edge the focus is dragged along and the camera slides after it with
+  SmoothDamp (`slideTime` 0.45 s - higher = slower). Snaps on the first frame; `snapOnBlink` (off) snaps
+  on `GameEvents.PlayerTeleported`. Tuning: smaller `deadZone` / `slideTime` = tighter, D2-like follow.
 
 ---
 
@@ -1733,14 +1736,17 @@ C5 mouse / tap targeting.
 - **Walls / edges**: walls shorten the path; the end point needs ground at most `maxDrop` (10 m) below,
   so dashing down from high ground works but not off the island edge.
 - **Charges**: refill one at a time (`rechargeTime` each); a class switch refills them, a level-up doesn't.
-- **Through enemies**: while the body slides, the Rigidbody ignores the Enemy layer
+- **Through enemies**: while the body slides, the Rigidbody ignores the Enemy and Summon layers
   (`PlayerController.SetPassThroughEnemies`, `Rigidbody.excludeLayers`) - like the Mage's blink. Walls
-  still block.
+  still block. Anything on a `groundLayers` layer (Default!) counts as a wall for the dash path check
+  and for the body, so enemy / summon parts must not carry non-trigger colliders on Default. (The
+  skeleton's glowing "Sphere" orb had one - a primitive's leftover SphereCollider - and it stopped
+  dashes into groups; removed from Enemy_0_with_sword and Summon_Prefab.)
 - No attacks while the body slides (`PlayerDash.IsDashMoving`); a press is buffered and fires as soon as
   the slide stops, cutting the clip's tail. A press right after a dash cut a swing is buffered too
   (it used to queue a combo step on the dying swing and get lost).
-- **Camera**: a blink raises `GameEvents.PlayerTeleported` and `TopDownCameraController` snaps with the
-  player (D2 teleport) instead of gliding 5 m after it; the follow is tighter (`smoothSpeed` 8 -> 14).
+- **Camera**: dead-zone follow (see `TopDownCameraController`), so a blink is a slow slide, not a jump.
+  A blink still raises `GameEvents.PlayerTeleported`; the camera's `snapOnBlink` (off) uses it.
 - Generated sounds (`Dash_Whoosh_01-02`, `Blink_01-02`) and `VFX_Blink` (purple burst, a recoloured
   `VFX_HitSparks`) - first versions.
 
