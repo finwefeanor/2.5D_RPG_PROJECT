@@ -1092,8 +1092,8 @@ outlive scene reloads, so a missing `-=` keeps a destroyed object subscribed.
   `deadZone` (0.1). Exposes `Horizontal` / `Vertical` and a static `Instance`. `PlayerController`
   reads it when the keyboard axes are idle.
 - **`TopDownCameraController`** (on Main Camera, in the scene): follows
-  `GameManager.Instance.Player` with `offset (0, 22, -14)`, `pitchAngle 58`, smooth lerp in
-  `LateUpdate`. Snaps to the player on the first frame.
+  `GameManager.Instance.Player` with `offset (0, 22, -14)`, `pitchAngle 58`, lerp in `LateUpdate`
+  (`smoothSpeed` 14). Snaps to the player on the first frame and on a blink (`GameEvents.PlayerTeleported`).
 
 ---
 
@@ -1733,7 +1733,14 @@ C5 mouse / tap targeting.
 - **Walls / edges**: walls shorten the path; the end point needs ground at most `maxDrop` (10 m) below,
   so dashing down from high ground works but not off the island edge.
 - **Charges**: refill one at a time (`rechargeTime` each); a class switch refills them, a level-up doesn't.
-- No attacks during a dash (pressed attacks are buffered and fire right after).
+- **Through enemies**: while the body slides, the Rigidbody ignores the Enemy layer
+  (`PlayerController.SetPassThroughEnemies`, `Rigidbody.excludeLayers`) - like the Mage's blink. Walls
+  still block.
+- No attacks while the body slides (`PlayerDash.IsDashMoving`); a press is buffered and fires as soon as
+  the slide stops, cutting the clip's tail. A press right after a dash cut a swing is buffered too
+  (it used to queue a combo step on the dying swing and get lost).
+- **Camera**: a blink raises `GameEvents.PlayerTeleported` and `TopDownCameraController` snaps with the
+  player (D2 teleport) instead of gliding 5 m after it; the follow is tighter (`smoothSpeed` 8 -> 14).
 - Generated sounds (`Dash_Whoosh_01-02`, `Blink_01-02`) and `VFX_Blink` (purple burst, a recoloured
   `VFX_HitSparks`) - first versions.
 

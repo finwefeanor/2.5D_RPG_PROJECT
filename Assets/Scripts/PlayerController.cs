@@ -240,7 +240,17 @@ public class PlayerController : MonoBehaviour
         transform.SetPositionAndRotation(landing, face);
         Vector3 v = rb.linearVelocity;
         rb.linearVelocity = new Vector3(0f, Mathf.Min(0f, v.y), 0f);
+        GameEvents.PlayerTeleported();
         return distance;
+    }
+
+    // Dash: the body slips through enemies (like the Mage's blink) instead of stopping at them.
+    // Walls still block - only the Enemy layer is ignored, and only while the dash moves.
+    public void SetPassThroughEnemies(bool on)
+    {
+        if (rb == null) return;
+        int enemies = LayerMask.GetMask("Enemy");
+        rb.excludeLayers = on ? (rb.excludeLayers | enemies) : (rb.excludeLayers & ~enemies);
     }
 
     // How far we can go along dir: stop before walls, and step back until the end point has

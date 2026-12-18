@@ -40,6 +40,8 @@ public class PlayerDash : MonoBehaviour
     public DashDefinition Definition =>
         playerClass != null && playerClass.Definition != null ? playerClass.Definition.dash : null;
     public bool IsDashing => dashing;
+    // The body is still sliding. Attacks may start once it stops (the clip's tail can be cut).
+    public bool IsDashMoving => dashing && moving;
     public bool IsInvulnerable => invulnerableInClip || Time.time < invulnerableUntil;
     public int Charges => charges;
     public int MaxCharges => Definition != null ? Definition.charges : 0;
@@ -143,6 +145,7 @@ public class PlayerDash : MonoBehaviour
         controller.CancelLeap();                                // and any leap path in flight
 
         controller.BeginLeap(dir, def.distance, def.maxDrop);    // turns to dir; 0 = blocked, dodge in place
+        controller.SetPassThroughEnemies(true);
         moving = true;
         dashing = true;
         dashStartedAt = Time.time;
@@ -175,6 +178,7 @@ public class PlayerDash : MonoBehaviour
             if (normalizedTime >= def.moveTo)
             {
                 controller.FinishLeap();
+                controller.SetPassThroughEnemies(false);
                 moving = false;
             }
         }
@@ -189,6 +193,7 @@ public class PlayerDash : MonoBehaviour
     private void EndDash()
     {
         if (moving && controller != null) controller.CancelLeap();
+        if (controller != null) controller.SetPassThroughEnemies(false);
         moving = false;
         dashing = false;
         invulnerableInClip = false;

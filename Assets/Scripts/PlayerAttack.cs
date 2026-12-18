@@ -141,7 +141,7 @@ public class PlayerAttack : MonoBehaviour
     // No attacks in the air (falling off a ledge) or during a dash; the press is buffered
     // instead, so attacking just before landing / at the end of a dash swings right after.
     private bool JumpBlocksAttack => (controller != null && controller.IsAirborne) ||
-                                     (dash != null && dash.IsDashing);
+                                     (dash != null && dash.IsDashMoving);
 
     // Fires a remembered press once attacking is allowed again - only if the press is
     // recent, so an old press can't fire a surprise shot seconds later.
@@ -211,6 +211,15 @@ public class PlayerAttack : MonoBehaviour
 
     private void TryAttack()
     {
+
+        // A dash just cut the swing: it is leaving, so remember the press for after the dash
+        // (instead of queueing a combo step on a swing that will never chain).
+        if (abortedByDash)
+        {
+            bufferedPressTime = Time.time;
+            bufferedSkillTime = -1f;
+            return;
+        }
 
         // Mid-swing the animation is in charge.
         if (IsAttacking)

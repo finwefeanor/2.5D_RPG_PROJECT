@@ -21,6 +21,8 @@ public static class GameEvents
     public static void DashPressed() => OnDashPressed?.Invoke();
     public static event Action<PlayerDash> OnDashChanged;           // charges used / refilled, for the HUD
     public static void DashChanged(PlayerDash d) => OnDashChanged?.Invoke(d);
+    public static event Action OnPlayerTeleported;                  // blink: the camera snaps instead of gliding
+    public static void PlayerTeleported() => OnPlayerTeleported?.Invoke();
     public static event Action OnSkillPressed;                      // SKILL button (HUD)
     public static void SkillPressed() => OnSkillPressed?.Invoke();
     public static event Action<float> OnSkillUsed;                  // cooldown seconds, for the HUD overlay

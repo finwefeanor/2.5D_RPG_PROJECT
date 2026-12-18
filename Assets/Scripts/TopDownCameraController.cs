@@ -10,7 +10,8 @@ public class TopDownCameraController : MonoBehaviour
     [Header("Position")]
     //public Vector3 offset = new Vector3(0, 22, -14);
     public Vector3 offset = new Vector3(0, 22, -14);
-    public float smoothSpeed = 8f;
+    [Tooltip("Higher = tighter follow. ~14 stays close to the player even at run speed (D2-like).")]
+    public float smoothSpeed = 14f;
 
     [Header("Rotation")]
     public float pitchAngle = 58f; // degrees down from horizontal
@@ -21,6 +22,15 @@ public class TopDownCameraController : MonoBehaviour
     void Start()
     {
         ResolvePlayer();
+    }
+
+    void OnEnable()  => GameEvents.OnPlayerTeleported += SnapToTarget;
+    void OnDisable() => GameEvents.OnPlayerTeleported -= SnapToTarget;
+
+    // A blink jumps the camera with the player (D2 teleport) instead of gliding after it.
+    private void SnapToTarget()
+    {
+        if (target != null) transform.position = target.position + offset;
     }
 
     void LateUpdate()
