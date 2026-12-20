@@ -14,6 +14,7 @@
 //  A Dash cancels a running attack (PlayerAttack.AbortForDash);
 //  a Blink does not (a cast goes on from the new spot).
 // ============================================================
+using System.Collections.Generic;
 using UnityEngine;
 
 public class PlayerDash : MonoBehaviour
@@ -36,6 +37,9 @@ public class PlayerDash : MonoBehaviour
     private float invulnerableUntil;     // blink
     private bool invulnerableInClip;     // dash, from the clip window
     private bool moving;                 // the body is on the dash path
+    private Vector3 dashDirection;
+    private readonly HashSet<Enemy> shoved = new HashSet<Enemy>();   // each enemy once per dash
+    private bool shookThisDash;
 
     public DashDefinition Definition =>
         playerClass != null && playerClass.Definition != null ? playerClass.Definition.dash : null;
@@ -146,6 +150,9 @@ public class PlayerDash : MonoBehaviour
 
         controller.BeginLeap(dir, def.distance, def.maxDrop);    // turns to dir; 0 = blocked, dodge in place
         controller.SetPassThroughEnemies(true);
+        dashDirection = dir;
+        shoved.Clear();
+        shookThisDash = false;
         moving = true;
         dashing = true;
         dashStartedAt = Time.time;
@@ -174,6 +181,7 @@ public class PlayerDash : MonoBehaviour
 
         if (moving)
         {
+            if (def.shoveEnemies) ShoveEnemies(def);
             controller.SetLeapProgress(Mathf.InverseLerp(def.moveFrom, def.moveTo, normalizedTime));
             if (normalizedTime >= def.moveTo)
             {
@@ -197,6 +205,36 @@ public class PlayerDash : MonoBehaviour
         moving = false;
         dashing = false;
         invulnerableInClip = false;
+    }
+
+    // Barbarian charge: every enemy the body touches is knocked aside - mostly sideways off
+    // the dash line, a bit forward - and stunned for a moment.
+    private void ShoveEnemies(DashDefinition def)
+    {
+        if (playerAttack == null) return;
+        Collider[] hits = Physics.OverlapSphere(transform.position, def.shoveRadius, playerAttack.enemyLayers,
+                                                QueryTriggerInteraction.Ignore);
+        foreach (Collider c in hits)
+        {
+            Enemy e = c.GetComponentInParent<Enemy>();
+            if (e == null || e.IsDead || !shoved.Add(e)) continue;
+
+            Vector3 to = e.transform.position - transform.position;
+            to.y = 0f;
+            Vector3 side = to - Vector3.Project(to, dashDirection);
+            if (side.sqrMagnitude < 0.01f)   // dead ahead: pick a side
+                side = Vector3.Cross(Vector3.up, dashDirection) * (Random.value < 0.5f ? -1f : 1f);
+            Vector3 push = (side.normalized + dashDirection * 0.6f).normalized;
+
+            HitImpact impact = new HitImpact { hitStop = 0.03f, knockback = def.shoveDistance, stun = def.shoveStun };
+            e.Shove(push, impact, playerAttack.CombatSelf);
+
+            if (!shookThisDash && def.shoveShake > 0f)
+            {
+                shookThisDash = true;
+                GameEvents.CameraShake(def.shoveShake);
+            }
+        }
     }
 
     private void PlayFeedback(DashDefinition def, Vector3 at, bool withSound = true)

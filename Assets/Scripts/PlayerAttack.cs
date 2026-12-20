@@ -557,35 +557,43 @@ public class PlayerAttack : MonoBehaviour
             return;   // the arrow plays the hit sound when (if) it lands
         }
 
-        if (attackPoint == null) return;
+        // Area attack (leap landing): everything around the player. Else the hit sphere in front.
+        bool area = activeAttack.aoeRadius > 0f;
+        if (!area && attackPoint == null) return;
+        Vector3 centre = area ? transform.position : attackPoint.position;
+        float radius = area ? activeAttack.aoeRadius : activeAttack.range;
 
-        Collider[] hitEnemies = Physics.OverlapSphere(attackPoint.position, activeAttack.range, enemyLayers);
+        Collider[] hitEnemies = Physics.OverlapSphere(centre, radius, enemyLayers);
+        HitImpact impact = HitImpact.From(activeAttack);
 
         bool hitSomething = false;
 
         foreach (Collider enemy in hitEnemies)
         {
-            // Front arc only. Flat direction + Vector3.Angle = a real angle, independent of
-            // distance. An enemy standing inside the player (zero vector) always counts.
-
-           Vector3 toEnemy = enemy.transform.position - transform.position;
+            // Front arc only (not for an area attack). Flat direction + Vector3.Angle = a real
+            // angle, independent of distance. An enemy standing inside the player always counts.
+            Vector3 toEnemy = enemy.transform.position - transform.position;
             toEnemy.y = 0f;
-            if (toEnemy.sqrMagnitude > 0.0001f &&
+            if (!area && toEnemy.sqrMagnitude > 0.0001f &&
                 Vector3.Angle(transform.forward, toEnemy) > meleeHitAngle / 2f)
                 continue;
 
             Enemy enemyComponent = enemy.GetComponent<Enemy>();
-            if (enemyComponent != null)
+            if (enemyComponent != null && !enemyComponent.IsDead)
             {
-                enemyComponent.TakeDamage(totalDamage, activeAttack.damageType, CombatSelf);
+                enemyComponent.TakeDamage(totalDamage, activeAttack.damageType, CombatSelf, impact);
                 hitSomething = true;
             }
-
         }
 
         // Once per swing, not once per enemy - a cleave through 3 skeletons is one impact.
-        if (hitSomething) PlayHitSound(activeAttack);
-
+        if (hitSomething)
+        {
+            PlayHitSound(activeAttack);
+            GameEvents.HitStop(animator, activeAttack.hitStop);   // the attacker's side of the hit stop
+        }
+        if (activeAttack.shake > 0f && (hitSomething || area))
+            GameEvents.CameraShake(activeAttack.shake);
     }
 
         private void FireProjectile(AbilityDefinition ability, int damage)
@@ -609,7 +617,12 @@ public class PlayerAttack : MonoBehaviour
 
     // Called by ArrowProjectile on an enemy hit. The arrow may land after the next swing
     // started, so it passes its own ability instead of us reading activeAttack.
-    public void OnProjectileHit(AbilityDefinition ability) => PlayHitSound(ability);
+    // (No hit stop for the shooter: the bolt lands long after the cast.)
+    public void OnProjectileHit(AbilityDefinition ability)
+    {
+        PlayHitSound(ability);
+        if (ability != null && ability.shake > 0f) GameEvents.CameraShake(ability.shake);
+    }
 
     // Contact-frame event: the SWING sound, hit or miss.
     // The AudioSource's own clip is an impact sound, so no fallback here.
@@ -637,7 +650,7 @@ public class PlayerAttack : MonoBehaviour
 
     void OnDrawGizmosSelected()
     {
-        if (attackPoint == null)
+        if (attackPoint != null)
         {
             // equipmentManager is only cached in Start(), so resolve it here for edit mode.
             EquipmentManager eq = equipmentManager != null ? equipmentManager : GetComponent<EquipmentManager>();

@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2908211ada1c4d3fa37d9b82ce69fbba, type: 3}
+  m_Name: HitFeedback_Default
+  m_EditorClassIdentifier: Assembly-CSharp::HitFeedbackDefinition
+  physicalSpark: {fileID: 4562975233626040619, guid: 322c9618a25f8ec46a5f31383c3477b2, type: 3}
+  fireSpark: {fileID: 4562975233626040619, guid: 9c27b329f1d444a58b565be4fd53daa4, type: 3}
+  iceSpark: {fileID: 4562975233626040619, guid: 123f6c93e57a4711ba9f6f30382b30ba, type: 3}
+  poisonSpark: {fileID: 4562975233626040619, guid: d24b7d91d26e4e938e391b943b1b3fdd, type: 3}
+  sparkLifetime: 1.5
+  numberFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  numberSize: 28.7
+  heavyNumberSize: 70
+  otherSourceScale: 0.75
+  physicalColor: {r: 1, g: 1, b: 1, a: 1}
+  fireColor: {r: 1, g: 0.55, b: 0.15, a: 1}
+  iceColor: {r: 0.5, g: 0.85, b: 1, a: 1}
+  poisonColor: {r: 0.55, g: 1, b: 0.35, a: 1}
+  numberLifetime: 0.8
+  numberRise: 1.2
+  numberJitter: 0.35
+  outlineWidth: 0.25
+  maxHitStop: 0.15

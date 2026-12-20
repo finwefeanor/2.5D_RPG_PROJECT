@@ -78,6 +78,28 @@ public class AbilityDefinition : ScriptableObject
     [Tooltip("Melee only: radius of the hit sphere around PlayerAttack.attackPoint.")]
     public float range = 1.5f;
 
+    [Header("Impact (hit feel)")]
+    [Tooltip("Seconds the hit enemy's animation freezes (and the player's, for melee) - the " +
+             "hit stop. 0.03-0.05 = light hit, 0.08-0.1 = heavy. 0 = none.")]
+    [Range(0f, 0.2f)]
+    public float hitStop = 0.04f;
+
+    [Tooltip("Camera shake when this attack hits, once per swing (0 = none, 0.15 light, 0.5 heavy). " +
+             "Attacks with aoeRadius shake on the contact frame even when nothing is hit (landing thump).")]
+    [Range(0f, 1f)]
+    public float shake = 0f;
+
+    [Tooltip("Metres each hit enemy slides away from the player. 0 = no push.")]
+    public float knockback = 0f;
+
+    [Tooltip("Seconds each hit enemy can't move or attack. A push or stun plays the enemy's Hit_A " +
+             "even inside its flinch immunity. 0 = none.")]
+    public float stunDuration = 0f;
+
+    [Tooltip("Melee only: > 0 = hits every enemy within this radius around the PLAYER, in all " +
+             "directions (leap landing), instead of the hit sphere in front. 0 = normal hit.")]
+    public float aoeRadius = 0f;
+
     [Header("Leap (skills that travel to the target)")]
     [Tooltip("Max leap distance in metres. 0 = not a leap. The leap lands next to the nearest " +
              "enemy inside leapTargetAngle, or goes the full distance when there is none.")]

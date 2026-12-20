@@ -28,6 +28,14 @@ public class TopDownCameraController : MonoBehaviour
     [Tooltip("Jump straight to the player on a blink instead of sliding.")]
     public bool snapOnBlink = false;
 
+    [Header("Shake (GameEvents.CameraShake)")]
+    [Tooltip("Metres the camera moves at full shake (amount 1).")]
+    public float shakeMaxOffset = 0.5f;
+    [Tooltip("How fast the shake wobbles.")]
+    public float shakeFrequency = 22f;
+    [Tooltip("Shake amount lost per second (1.8 = a full shake dies in ~0.55 s).")]
+    public float shakeDecay = 1.8f;
+
     [Header("Rotation")]
     public float pitchAngle = 58f; // degrees down from horizontal
     public bool lockRotation = true;
@@ -35,14 +43,27 @@ public class TopDownCameraController : MonoBehaviour
     private Transform target;
     private Vector3 focus;          // ground point the camera looks at (camera = focus + offset)
     private Vector3 slideVelocity;  // SmoothDamp state
+    private Vector3 followPosition; // where the follow puts the camera; the shake is added on top
+    private float trauma;           // 0..1 shake amount
 
     void Start()
     {
         ResolvePlayer();
     }
 
-    void OnEnable()  => GameEvents.OnPlayerTeleported += OnPlayerTeleported;
-    void OnDisable() => GameEvents.OnPlayerTeleported -= OnPlayerTeleported;
+    void OnEnable()
+    {
+        GameEvents.OnPlayerTeleported += OnPlayerTeleported;
+        GameEvents.OnCameraShake += AddShake;
+    }
+
+    void OnDisable()
+    {
+        GameEvents.OnPlayerTeleported -= OnPlayerTeleported;
+        GameEvents.OnCameraShake -= AddShake;
+    }
+
+    private void AddShake(float amount) => trauma = Mathf.Clamp01(trauma + amount);
 
     void LateUpdate()
     {
@@ -59,11 +80,27 @@ public class TopDownCameraController : MonoBehaviour
         focus.y = p.y;   // height follows directly (falls / ramps)
 
         Vector3 desired = focus + offset;
-        transform.position = Vector3.SmoothDamp(transform.position, desired, ref slideVelocity,
-                                                Mathf.Max(0.01f, slideTime));
+        followPosition = Vector3.SmoothDamp(followPosition, desired, ref slideVelocity,
+                                            Mathf.Max(0.01f, slideTime));
 
         if (lockRotation)
             transform.rotation = Quaternion.Euler(pitchAngle, 0, 0);
+
+        transform.position = followPosition + ShakeOffset();
+    }
+
+    // Smooth noise in the screen plane, strength = trauma squared (small shakes stay subtle).
+    // Real time, so a shake still settles while the game is paused.
+    private Vector3 ShakeOffset()
+    {
+        if (trauma <= 0f) return Vector3.zero;
+        trauma = Mathf.Max(0f, trauma - shakeDecay * Time.unscaledDeltaTime);
+
+        float t = Time.unscaledTime * shakeFrequency;
+        float x = Mathf.PerlinNoise(t, 0.37f) * 2f - 1f;
+        float y = Mathf.PerlinNoise(0.71f, t) * 2f - 1f;
+        float amplitude = shakeMaxOffset * trauma * trauma;
+        return (transform.right * x + transform.up * y) * amplitude;
     }
 
     private void OnPlayerTeleported()
@@ -71,7 +108,8 @@ public class TopDownCameraController : MonoBehaviour
         if (!snapOnBlink || target == null) return;
         focus = target.position;
         slideVelocity = Vector3.zero;
-        transform.position = focus + offset;
+        followPosition = focus + offset;
+        transform.position = followPosition;
     }
 
     private void ResolvePlayer()
@@ -89,7 +127,8 @@ public class TopDownCameraController : MonoBehaviour
         // wherever it was left in the scene on the first few frames.
         focus = target.position;
         slideVelocity = Vector3.zero;
-        transform.position = focus + offset;
+        followPosition = focus + offset;
+        transform.position = followPosition;
         if (lockRotation)
             transform.rotation = Quaternion.Euler(pitchAngle, 0, 0);
     }

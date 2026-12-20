@@ -54,6 +54,20 @@ public static class GameEvents
     public static event Action<Enemy, int> OnEnemyKilled;
     public static void EnemyKilled(Enemy enemy, int xp) => OnEnemyKilled?.Invoke(enemy, xp);
 
+    // -- Hit feel (C3) -----------------------------------------------------------
+    // Every hit on an enemy (damage 0 = a shove). CombatFeedback shows numbers / sparks /
+    // the victim's hit stop; the enemy's own HitReaction does the flash and lean.
+    public static event Action<EnemyDamageReport> OnEnemyDamaged;
+    public static void EnemyDamaged(EnemyDamageReport report) => OnEnemyDamaged?.Invoke(report);
+
+    // Freeze this Animator for a moment (the melee attacker's side of the hit stop).
+    public static event Action<Animator, float> OnHitStop;
+    public static void HitStop(Animator animator, float seconds) => OnHitStop?.Invoke(animator, seconds);
+
+    // Camera shake, 0..1 (adds up, capped at 1). Once per swing / landing, not per enemy.
+    public static event Action<float> OnCameraShake;
+    public static void CameraShake(float amount) => OnCameraShake?.Invoke(amount);
+
     // These carry the PlayerProgression that changed, so with several players each HUD
     // can react only to its own player.
     public static event Action<PlayerProgression> OnXpChanged;

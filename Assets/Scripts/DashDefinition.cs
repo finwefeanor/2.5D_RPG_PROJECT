@@ -39,6 +39,19 @@ public class DashDefinition : ScriptableObject
     [Range(0f, 1f)] public float invulnerableFrom = 0f;
     [Range(0f, 1f)] public float invulnerableTo = 0.8f;
 
+    [Header("Shove (Dash mode)")]
+    [Tooltip("Barbarian charge: enemies the body runs through are knocked aside (and stunned) " +
+             "instead of just passed. No damage.")]
+    public bool shoveEnemies = false;
+    [Tooltip("Metres from the player's centre that count as running into an enemy (its capsule edge).")]
+    public float shoveRadius = 0.9f;
+    [Tooltip("Metres each enemy is knocked aside.")]
+    public float shoveDistance = 2.5f;
+    [Tooltip("Seconds each shoved enemy can't act.")]
+    public float shoveStun = 0.6f;
+    [Tooltip("Camera shake on the first enemy hit per dash (0 = none).")]
+    [Range(0f, 1f)] public float shoveShake = 0.2f;
+
     [Header("Blink mode")]
     public float blinkInvulnerableTime = 0.25f;
 

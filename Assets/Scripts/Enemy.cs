@@ -38,6 +38,21 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
     private float nextFlinchTime = 0f;
 
+    [Header("Knockback & stun (C3)")]
+    [Tooltip("0 = full knockback / stun, 1 = immune. The Boss variant uses 0.8.")]
+    [Range(0f, 1f)]
+    public float knockbackResist = 0f;
+
+    [Tooltip("Seconds a knockback slide takes (it slows down to a stop).")]
+    public float knockbackTime = 0.25f;
+
+    private float stunnedUntil;      // > Time.time = can't move or attack (stun, knockback slide)
+    private Vector3 knockDirection;
+    private float knockSpeed;        // start speed of the slide (m/s)
+    private float knockDuration;
+    private float knockTimeLeft;     // > 0 = sliding
+    private float knockStartAt;      // the slide waits for the hit stop to end
+
     [Tooltip("Pause AFTER the swing finishes before the next one may start. " +
              "Pure design/balance value — has nothing to do with clip length. " +
              "0 = attack continuously, 1 = one second breather between swings.")]
@@ -158,11 +173,15 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     // ---------------------------------------------------------------------
 
     private float bodyRadius;     // own capsule radius in world units - grows with scale
+    private float bodyHeight;     // own capsule height in world units (damage numbers sit above it)
+    private HitReaction hitReaction;
     private float nextAttackTime = 0f;
     private bool isAttacking = false;    // set by EnemyAttackState, not by us
     private bool isDead = false;
     public bool IsDead => isDead;        // summons skip corpses (collider lives 2.5 s)
     public float BodyRadius => bodyRadius;   // the player's leap lands this far from the centre
+    public float BodyHeight => bodyHeight;
+    public bool IsStunned => Time.time < stunnedUntil;
     private DamageType lastDamageType = DamageType.Physical;   // picks the hurt sound (Hit_A event)
 
     private bool playerDead = false;
@@ -188,6 +207,8 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     {
         health = maxHealth;
         bodyRadius = WorldRadius(this);
+        bodyHeight = WorldHeight(this);
+        hitReaction = GetComponent<HitReaction>();
 
         navMeshAgent = GetComponent<NavMeshAgent>();
 
@@ -210,9 +231,19 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
     void Update()
     {
+        UpdateKnockback();   // before the dead check: a killing blow slides the corpse too
+
         if (isDead || playerDead)
         {
             StopMoving();   // otherwise the agent keeps walking to its last destination
+            return;
+        }
+
+        // Stunned / sliding: no chasing, no new swing. (Hit_A interrupts a running swing;
+        // a never-flinch enemy's swing plays on but DealAttackDamage misses.)
+        if (IsStunned)
+        {
+            StopMoving();
             return;
         }
 
@@ -433,7 +464,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     /// <summary>Contact frame (frame 8 on Melee_1H_Attack_Slice_Horizontal).</summary>
     public void DealAttackDamage()
     {
-        if (isDead || target == null || !target.IsAlive) return;
+        if (isDead || IsStunned || target == null || !target.IsAlive) return;
 
         // Target stepped back out of the swing - a real miss.
         if (EdgeDistanceToTarget() > attackRange + dodgeMargin) return;
@@ -463,6 +494,13 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
         transform.rotation = Quaternion.RotateTowards(
             transform.rotation, Quaternion.LookRotation(dir), turnSpeed * Time.deltaTime);
+    }
+
+    private static float WorldHeight(Component c)
+    {
+        CapsuleCollider capsule = c.GetComponent<CapsuleCollider>();
+        if (capsule == null) return 0f;
+        return capsule.height * Mathf.Abs(capsule.transform.lossyScale.y);
     }
 
     private static float WorldRadius(Component c)
@@ -508,8 +546,13 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     // Old callers / tests: a physical hit from nobody in particular.
     public void TakeDamage(int damage) => TakeDamage(damage, DamageType.Physical, null);
 
-    // type picks the hurt sound; attacker (player or summon, may be null) gets the aggro.
-    public void TakeDamage(int damage, DamageType type, ICombatTarget attacker)
+    // Summons and other callers without an ability: no freeze / push / stun.
+    public void TakeDamage(int damage, DamageType type, ICombatTarget attacker) =>
+        TakeDamage(damage, type, attacker, HitImpact.None);
+
+    // type picks the hurt sound; attacker (player or summon, may be null) gets the aggro and
+    // decides the push direction; impact = freeze / knockback / stun from the ability.
+    public void TakeDamage(int damage, DamageType type, ICombatTarget attacker, HitImpact impact)
     {
         if (isDead) return; // already dead, ignore further damage entirely
 
@@ -517,23 +560,124 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         health -= damage;
         OnHealthChanged?.Invoke(health, maxHealth);
 
-        if (health <= 0)
+        Vector3 push = PushDirectionFrom(attacker);
+        bool killed = health <= 0;
+        Report(damage, type, impact, push, attacker, killed);
+
+        if (killed)
         {
+            if (hitReaction != null) hitReaction.Flash();
+            StartKnockback(push, impact);   // the corpse slides with the blow
             Die();
             return;
         }
 
         Aggro(attacker);
+        React(push, impact);
+    }
 
-        // Damage always lands; the FLINCH is rate-limited, so a combo can't lock the
-        // enemy in Hit_A forever. Inside the immunity window it keeps attacking.
-        // Hit sound fires via the Hit_A clip's Animation Event, so no flinch = no hurt sound
-        // (the player's weapon hitSound still plays from PlayerAttack).
+    // Barbarian charge: no damage, just knocked aside (and stunned) like a heavy hit.
+    public void Shove(Vector3 push, HitImpact impact, ICombatTarget attacker)
+    {
+        if (isDead) return;
+        push.y = 0f;
+        if (push.sqrMagnitude < 0.0001f) push = -transform.forward;
+        push.y = 0f;
+        push.Normalize();
+
+        lastDamageType = DamageType.Physical;
+        Report(0, DamageType.Physical, impact, push, attacker, false);
+        Aggro(attacker);
+        React(push, impact);
+    }
+
+    private void Report(int damage, DamageType type, HitImpact impact, Vector3 push,
+                        ICombatTarget attacker, bool killed)
+    {
+        GameEvents.EnemyDamaged(new EnemyDamageReport
+        {
+            enemy = this,
+            damage = damage,
+            type = type,
+            impact = impact,
+            pushDirection = push,
+            byPlayer = attacker is PlayerHealth,
+            killed = killed
+        });
+    }
+
+    // Flash + lean always. A heavy hit (push / stun) also slides, stuns and plays Hit_A even
+    // inside the flinch immunity. A normal hit: damage always lands, the FLINCH is
+    // rate-limited, so a combo can't lock the enemy in Hit_A forever.
+    // Hit sound fires via the Hit_A clip's Animation Event, so no flinch = no hurt sound
+    // (the player's weapon hitSound still plays from PlayerAttack).
+    private void React(Vector3 push, HitImpact impact)
+    {
+        if (hitReaction != null) hitReaction.Play(push, 1f + impact.knockback * 0.5f);
+
+        float keep = 1f - Mathf.Clamp01(knockbackResist);
+        if (impact.IsHeavy && keep > 0f)
+        {
+            StartKnockback(push, impact);
+            if (impact.stun > 0f)
+                stunnedUntil = Mathf.Max(stunnedUntil, Time.time + impact.hitStop + impact.stun * keep);
+
+            if (!neverFlinch && animator != null)
+            {
+                animator.SetTrigger(HitHash);
+                nextFlinchTime = Time.time + flinchImmunity;
+            }
+            return;
+        }
+
         if (!neverFlinch && Time.time >= nextFlinchTime && animator != null)
         {
             animator.SetTrigger(HitHash);
             nextFlinchTime = Time.time + flinchImmunity;
         }
+    }
+
+    // Flat, away from the attacker. Unknown attacker: pushed backwards.
+    private Vector3 PushDirectionFrom(ICombatTarget attacker)
+    {
+        Vector3 d = Vector3.zero;
+        if (attacker != null && (attacker as UnityEngine.Object) != null && attacker.Root != null)
+            d = transform.position - attacker.Root.position;
+        d.y = 0f;
+        if (d.sqrMagnitude < 0.0001f) d = -transform.forward;
+        d.y = 0f;
+        return d.normalized;
+    }
+
+    // ---------------------------------------------------------------------
+    // Knockback: a short slide through NavMeshAgent.Move (stays on the NavMesh, stops at
+    // its edges), starting after the hit stop and slowing down to a stop.
+    // ---------------------------------------------------------------------
+
+    private void StartKnockback(Vector3 push, HitImpact impact)
+    {
+        float distance = impact.knockback * (1f - Mathf.Clamp01(knockbackResist));
+        if (distance <= 0.01f || push.sqrMagnitude < 0.0001f) return;
+
+        knockDirection = push;
+        knockDuration = Mathf.Max(0.05f, knockbackTime);
+        knockSpeed = 2f * distance / knockDuration;   // linear slow-down covers exactly 'distance'
+        knockTimeLeft = knockDuration;
+        knockStartAt = Time.time + impact.hitStop;
+        stunnedUntil = Mathf.Max(stunnedUntil, knockStartAt + knockDuration);   // no chasing mid-slide
+    }
+
+    private void UpdateKnockback()
+    {
+        if (knockTimeLeft <= 0f || Time.time < knockStartAt) return;
+
+        float dt = Mathf.Min(Time.deltaTime, knockTimeLeft);
+        float v0 = knockSpeed * (knockTimeLeft / knockDuration);
+        knockTimeLeft -= dt;
+        float v1 = knockSpeed * (Mathf.Max(0f, knockTimeLeft) / knockDuration);
+
+        if (navMeshAgent != null && navMeshAgent.enabled && navMeshAgent.isOnNavMesh)
+            navMeshAgent.Move(knockDirection * (0.5f * (v0 + v1) * dt));
     }
 
     private void Die()

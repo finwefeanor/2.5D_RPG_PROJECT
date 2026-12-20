@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 2554084293475002905}
   - component: {fileID: 8842514861359412280}
   - component: {fileID: 7662592754134887780}
+  - component: {fileID: 4419377036625155093}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Untagged
@@ -92,3 +93,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   music: {fileID: 8300000, guid: f27c0c461cce4276a08cca7486c9545f, type: 3}
   volume: 0.35
+--- !u!114 &4419377036625155093
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1273893659659257554}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: af3746f5158b447ea617601941ab6d59, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CombatFeedback
+  definition: {fileID: 11400000, guid: db790031f7204c71bdb16fe2a21c1749, type: 2}
+  poolSize: 24

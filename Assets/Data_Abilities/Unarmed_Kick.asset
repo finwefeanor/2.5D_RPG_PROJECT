@@ -26,6 +26,11 @@ MonoBehaviour:
   animationSpeed: 1
   damageMultiplier: 0.7
   range: 1.4
+  hitStop: 0.05
+  shake: 0
+  knockback: 0.5
+  stunDuration: 0
+  aoeRadius: 0
   nextInCombo: {fileID: 11400000, guid: f4d7e2f4c961425592e9772c51259028, type: 2}
   comboInputOpens: 0.2
   comboChainAt: 0.55

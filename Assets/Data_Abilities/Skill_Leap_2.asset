@@ -27,6 +27,11 @@ MonoBehaviour:
   damageMultiplier: 2.2
   damageType: 0
   range: 2
+  hitStop: 0.1
+  shake: 0.55
+  knockback: 2.5
+  stunDuration: 0.8
+  aoeRadius: 3
   leapDistance: 9
   leapFrom: 0.14
   leapTo: 0.52

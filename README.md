@@ -835,7 +835,9 @@ The ground needs a `NavMeshSurface` (AI Navigation package). **Re-bake** it afte
 | `attackAngle` | Must face the player within this cone to *start* a swing |
 | `hitAngle` | Player must be inside this arc at the contact frame to *get hit* |
 | `dodgeMargin` | How far past `attackRange` a committed swing still connects |
-| `flinchImmunity` / `neverFlinch` | Stun-lock protection |
+| `flinchImmunity` / `neverFlinch` | Stun-lock protection (a push / stun hit ignores the immunity, 21.3) |
+| `knockbackResist` | 0 = full knockback / stun, 1 = immune (Boss variant 0.8) |
+| `knockbackTime` | Seconds a knockback slide takes (0.25) |
 | `moveSpeed`, `turnSpeed` | Chase speed / facing speed |
 | `moveClipSpeed` | m/s the move clip covers at speed 1 (Walking_B ~1.1, Running_A ~3.3). 0 = don't scale |
 | `attackAnimSpeed` | Attack clip playback speed (events stay on the right frame - normalized time) |
@@ -853,7 +855,7 @@ event, not `GameEvents`) and billboards toward the camera in `LateUpdate`.
 | Prefab | Base | Move clip | HP | Move speed | Attack | Notes |
 |---|---|---|---|---|---|---|
 | `Enemy_0_with_sword` | - | Walking_B (speed 1) | 500 (prefab, testing value) | 3 | Slice, dmg 2, recovery 0.4 | detectRange 3.5, gold 5 |
-| `Enemy_0_with_sword_Boss_Variant` | variant | Walking_B | 150 | 2.6 | recovery 0.7, dmg 4, hitAngle 270 | scale 2, neverFlinch |
+| `Enemy_0_with_sword_Boss_Variant` | variant | Walking_B | 150 | 2.6 | recovery 0.7, dmg 4, hitAngle 270 | scale 2, neverFlinch, knockbackResist 0.8 |
 | `Enemy_1_Runner` | variant | **Running_A** (`moveClipSpeed` 3.3) | 20 | 4.2 | `attackAnimSpeed` 1.3, recovery 0.15 | detectRange 7, flinchImmunity 0.8, gold 8 |
 | `Enemy_2_Zombie` | variant | **Zombie_Walk** (`moveClipSpeed` 0.7) | 60 | 0.9 | Zombie_Attack (double claw), dmg 3, recovery 0.9 | no sword, no cloak, turnSpeed 200, detectRange 5, gold 6 |
 
@@ -1060,6 +1062,9 @@ Resume can't un-freeze the game under the picker.
 | `OnInventoryPressed()` | `HUDMenuButtons` (BAG) | `InventoryUIController.TogglePanel` |
 | `OnControlsHelpRequested()` | Pause menu Controls button | `ControlsHelpMenu.Open` |
 | `OnClassSelectClosed()` | `ClassSelectMenu.Close` | `ControlsHelpMenu` (first-start popup) |
+| `OnEnemyDamaged(EnemyDamageReport)` | `Enemy.TakeDamage` / `Enemy.Shove` | `CombatFeedback` (numbers, sparks, victim hit stop) |
+| `OnHitStop(Animator, seconds)` | `PlayerAttack` (melee hit) | `CombatFeedback` (freezes that Animator) |
+| `OnCameraShake(amount)` | `PlayerAttack`, `PlayerDash` (shove) | `TopDownCameraController` |
 
 Pattern for a new event: add `public static event Action<T> OnX;` and
 `public static void X(T v) => OnX?.Invoke(v);`. Always unsubscribe in `OnDisable` - static events
@@ -1097,6 +1102,8 @@ outlive scene reloads, so a missing `-=` keeps a destroyed object subscribed.
   a yellow gizmo); past the edge the focus is dragged along and the camera slides after it with
   SmoothDamp (`slideTime` 0.45 s - higher = slower). Snaps on the first frame; `snapOnBlink` (off) snaps
   on `GameEvents.PlayerTeleported`. Tuning: smaller `deadZone` / `slideTime` = tighter, D2-like follow.
+  Camera shake on `GameEvents.CameraShake(amount)`: trauma 0..1, offset = `shakeMaxOffset` (0.5 m) x
+  trauma^2 in the screen plane, decays `shakeDecay` (1.8) per second, real time.
 
 ---
 
@@ -1151,6 +1158,8 @@ Cancel and movement windows (normalized time, all after the contact frame):
 | Attack_Staff_Iceball | 0.22 | 0.22 | 1 |
 | Ranged_Magic_Summon | 0.77 | 0.77 | 1 |
 | Skill_Leap | 0.7 | 0.7 (default, not saved in the asset yet) | 0 (default) |
+
+Impact values (hit stop, shake, knockback, stun, AoE): table in 21.3.
 
 > Balance note: `cancelFrom` was lowered to the `moveCancelFrom` value on most abilities while
 > testing movement. Lower `cancelFrom` = faster attack chaining = more DPS. Re-check when balancing;
@@ -1452,6 +1461,7 @@ Progression / later (20.6)
 | `AttackButtonRelay` | HUDCanvas | Attack button -> `GameEvents.AttackPressed` |
 | `AttackStateLogger` | - | Legacy debug behaviour |
 | `CharacterClassDefinition` | asset | One class: visual, stats, unarmed attack |
+| `CombatFeedback` | GameManager | Damage numbers, typed hit sparks, per-Animator hit stop (21.3) |
 | `CharacterMotor` | player visuals | Legacy root-motion helper |
 | `CharacterVisual` | player visual root | Refs inside the model: animator, sockets, head / chest pieces |
 | `CharacterVisualController` | Player | Shows equipment on the current model |
@@ -1461,7 +1471,7 @@ Progression / later (20.6)
 | `ControlsHelpMenu` | GameManager | Controls screen built in code; first start + Pause -> Controls |
 | `DamageType` | - | Enum Physical / Fire / Ice / Poison, set on `AbilityDefinition` |
 | `DebugInventoryTester` | - | Legacy test keys |
-| `Enemy` | enemy root | AI: find the nearest `ICombatTarget`, chase (NavMesh), attack, flinch, die, drop gold |
+| `Enemy` | enemy root | AI: find the nearest `ICombatTarget`, chase (NavMesh), attack, flinch, knockback / stun, die, drop gold |
 | `EnemyAttackState` | enemy / summon Animator | Reports attack start / end to the `ICombatAnimationReceiver` |
 | `EnemyHealthBar` | enemy child canvas | World-space HP bar |
 | `DashButtonUI` | HUDCanvas/DashButton | DASH button: press -> `GameEvents.DashPressed`, charge dots, refill overlay |
@@ -1472,6 +1482,9 @@ Progression / later (20.6)
 | `GameEvents` | static | Global event hub |
 | `GameManager` | GameManager | Singleton; holds `Player` (`PlayerRefs`) |
 | `GoldPickup` | CubeCollectible | Spinning gold, adds gold on touch |
+| `HitFeedbackDefinition` | asset | How hits look: spark + number colour per damage type, number size / motion, hit stop cap |
+| `HitImpact` | - | Struct: hitStop / knockback / stun travelling with a hit; also `EnemyDamageReport` |
+| `HitReaction` | enemy root | White flash (emission) + procedural lean away from the hit |
 | `ICombatAnimationReceiver` | interface | What `AnimationEventRelay` / `EnemyAttackState` call: `Enemy`, `Summon` |
 | `ICombatTarget` | interface | What an enemy can attack: `PlayerHealth`, `Summon` |
 | `InteractButtonRelay` | HUDCanvas | Interact button -> `GameEvents.InteractPressed` |
@@ -1517,7 +1530,7 @@ Progression / later (20.6)
 | `ShopManager` | Merchant | Shop grid (same layout as the inventory), buying |
 | `ShopUIController` | Merchant | Shows / hides the shop panel |
 | `ShopUIRefs` | ShopCanvas | Refs inside the shop + inventory canvas |
-| `TopDownCameraController` | Main Camera | Follows the player |
+| `TopDownCameraController` | Main Camera | Dead-zone follow of the player, camera shake |
 | `UsesRootMotion` | - | Legacy root-motion behaviour |
 | `VirtualJoystick` | HUDCanvas | On-screen joystick |
 
@@ -1750,10 +1763,79 @@ C5 mouse / tap targeting.
 - Generated sounds (`Dash_Whoosh_01-02`, `Blink_01-02`) and `VFX_Blink` (purple burst, a recoloured
   `VFX_HitSparks`) - first versions.
 
-### 21.3 Next
-- **C3**: hit stop, white flash, damage numbers, typed hit sparks, camera shake; `AbilityDefinition`
-  `knockback` / `stunDuration` / AoE (`NavMeshAgent.Move` slide, NavMesh-safe); a stronger Hit_A via a
-  Clip Muscle Edit recipe (values given when we get there).
-- Ideas: a dash that knocks enemies aside (Barbarian), a Rogue somersault (the Dodge clips are quick
-  lunges, not rolls - a procedural flip of the visual could fake it), re-dash before the clip ends for
-  faster zig-zags.
+### 21.3 C3 - hit feel, knockback, stun, AoE
+
+**Who does what**
+
+| Piece | Job |
+|---|---|
+| `AbilityDefinition` *Impact* | Data per attack: `hitStop`, `shake`, `knockback`, `stunDuration`, `aoeRadius` |
+| `HitImpact` | The hitStop / knockback / stun bundle that travels with a hit |
+| `PlayerAttack` | Melee: hits, then ONE attacker hit stop (`GameEvents.HitStop` on its own Animator) and ONE shake per swing. `aoeRadius` > 0 = every enemy around the player (leap landing), and it shakes even on a miss |
+| `ArrowProjectile` | Passes the impact; its own `impactEffect` now only for walls / ground (enemies get a typed spark) |
+| `Enemy` | Decides: damage, push direction (away from the attacker), knockback (`knockbackResist`), stun, flinch. Reports every hit (`GameEvents.EnemyDamaged`) |
+| `HitReaction` (enemy root) | White flash + procedural lean away from the hit |
+| `CombatFeedback` (GameManager) | Damage numbers, typed sparks, the victim's hit stop. Look = `Data_Feedback/HitFeedback_Default` |
+| `TopDownCameraController` | Camera shake (`GameEvents.CameraShake`, trauma-based, real time) |
+
+**Hit stop** is per Animator (`Animator.speed = 0` for a moment), not `Time.timeScale`: menus own
+timeScale, and in co-op one player's hit must not freeze the other. Victim: every hit with `hitStop`
+> 0. Attacker: melee only (a bolt lands long after the cast). Capped by `maxHitStop` (0.15 s).
+
+**Knockback** = a short slide with `NavMeshAgent.Move` (stays on the NavMesh), starting after the hit
+stop and slowing to a stop over `knockbackTime`. The enemy can't chase or attack while sliding.
+**Stun** = no chasing / attacking for `stunDuration` (x `1 - knockbackResist`); a never-flinch enemy's
+running swing plays on but its contact misses. A push or stun plays **Hit_A even inside the flinch
+immunity** (except `neverFlinch`). A killing blow slides the corpse too.
+
+**Flash**: `_EmissionColor` through a MaterialPropertyBlock (enemy materials have emission on), fades
+over 0.12 s real time - visible during the hit stop. **Lean**: Spine + Chest tilt away from the
+attacker (12 deg, more for knockback hits, max 28), in 0.05 s, back in 0.22 s, applied in `LateUpdate`
+on top of any clip. If the Animator didn't write a pose (frozen / culled), the old lean is removed
+first, so it never piles up.
+
+**Damage numbers**: a runtime overlay canvas (sorting order -5, under the HUD, same 1920x1080
+scaling), pool of 24 TextMeshPro texts with one shared outlined material. Colour by damage type
+(white / fire orange / ice blue / poison green), bigger for push / stun hits, smaller and fainter for
+summon hits. They rise 1.2 m and fade over 0.8 s. A shove (damage 0) shows no number.
+
+**Sparks**: `VFX_HitSparks` (physical), `VFX_HitSparks_Fire` / `_Ice` / `_Poison` (recoloured
+copies), at chest height on the side the hit came from, flying back toward the attacker.
+
+**Enemy hit clip**: the enemy Animator's Hit_A state plays `Animators/Enemy/Enemy_NewHit` (recipe
+`EnemyMuscles_HitA`, Clip Muscle Edit) at speed **1.3**; the Runner, Zombie and Boss share it. KayKit's
+Hit_A has no spine / chest motion (those muscles are flat 0, so scaling them does nothing) - the
+torso recoil is `HitReaction`'s lean. The recipe's Head Nod x1.8 peaks at -1.2 (past the muscle's
+normal +-1); lower it if the head snaps too far.
+
+**Barbarian dash shove** (`DashDefinition` *Shove*, on for `Dash_Barbarian`): enemies within
+`shoveRadius` (0.9 m) of the sliding body are knocked aside - sideways off the dash line plus a bit
+forward - `shoveDistance` 2.5 m, stunned `shoveStun` 0.6 s, no damage, once per enemy per dash; shake
+0.2 on the first one.
+
+**Impact values**
+
+| Ability | hitStop | shake | knockback | stun | aoeRadius |
+|---|---|---|---|---|---|
+| Unarmed_Punch | 0.03 | 0 | 0 | 0 | 0 |
+| Unarmed_Kick | 0.05 | 0 | 0.5 | 0 | 0 |
+| Attack_1H_Slice / SliceDiagonal | 0.04 | 0 | 0 | 0 | 0 |
+| Attack_1H_BladeChop / Chop | 0.07 | 0.15 | 0.6 | 0 | 0 |
+| Attack_1H_Stab | 0.06 | 0.1 | 0.8 | 0 | 0 |
+| Attack_Staff_Fireball | 0.04 | 0.1 | 0.5 | 0 | 0 |
+| Attack_Staff_Iceball | 0.04 | 0 | 0.3 | 0.4 | 0 |
+| Ranged_Bow_Release | 0.03 | 0 | 0.3 | 0 | 0 |
+| Skill_Leap | 0.09 | 0.45 | 2 | 0.6 | 2.5 |
+| Skill_Leap_2 | 0.1 | 0.55 | 2.5 | 0.8 | 3 |
+
+Summon hits use no impact (no freeze / push), only the number, spark, flash and lean.
+
+Also fixed in C3: `PlayerAttack.OnDrawGizmosSelected` tested `attackPoint == null` before using it
+(NullReferenceException when selected with no attack point; no sphere drawn otherwise).
+
+### 21.4 Next
+- **C4**: auto-aim (attacks / casts turn to the nearest enemy in a cone), then the Rogue Shadow Step.
+- **C5**: mouse / tap targeting.
+- Ideas: player damage numbers (red), a Rogue somersault (the Dodge clips are quick lunges, not rolls -
+  a procedural flip of the visual could fake it), re-dash before the clip ends for faster zig-zags,
+  slow on Ice (ice part 2), landing dust VFX for the leap.

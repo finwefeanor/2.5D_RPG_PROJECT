@@ -20,6 +20,11 @@ MonoBehaviour:
   moveTo: 0.85
   invulnerableFrom: 0
   invulnerableTo: 0.8
+  shoveEnemies: 1
+  shoveRadius: 0.9
+  shoveDistance: 2.5
+  shoveStun: 0.6
+  shoveShake: 0.2
   blinkInvulnerableTime: 0.25
   charges: 2
   rechargeTime: 1.5

@@ -143,6 +143,7 @@ GameObject:
   - component: {fileID: 4852495460155879043}
   - component: {fileID: -4888533999364571989}
   - component: {fileID: 6593170357832929403}
+  - component: {fileID: 3971558246190276631}
   m_Layer: 7
   m_Name: Enemy_0_with_sword
   m_TagString: Enemy
@@ -587,6 +588,25 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SandStamper
   radius: 0.3
   strength: 1
+--- !u!114 &3971558246190276631
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2110713012232207252}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 930f9a88567b4385b1f432ebe7051ee8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HitReaction
+  flashColor: {r: 2.2, g: 2.2, b: 2.2, a: 1}
+  flashTime: 0.12
+  leanAngle: 12
+  leanMax: 28
+  leanIn: 0.05
+  leanOut: 0.22
+  spineShare: 0.6
 --- !u!1 &2110713012338873699
 GameObject:
   m_ObjectHideFlags: 0

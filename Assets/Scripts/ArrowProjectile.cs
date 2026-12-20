@@ -82,11 +82,12 @@ public class ArrowProjectile : MonoBehaviour
         if (enemy != null)
         {
             ICombatTarget shooter = owner != null ? owner.CombatSelf : null;
-            enemy.TakeDamage(damage, ability.damageType, shooter);   // shooter = who it aggros on
+            enemy.TakeDamage(damage, ability.damageType, shooter, HitImpact.From(ability));   // shooter = who it aggros on
             if (owner != null) owner.OnProjectileHit(ability);
         }
 
-        if (impactEffect != null)
+        // An enemy hit gets its typed spark from CombatFeedback; walls / ground get this one.
+        if (impactEffect != null && enemy == null)
         {
             // Spawn at the real contact point, facing out of the surface that was hit.
             Vector3 point = transform.position;
