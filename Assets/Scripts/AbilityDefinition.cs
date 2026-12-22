@@ -100,6 +100,15 @@ public class AbilityDefinition : ScriptableObject
              "directions (leap landing), instead of the hit sphere in front. 0 = normal hit.")]
     public float aoeRadius = 0f;
 
+    [Header("Auto-aim (J / ATTACK button, not the mouse)")]
+    [Tooltip("Full cone in degrees around the stick direction (or facing) where the nearest enemy " +
+             "is picked. 0 = no auto-aim. Leaps use leapTargetAngle instead.")]
+    [Range(0f, 360f)]
+    public float aimAssistAngle = 120f;
+
+    [Tooltip("Melee only: metres to the enemy's EDGE. Projectiles use projectileRange.")]
+    public float aimAssistRange = 3f;
+
     [Header("Leap (skills that travel to the target)")]
     [Tooltip("Max leap distance in metres. 0 = not a leap. The leap lands next to the nearest " +
              "enemy inside leapTargetAngle, or goes the full distance when there is none.")]

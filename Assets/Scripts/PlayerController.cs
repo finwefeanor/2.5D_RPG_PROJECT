@@ -302,9 +302,14 @@ public class PlayerController : MonoBehaviour
 
         float moveFactor = playerAttack != null ? playerAttack.MoveFactor : 1f;
 
-        if (moveFactor > 0f && movementDirection.sqrMagnitude > 0.01f)
+        // A swing faces its aim until the hit; otherwise the body faces the movement.
+        Vector3 face = Vector3.zero;
+        if (playerAttack != null && playerAttack.TryGetAimFacing(out Vector3 aim)) face = aim;
+        else if (moveFactor > 0f && movementDirection.sqrMagnitude > 0.01f) face = movementDirection;
+
+        if (face != Vector3.zero)
         {
-            Quaternion target = Quaternion.LookRotation(movementDirection);
+            Quaternion target = Quaternion.LookRotation(face);
             rb.MoveRotation(Quaternion.RotateTowards(rb.rotation, target, turnSpeed * Time.fixedDeltaTime));
         }
 

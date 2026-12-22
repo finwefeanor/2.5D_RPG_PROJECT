@@ -1,4 +1,5 @@
 using System;
+using NUnit.Framework.Constraints;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -103,6 +104,17 @@ public class PlayerAttack : MonoBehaviour
     private LeapPhase leapPhase = LeapPhase.None;
     private const float LeapGap = 0.1f;   // metres left between the two bodies on landing
 
+    
+
+    // --- Aim: who / where the swing goes (set in StartAttack) ---
+    private bool pressWithMouse;     // the newest press came from the mouse
+    private Enemy clickedEnemy;      // the enemy under the cursor at that press (may be null)
+    private Enemy aimTarget;         // this swing's enemy (may be null)
+    private Vector3 aimDirection;    // flat, used when there is no aimTarget; zero = no aim
+    private Vector3 aimPoint;        // ground point under the cursor
+    private bool hasAimPoint;
+    private float aimStartedAt = -1f;
+
 
     
     void Start()
@@ -123,14 +135,20 @@ public class PlayerAttack : MonoBehaviour
         // mouse click there - and not when the click lands on UI like the joystick or buttons).
         bool mouseAttack = !Application.isMobilePlatform && Input.GetMouseButtonDown(0) && !PointerOverUI();
         if (Input.GetKeyDown(KeyCode.J) || mouseAttack)
+        {
+            RememberPress(mouseAttack);
             TryAttack();
+        }
         else
             TryBufferedAttack();
 
         // Class skill: Q, or right mouse on PC (same UI / phone rules as the attack).
         bool mouseSkill = !Application.isMobilePlatform && Input.GetMouseButtonDown(1) && !PointerOverUI();
         if (Input.GetKeyDown(KeyCode.Q) || mouseSkill)
+        {
+            RememberPress(mouseSkill);
             TrySkill();
+        }
         else
             TryBufferedSkill();
     }
@@ -157,19 +175,26 @@ public class PlayerAttack : MonoBehaviour
     // Wired to the on-screen AttackButton's OnClick()
     public void OnAttackButtonPressed()
     {
+        RememberPress(false);
         TryAttack();
+    }
+
+    private void OnSkillButtonPressed()
+    {
+        RememberPress(false);
+        TrySkill();
     }
 
     void OnEnable()
     {
         GameEvents.OnAttackPressed += OnAttackButtonPressed;
-        GameEvents.OnSkillPressed += TrySkill;
+        GameEvents.OnSkillPressed += OnSkillButtonPressed;
     }
 
     void OnDisable()
     {
         GameEvents.OnAttackPressed -= OnAttackButtonPressed;
-        GameEvents.OnSkillPressed -= TrySkill;
+        GameEvents.OnSkillPressed -= OnSkillButtonPressed;
     }
 
     // The skill comes from the CLASS (and its level), not the weapon - so it works with any weapon.
@@ -254,6 +279,7 @@ public class PlayerAttack : MonoBehaviour
         comboQueued = false;
         contactDone = false;   // the new swing hasn't hit yet
         cutByMovement = false;
+        ResolveAim(attack);  // who / where this swing goes
 
         if (animator != null)
         {
@@ -265,6 +291,136 @@ public class PlayerAttack : MonoBehaviour
         if (attackEffect != null) attackEffect.Play();
 
         // NO damage, NO sound, NO timer here - the animation drives all three.
+    }
+    
+
+    // ---------------------------------------------------------------------
+    // Aim. Mouse: the clicked enemy, else toward the cursor.
+    // J / Q / touch buttons: the nearest enemy in the ability's cone.
+    // ---------------------------------------------------------------------
+
+    // Shift on PC = stand still (D2): attack without walking.
+    public bool StandStill => !Application.isMobilePlatform &&
+        (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+
+
+    private void RememberPress(bool withMouse)
+    {
+        pressWithMouse = withMouse;
+        clickedEnemy = withMouse ? EnemyUnderCursor() : null;
+    }
+
+    private void ResolveAim(AbilityDefinition attack)
+    {
+        aimTarget = null;
+        aimDirection = Vector3.zero;
+        hasAimPoint = false;
+        aimStartedAt = Time.time;
+
+        if (pressWithMouse)
+        {
+            if (clickedEnemy != null && !clickedEnemy.IsDead)
+            {
+                aimTarget = clickedEnemy;
+            }
+            else if(CursorGroundPoint(out aimPoint))
+            {
+                hasAimPoint = true;
+                aimDirection = FlatDirectionTo(aimPoint);
+            }
+            return;            
+
+        }
+
+        //The leap picks its own target at takeoff and a summon doesnt need one.
+        if(attack.leapDistance <= 0f && attack.delivery != AbilityDelivery.Summon)
+        {
+            aimTarget = FindAimTarget(attack);
+        }
+    }
+
+    // PlayerController turns the body this way until the contact frame.
+    public bool TryGetAimFacing(out Vector3 direction)
+    {
+        direction = Vector3.zero;
+        if (activeAttack == null || abortedByDash || contactDone) return false;
+
+        // The attack state starts a frame or two after the trigger: cover that gap.
+        if (!IsAttacking && Time.time > aimStartedAt + 0.25f) return false;
+
+        bool hasTarget = aimTarget != null && !aimTarget.IsDead;
+        direction = hasTarget ? FlatDirectionTo(aimTarget.transform.position) : aimDirection;
+        return direction.sqrMagnitude > 0.0001f;
+    }
+
+    private Vector3 FlatDirectionTo(Vector3 point)
+    {
+        Vector3 d = point - transform.position;
+        d.y = 0f;
+        return d.sqrMagnitude > 0.0001f ? d.normalized : Vector3.zero;
+    }
+
+    private Enemy FindAimTarget(AbilityDefinition attack)
+    {
+        if (attack.aimAssistAngle <= 0f) return null;
+
+        float reach = attack.delivery == AbilityDelivery.Projectile ? attack.projectileRange
+                                                                   : attack.aimAssistRange;
+        float selfRadius = CombatSelf != null ? CombatSelf.Radius : 0.5f;
+
+        Vector3 aim = controller != null ? controller.MoveInput : Vector3.zero;
+        aim.y = 0f;
+        if (aim.sqrMagnitude < 0.01f) aim = transform.forward;
+        aim.y = 0f;
+
+        Enemy best = null;
+        float bestEdge = float.MaxValue;
+        Collider[] hits = Physics.OverlapSphere(transform.position, reach + selfRadius, enemyLayers);
+        foreach (Collider c in hits)
+        {
+            Enemy e = c.GetComponentInParent<Enemy>();
+            if (e == null || e.IsDead) continue;
+
+            Vector3 to = e.transform.position - transform.position;
+            to.y = 0f;
+            float edge = to.magnitude - e.BodyRadius - selfRadius;
+            if (edge > reach || edge >= bestEdge) continue;
+            if (to.sqrMagnitude > 0.0001f && Vector3.Angle(aim, to) > attack.aimAssistAngle / 2f) continue;
+
+            best = e;
+            bestEdge = edge;
+        }
+        return best;
+    }
+
+    // Exact ray first, then a fatter one, so a near miss still picks the enemy.
+    private Enemy EnemyUnderCursor()
+    {
+        Camera cam = Camera.main;
+        if (cam == null) return null;
+
+        Ray ray = cam.ScreenPointToRay(Input.mousePosition);
+        if (Physics.Raycast(ray, out RaycastHit hit, 200f, enemyLayers) ||
+            Physics.SphereCast(ray, 0.4f, out hit, 200f, enemyLayers))
+        {
+            Enemy e = hit.collider.GetComponentInParent<Enemy>();
+            if (e != null && !e.IsDead) return e;
+        }
+        return null;
+    }
+
+    // Where the cursor points on a flat plane at the player's feet.
+    private bool CursorGroundPoint(out Vector3 point)
+    {
+        point = Vector3.zero;
+        Camera cam = Camera.main;
+        if (cam == null) return false;
+
+        Ray ray = cam.ScreenPointToRay(Input.mousePosition);
+        Plane ground = new Plane(Vector3.up, transform.position);
+        if (!ground.Raycast(ray, out float distance)) return false;
+        point = ray.GetPoint(distance);
+        return true;
     }
 
     private void QueueComboInput()
@@ -301,15 +457,16 @@ public class PlayerAttack : MonoBehaviour
     {
         get
         {
+            if (StandStill) return 0f;
             if (attackMovement == AttackMovement.Free || !IsAttacking || activeAttack == null) return 1f;
             if (cutByMovement) return 1f; // already walking out of it
             return activeAttack.moveWhileAttacking; //committed /rooted part
         }
-        
     }
 
     public void TryCancelIntoMovement()
     {
+        if (StandStill) return;   // not walking, so nothing to cut the swing for
         if (attackMovement != AttackMovement.RootThenCancel || cutByMovement) return;
         if (!IsAttacking || chainPending || !contactDone || activeAttack == null) return;
         if (swingTime < activeAttack.moveCancelFrom) return;
@@ -447,7 +604,7 @@ public class PlayerAttack : MonoBehaviour
 
     // Take-off: pick where to land, hand the path to the controller, and speed up the airborne
     // part for a short leap so the airtime follows the distance (D2 style: near = quick chop).
-    private void StartLeap()
+        private void StartLeap()
     {
         leapPhase = LeapPhase.Flying;
 
@@ -460,13 +617,35 @@ public class PlayerAttack : MonoBehaviour
 
         float wanted = activeAttack.leapDistance;   // no target: the full distance (escape)
         Vector3 dir = aim;
-        Enemy target = FindLeapTarget(aim, out float edgeDistance);
-        if (target != null)
+
+        if (aimTarget != null && !aimTarget.IsDead)
         {
-            Vector3 toTarget = target.transform.position - transform.position;
-            toTarget.y = 0f;
-            if (toTarget.sqrMagnitude > 0.0001f) dir = toTarget.normalized;
-            wanted = Mathf.Min(wanted, edgeDistance);
+            // Mouse on an enemy: land in front of it (or as close as the leap reaches).
+            Vector3 to = aimTarget.transform.position - transform.position;
+            to.y = 0f;
+            float selfRadius = CombatSelf != null ? CombatSelf.Radius : 0.5f;
+            if (to.sqrMagnitude > 0.0001f) dir = to.normalized;
+            wanted = Mathf.Min(wanted, Mathf.Max(0f, to.magnitude - aimTarget.BodyRadius - selfRadius - LeapGap));
+        }
+        else if (hasAimPoint)
+        {
+            // Mouse on the ground: land on that point (or the full distance toward it).
+            Vector3 to = aimPoint - transform.position;
+            to.y = 0f;
+            if (to.sqrMagnitude > 0.0001f) dir = to.normalized;
+            wanted = Mathf.Min(wanted, to.magnitude);
+        }
+        else
+        {
+            // Q / SKILL button: the nearest enemy in the leap cone.
+            Enemy target = FindLeapTarget(aim, out float edgeDistance);
+            if (target != null)
+            {
+                Vector3 toTarget = target.transform.position - transform.position;
+                toTarget.y = 0f;
+                if (toTarget.sqrMagnitude > 0.0001f) dir = toTarget.normalized;
+                wanted = Mathf.Min(wanted, edgeDistance);
+            }
         }
 
         float distance = controller != null ? controller.BeginLeap(dir, wanted) : 0f;
@@ -596,7 +775,7 @@ public class PlayerAttack : MonoBehaviour
             GameEvents.CameraShake(activeAttack.shake);
     }
 
-        private void FireProjectile(AbilityDefinition ability, int damage)
+    private void FireProjectile(AbilityDefinition ability, int damage)
     {
         if (ability.projectilePrefab == null)
         {
@@ -606,8 +785,22 @@ public class PlayerAttack : MonoBehaviour
 
         Transform origin = firePoint != null ? firePoint : transform;
 
-        // Flat forward: the arrow flies parallel to the ground at fire-point height.
+        // Flat: the arrow flies parallel to the ground at fire-point height.
+        // Direction: the target's position right now, else the cursor, else facing.
         Vector3 forward = transform.forward;
+        if (aimTarget != null && !aimTarget.IsDead)
+        {
+            Vector3 fromHand = aimTarget.transform.position - origin.position;
+            fromHand.y = 0f;
+            Vector3 fromBody = FlatDirectionTo(aimTarget.transform.position);
+            // Target closer than the fire point: aim from the body, or it would fly backwards.
+            if (Vector3.Dot(fromHand, fromBody) > 0.1f) forward = fromHand.normalized;
+            else if (fromBody != Vector3.zero) forward = fromBody;
+        }
+        else if (aimDirection != Vector3.zero)
+        {
+            forward = aimDirection;
+        }
         forward.y = 0f;
 
         // Rotation is set by Launch (direction + the prefab's model offset).
