@@ -713,6 +713,14 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
     private IEnumerator HandleEnemyDeath()
     {
+        // The corpse blocks nobody: not the player, not arrows / fireballs.
+        foreach (Collider c in GetComponentsInChildren<Collider>()) c.enabled = false;
+
+        // The killing blow still slides the body through the agent. Once that is done,
+        // switch the agent off so other enemies stop walking around the corpse.
+        while (knockTimeLeft > 0f) yield return null;
+        if (navMeshAgent != null) navMeshAgent.enabled = false;
+
         yield return new WaitForSeconds(2.5f); // wait for death animation to finish
         Destroy(gameObject);
     }

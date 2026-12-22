@@ -21,7 +21,7 @@ MonoBehaviour:
   numberSize: 28.7
   heavyNumberSize: 70
   otherSourceScale: 0.75
-  physicalColor: {r: 1, g: 1, b: 1, a: 1}
+  physicalColor: {r: 0.9096824, g: 0.87968445, b: 0.87968445, a: 1}
   fireColor: {r: 1, g: 0.55, b: 0.15, a: 1}
   iceColor: {r: 0.5, g: 0.85, b: 1, a: 1}
   poisonColor: {r: 0.55, g: 1, b: 0.35, a: 1}
