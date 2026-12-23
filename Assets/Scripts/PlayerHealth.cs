@@ -88,10 +88,10 @@ public class PlayerHealth : MonoBehaviour, ICombatTarget
         
     }
 
-    public void TakeDamage(int damage)
+    public bool TakeDamage(int damage)
     {
-        if (isDead) return;
-        if (dash != null && dash.IsInvulnerable) return;   // dodged (dash / blink window)
+        if (isDead) return false;
+        if (dash != null && dash.IsInvulnerable) return false;   // dodged (dash / blink window)
 
         int defense = equipmentManager != null ? equipmentManager.GetTotalDefense() : 0;
         int mitigated = Mathf.Max(1, damage - defense);
@@ -102,7 +102,7 @@ public class PlayerHealth : MonoBehaviour, ICombatTarget
         if (health <= 0)
         {
             Die();
-            return;
+            return true;
         }
 
         // Damage always lands; the FLINCH is limited, the same way Enemy limits it:
@@ -126,6 +126,7 @@ public class PlayerHealth : MonoBehaviour, ICombatTarget
             PlayHitSound();
             nextHurtSoundTime = Time.time + flinchImmunity;
         }
+        return true;
     }
 
     // Hit_A clip, flinch frame (through PlayerAnimationEventRelay). Also called by

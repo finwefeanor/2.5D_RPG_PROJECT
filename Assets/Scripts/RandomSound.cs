@@ -31,4 +31,14 @@ public static class RandomSound
         else source.Play();
         return i;
     }
+
+    // One clip on top of whatever the source is playing: pitch untouched, own volume.
+    // Empty set = silent (no fallback to the source's own clip). Returns the index played.
+    public static int Layer(AudioSource source, AudioClip[] clips, float volume, int lastIndex)
+    {
+        int i = PickIndex(clips, lastIndex);
+        if (source == null || i < 0 || clips[i] == null) return lastIndex;
+        source.PlayOneShot(clips[i], volume);
+        return i;
+    }
 }

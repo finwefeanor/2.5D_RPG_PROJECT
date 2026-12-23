@@ -137,6 +137,19 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     public AudioSource enemyAttackSound;
     public AudioSource enemyDieSound;
 
+    [Tooltip("Swing (air) sounds, one per swing, hit or miss. Empty = silent.")]
+    public AudioClip[] attackSwingClips;
+
+    [Range(0f, 1f)]
+    public float attackSwingVolume = 0.5f;
+
+    [Tooltip("Impact sounds, only when the swing really hits. Empty = silent.")]
+    public AudioClip[] attackHitClips;
+
+    [Tooltip("Random pitch offset per swing (+/-).")]
+    [Range(0f, 0.3f)]
+    public float attackPitchVariation = 0.08f;
+
     [Tooltip("Hurt sounds, one picked at random per flinch and played through enemyGetHitSound. "
              + "Never the same one twice in a row. Empty = the AudioSource's own clip.")]
     public AudioClip[] getHitClips;
@@ -169,6 +182,8 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     // same clip. Just an index into the arrays above - RandomSound checks the range.
     private static int lastHitClip = -1;
     private static int lastDieClip = -1;
+    private static int lastSwingClip = -1;
+    private static int lastImpactClip = -1;
 
     private NavMeshAgent navMeshAgent;
 
@@ -563,8 +578,8 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         dirToPlayer.y = 0;
         if (Vector3.Angle(transform.forward, dirToPlayer) > hitAngle / 2f) return;
 
-        target.TakeDamage(attackDamage);
-
+        // A dodge (dash window) avoids the hit too - then there is no impact to hear.
+        if (target.TakeDamage(attackDamage)) PlayAttackHitSound();
     }
 
     // Gap between the two bodies' edges, not their centres.
@@ -621,10 +636,18 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         return null;
     }
 
-    /// <summary>Swing contact frame.</summary>
+    /// <summary>Swing contact frame: the air sound only, hit or miss.</summary>
     public void PlayAttackSound()
     {
-        if (enemyAttackSound != null) enemyAttackSound.Play();
+        if (enemyAttackSound == null) return;
+        enemyAttackSound.pitch = 1f + UnityEngine.Random.Range(-attackPitchVariation, attackPitchVariation);
+        lastSwingClip = RandomSound.Layer(enemyAttackSound, attackSwingClips, attackSwingVolume, lastSwingClip);
+    }
+
+    // Impact, from DealAttackDamage when the hit landed. Same frame as the swing, same pitch.
+    private void PlayAttackHitSound()
+    {
+        lastImpactClip = RandomSound.Layer(enemyAttackSound, attackHitClips, 1f, lastImpactClip);
     }
 
     // ---------------------------------------------------------------------

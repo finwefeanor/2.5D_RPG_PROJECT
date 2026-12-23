@@ -545,6 +545,12 @@ MonoBehaviour:
   - {fileID: 8300000, guid: f56009debed64e4cb2c64a0d49b269e7, type: 3}
   - {fileID: 8300000, guid: 103a9cc7f0fb49a6a443b8586f168020, type: 3}
   diePitchVariation: 0.08
+  attackSwingClips:
+  - {fileID: 8300000, guid: 48922161dc8877f94b19cda718325b73, type: 3}
+  attackSwingVolume: 0.5
+  attackHitClips:
+  - {fileID: 8300000, guid: d2f352c25b09a07b7a6483b90ec7732e, type: 3}
+  attackPitchVariation: 0.08
   animator: {fileID: 6890284235173722031}
   attackSound: {fileID: 3808736605849714670}
 --- !u!1 &2110713012783099401

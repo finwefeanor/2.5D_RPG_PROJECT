@@ -94,6 +94,19 @@ public class Summon : MonoBehaviour, ICombatAnimationReceiver, ICombatTarget
     public float diePitchVariation = 0.08f;
 
 
+    [Tooltip("Swing (air) sounds, one per swing, hit or miss. Empty = silent.")]
+    public AudioClip[] attackSwingClips;
+
+    [Range(0f, 1f)]
+    public float attackSwingVolume = 0.5f;
+
+    [Tooltip("Impact sounds, only when the swing really hits. Empty = silent.")]
+    public AudioClip[] attackHitClips;
+
+    [Tooltip("Random pitch offset per swing (+/-).")]
+    [Range(0f, 0.3f)]
+    public float attackPitchVariation = 0.08f;
+
     [Header("Refs (inside this prefab)")]
     public Animator animator;
     public AudioSource attackSound;
@@ -113,6 +126,8 @@ public class Summon : MonoBehaviour, ICombatAnimationReceiver, ICombatTarget
     // Shared by all summons: no clip twice in a row across the whole group.
     private static int lastHitClip = -1;
     private static int lastDieClip = -1;
+    private static int lastSwingClip = -1;
+    private static int lastImpactClip = -1;
 
     private Enemy target;
     private float targetRadius;
@@ -372,15 +387,15 @@ public class Summon : MonoBehaviour, ICombatAnimationReceiver, ICombatTarget
 
         // Same rules as Enemy.TakeDamage: damage always lands, the FLINCH is rate-limited.
     // No armour and no UI event. At 0 the summon falls apart through the normal Despawn.
-    public void TakeDamage(int damage)
+    public bool TakeDamage(int damage)
     {
-        if (leaving) return;
+        if (leaving) return false;
 
         health -= damage;
         if (health <= 0)
         {
             Despawn();
-            return;
+            return true;
         }
 
         // Hit_A interrupts a swing: EnemyAttackState's OnStateExit clears isAttacking.
@@ -389,6 +404,7 @@ public class Summon : MonoBehaviour, ICombatAnimationReceiver, ICombatTarget
             animator.SetTrigger(HitHash);
             nextFlinchTime = Time.time + flinchImmunity;
         }
+        return true;
     }
 
     
@@ -414,11 +430,21 @@ public class Summon : MonoBehaviour, ICombatAnimationReceiver, ICombatTarget
         if (dir.sqrMagnitude > 0.0001f && Vector3.Angle(transform.forward, dir) > hitAngle / 2f) return;
 
         target.TakeDamage(damage, DamageType.Physical, this);   // "this" = the enemy turns on the summon
+        PlayAttackHitSound();
     }
 
+    // Contact frame: the air sound only, hit or miss.
     public void PlayAttackSound()
     {
-        if (attackSound != null) attackSound.Play();
+        if (attackSound == null) return;
+        attackSound.pitch = 1f + UnityEngine.Random.Range(-attackPitchVariation, attackPitchVariation);
+        lastSwingClip = RandomSound.Layer(attackSound, attackSwingClips, attackSwingVolume, lastSwingClip);
+    }
+
+    // Impact, from DealAttackDamage when the hit landed. Same frame as the swing, same pitch.
+    private void PlayAttackHitSound()
+    {
+        lastImpactClip = RandomSound.Layer(attackSound, attackHitClips, 1f, lastImpactClip);
     }
 
     // Hit_A's flinch frame (shared clip), relayed by AnimationEventRelay.

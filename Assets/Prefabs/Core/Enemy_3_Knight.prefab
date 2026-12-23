@@ -226,6 +226,12 @@ MonoBehaviour:
   enemyGetHitSound: {fileID: 5534839771477710333}
   enemyAttackSound: {fileID: 3808736605849714670}
   enemyDieSound: {fileID: 4852495460155879043}
+  attackSwingClips:
+  - {fileID: 8300000, guid: 48922161dc8877f94b19cda718325b73, type: 3}
+  attackSwingVolume: 0.5
+  attackHitClips:
+  - {fileID: 8300000, guid: d2f352c25b09a07b7a6483b90ec7732e, type: 3}
+  attackPitchVariation: 0.08
   getHitClips:
   - {fileID: 8300000, guid: 6a7417553fe7fdc5ebbf4be8fb905820, type: 3}
   - {fileID: 8300000, guid: e32361dd987e99a7faa89d35a59bb397, type: 3}
@@ -369,7 +375,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 48922161dc8877f94b19cda718325b73, type: 3}
   m_PlayOnAwake: 0
-  m_Volume: 0.5
+  m_Volume: 1
   m_Pitch: 1
   Loop: 0
   Mute: 0

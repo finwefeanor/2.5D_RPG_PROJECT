@@ -828,7 +828,11 @@ otherwise                             -> TickChase()
 - **DealAttackDamage** (contact-frame event): the swing is committed but can still miss:
   - target stepped back beyond `attackRange + dodgeMargin` -> miss
   - target outside the `hitAngle` arc -> miss (360 = full circle, used by the boss)
-  - otherwise `target.TakeDamage(attackDamage)`
+  - otherwise `target.TakeDamage(attackDamage)`: returns false when the target avoided it (dash window)
+- **Attack sounds**: `PlayAttackSound` (contact-frame event) plays only the swing, `attackSwingClips`, hit or
+  miss. The impact, `attackHitClips`, plays from `DealAttackDamage` and only when the hit landed. So a dodged
+  swing is just air. Never put an impact sound in the swing list. `Summon` works the same way. The clip on
+  the AudioSource itself is not used.
 - **Flinch**: `TakeDamage` always removes health, but plays `Hit_A` at most once per `flinchImmunity`
   seconds - so a combo can't stun-lock an enemy forever. `neverFlinch` disables it (bosses).
 - **Hurt sound**: `PlayHitSound` (Hit_A event, so only on a flinch) plays one clip from `getHitClips`
@@ -933,7 +937,7 @@ Walking_B ~1.1, Running_A ~3.4, Skeletons_Walking ~0.7 m/s.
 - Skeletons (enemy and summon): hurt = Skeleton_Hit_01/02 + Bone_Hit_01-04; death =
   skeleton-death_by_mellau_preview + Bone_Death_01-03. `zombie-hit` (a voiced "uhh") is player-only.
   `EnemyDeathVoice(2).wav` (identical files, a human voice) is used by the Knight.
-- Knight: hurt = impactPlate_light / _heavy (metal plate), death = EnemyDeathVoice, swing = sword_whoosh.
+- Knight: hurt = impactPlate_light / _heavy (metal plate), death = EnemyDeathVoice, swing = sword_whoosh, impact = stab_knife_02 (same as skeletons).
   First picks from the clips in the project.
 - `Bone_Hit_*` / `Bone_Death_*` were **generated** (modal "bone clack" synthesis + noise + small room)
   and matched to Skeleton_Hit_01/02 by noisiness / brightness. `Player_Hurt_Low` / `_Soft` are
