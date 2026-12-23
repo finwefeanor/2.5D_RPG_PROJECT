@@ -1120,7 +1120,7 @@ outlive scene reloads, so a missing `-=` keeps a destroyed object subscribed.
 | Barbarian | 50 | 14 | 0.9 | 6.0 (walk 2.7) | Unarmed_Punch | BarbarianPlayerVisual |
 | Rogue | 25 | 9 | 1.25 | 7.0 (walk 3.15) | Unarmed_Punch | RoguePlayerVisual |
 
-Class skills: Barbarian = `Skill_Leap` (-> `Skill_Leap_2` at level 3); Mage = `Ranged_Magic_Summon`; Rogue = none yet.
+Class skills: Barbarian = `Skill_Leap` (-> `Skill_Leap_2` at level 3); Mage = `Ranged_Magic_Summon`; Rogue = `Skill_ShadowStep` (21.6).
 Dashes (21): Barbarian `Dash_Barbarian` (4.5 m, 2 charges), Rogue `Dash_Rogue` (4 m, faster, 3 charges),
 Mage `Blink_Mage` (5.5 m teleport, 2 charges). Run speeds raised ~25% in Phase C (were 4.6 / 5.0 / 5.6).
 
@@ -1143,6 +1143,7 @@ Enemy `xpReward`: base 10, runner 8, zombie 15, boss 100.
 | Attack_Staff_Fireball (Mage_Staff) | 30 | 1.0 | 1.2 | Projectile: speed 12, range 14, damage type **Fire** | none |
 | Attack_Staff_Iceball (Ice_Staff) | 30 | 1.0 | 1.1 | Projectile `VFX_Iceball`: speed 13, range 14, damage type **Ice** | none. Sounds Ice_Cast_01-03 / Ice_Hit_01-03 |
 | Ranged_Magic_Summon (Mage skill) | 31 | 1.0 | 0.4 (per skeleton hit, no item bonus) | Summon: 2 per cast, 20 s, max 4, spacing 3 | none. Cooldown currently 0 (testing; planned 12 s, animationSpeed 1.5) |
+| Skill_ShadowStep (Rogue skill) | 4 | 1.4 | 2.5 | 1.8 | none. Cooldown **4 s**, step 7 m, stun 0.6 (21.6) |
 | Skill_Leap (Barbarian skill) | 1 | 1.0 | 1.8 | 2.0 | none. Cooldown **3 s**, displayName Leap, JumpChop sounds. **Leap 6 m**, window 0.14-0.52, speed-up cap 3, cone 90 (7.9) |
 
 Cancel and movement windows (normalized time, all after the contact frame):
@@ -1201,6 +1202,7 @@ Impact values (hit stop, shake, knockback, stun, AoE): table in 21.3.
 | `RPG Scene Builder -> Generate Item Icons` | `ItemIconGenerator` | Renders a 256 px icon for every `ItemData` into `Assets/Icons/Items` and assigns `ItemData.icon`. Weapons / shields: the `equipPrefab`, face-on. Head / chest pieces: the piece on the first allowed class's visual. A non-white `outfitColor` tints the icon. Transparent background (rendered on black and on white, alpha from the difference). Safe to run again - re-run after adding or changing items |
 | `RPG Scene Builder -> Set Up Dash Animations` | `DashAnimationSetup` | Makes `Rig_Medium_MovementAdvanced.fbx` Humanoid (avatar copied from CombatMelee), bakes Dodge_* root motion, adds `Dash` / `DashSpeed` + the `Dash` state (Dodge_Forward, `PlayerDashState`, Any State -> Dash -> Locomotion) to `MageAnimationController`, and a 7.5 m/s Running_A row to the locomotion blend trees. Safe to run again |
 | `RPG Scene Builder -> Build Combat VFX` | `VfxBuilder` | Builds the particle prefabs of the VFX pass (`Prefabs/VFX`, `Materials/VFX`, textures in `Textures/VFX`), adds trails to the fireball / iceball and assigns everything to the ability, dash and hit-feedback assets (21.5). Safe to run again, but it rebuilds its prefabs: tweak the look in the script, or duplicate a prefab first |
+| `RPG Scene Builder -> Build Shadow Step VFX` | `VfxBuilder` | Only `VFX_ShadowTrail` + `VFX_Slash_Shadow`, assigned to `Skill_ShadowStep` |
 | `RPG Scene Builder -> Refresh Item Database` | `ItemDatabaseAutoFill` | Fills `ItemDatabase.allItems` with every `ItemData` asset in the project |
 | `RPG Scene Builder -> Clear Save Data` | `SaveMenu` | Deletes the PlayerPrefs save |
 | `RPG Scene Builder -> Build / Clear / Rebuild Scene` | `RPGSceneBuilder` | Old greybox village generator (primitives) |
@@ -1492,6 +1494,7 @@ Progression / later (20.6)
 | `ICombatAnimationReceiver` | interface | What `AnimationEventRelay` / `EnemyAttackState` call: `Enemy`, `Summon` |
 | `ICombatTarget` | interface | What an enemy can attack: `PlayerHealth`, `Summon` |
 | `InteractButtonRelay` | HUDCanvas | Interact button -> `GameEvents.InteractPressed` |
+| `ShadowTrailVfx` | VFX_ShadowTrail | Motes and smoke along the Shadow Step path (21.6) |
 | `SlashVfx` | VFX_Slash_* | Draws a blade's arc / thrust streak as a sweeping, fading mesh (21.5) |
 | `SkillButtonUI` | HUDCanvas | Skill button: pointer down -> `GameEvents.SkillPressed`, cooldown overlay, hide when no skill |
 | `HUDMenuButtons` | HUDCanvas | Builds the II (pause) and BAG (inventory) touch buttons |
@@ -1831,6 +1834,7 @@ forward - `shoveDistance` 2.5 m, stunned `shoveStun` 0.6 s, no damage, once per 
 | Attack_Staff_Fireball | 0.04 | 0.1 | 0.5 | 0 | 0 |
 | Attack_Staff_Iceball | 0.04 | 0 | 0.3 | 0.4 | 0 |
 | Ranged_Bow_Release | 0.03 | 0 | 0.3 | 0 | 0 |
+| Skill_ShadowStep | 0.08 | 0.25 | 0 | 0.6 | 0 |
 | Skill_Leap | 0.09 | 0.45 | 2 | 0.6 | 2.5 |
 | Skill_Leap_2 | 0.1 | 0.55 | 2.5 | 0.8 | 3 |
 
@@ -1886,15 +1890,36 @@ Idle_A in the skeleton pack's `Rig_Medium_General.fbx` is set to loop for this.
 **Crossbow**: it used the longbow clip, which left the barrel pointing about 70 deg to the left. Now
 `Ranged_2H_Shoot`, plus `ItemData.aimWhileAttacking`: while attacking, `CharacterVisualController` points the
 model (+Z = barrel) where the player faces. Keep `Ranged_Bow_*` for a real bow (give it its own AttackIndex).
+**Import rule for the KayKit ranged clips**: tick *Bake Into Pose* for all three Root Transform rows. The stance
+is turned ~42 deg; unbaked, Unity treats that as turning the object and the head looks away from the
+target. A red "loop match" light is fine on a clip that plays once.
 
 **Steeper diagonal slice** (optional): recipe `Animators/Player/PlayerMuscles_SliceDiagonal`. Save
 `Player_SliceDiagonal.anim`, then put it on the state Melee_1H_Attack_Slice_Diagonal in
 `MageAnimationController`.
 
-### 21.6 Next / todo and brainstorm
-- **Rogue Shadow Step**: blink behind the target, the next hit does bonus damage.
-- **Rogue somersault, leap or roll** - undecided which is a skill and which is movement. (The Dodge clips
-  are quick lunges, not rolls; a procedural flip of the visual could fake it.)
+### 21.6 Shadow Step (Rogue skill)
+
+`AbilityDefinition.stepDistance` > 0 makes any ability a step. `PlayerAttack.StartAttack -> ShadowStep`:
+
+1. Target = the usual aim (21.4): clicked enemy, or Q / SKILL = nearest in the cone (140 deg, 7 m).
+2. `PlayerController.TryTeleportTo` puts the player at the enemy's back. If that spot has a wall, no ground
+   or somebody on it, it tries around the enemy; in a tight crowd bodies may overlap and get pushed apart.
+3. No target in reach, or a wall in between: a plain step toward the aim (up to 7 m, stops at walls).
+4. 0.3 s without damage (`stepInvulnerableTime`), then the Stab clip hits as usual (x2.5, stun 0.6 s).
+
+- **Dagger**: `swapWeapon` shows another model in the right hand during the ability (`Skeleton_Blade` at 0.6
+  for now). An equipped melee weapon is kept and does the stab itself. Damage is the same either way.
+- **VFX** (`ShadowTrailVfx`): pale motes at both ends of the path that melt into indigo smoke, no flash or
+  ring, so it can't be confused with the Mage's blink. Sounds `ShadowStep_01-02` (generated).
+
+**Somersault** (`DashDefinition.somersault`, off): flips the model once during the dash; distance, dodge
+window and collider don't change. For a ground roll: `somersaultPivot` ~0.5, `somersaultHop` 0. The pack
+has no roll or flip clip.
+
+### 21.7 Next / todo and brainstorm
+- **Rogue somersault or roll**: try the option on `Dash_Rogue` (21.6), then keep or drop it.
+- **Skeleton crossbow enemy**: aims, shoots, reloads (`Ranged_2H_Reload`) - the reload is the player's opening.
 - **Rogue melee attack** with short blades / daggers. Few weapon models now: may need another KayKit pack.
 - **Rogue projectiles**: darts, a boomerang that stuns several enemies.
 - **Barbarian shield**: shield item + KayKit clips (Melee_Block, _Blocking, _Block_Hit, _Block_Attack).

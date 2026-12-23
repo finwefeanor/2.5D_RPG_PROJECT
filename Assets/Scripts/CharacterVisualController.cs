@@ -34,6 +34,9 @@ public class CharacterVisualController : MonoBehaviour
     private PlayerAttack _playerAttack;
     private float _aimWeight;   // 0 = held in the hand, 1 = pointing at the target
 
+    // Weapon shown only while an ability plays (AbilityDefinition.swapWeapon), e.g. a dagger
+    private GameObject _swapInstance;
+
     // Called by PlayerClass: once at startup (before this Awake) and again on every
     // runtime class switch. Takes over the new model's pieces and sockets.
     public void BindVisual(CharacterVisual v)
@@ -116,6 +119,8 @@ public class CharacterVisualController : MonoBehaviour
     // (the clips turn the hand sideways). Set from scratch every frame, so nothing adds up.
     void LateUpdate()
     {
+        UpdateSwapWeapon();
+
         if (_currentRightHandInstance == null || _rightHandItem == null || !_rightHandItem.aimWhileAttacking)
         {
             _aimWeight = 0f;
@@ -130,6 +135,32 @@ public class CharacterVisualController : MonoBehaviour
         weapon.rotation = _aimWeight > 0f
             ? Quaternion.Slerp(held, Quaternion.LookRotation(transform.forward, Vector3.up), _aimWeight)
             : held;
+    }
+
+    // The Rogue's hidden dagger: replaces the crossbow in the hand during the ability. An
+    // equipped melee weapon is kept - it can do the stabbing itself.
+    void UpdateSwapWeapon()
+    {
+        AbilityDefinition swing = _playerAttack != null ? _playerAttack.CurrentSwing : null;
+        bool holdsMelee = _rightHandItem != null && _rightHandItem.attack != null &&
+                          _rightHandItem.attack.delivery == AbilityDelivery.Melee;
+        bool swap = swing != null && swing.swapWeapon != null && !holdsMelee && rightHandSocket != null;
+
+        if (swap && _swapInstance == null)
+        {
+            _swapInstance = Instantiate(swing.swapWeapon, rightHandSocket);
+            _swapInstance.transform.localPosition = Vector3.zero;
+            _swapInstance.transform.localRotation = Quaternion.Euler(swing.swapWeaponRotation);
+            _swapInstance.transform.localScale = Vector3.one * swing.swapWeaponScale;
+        }
+        else if (!swap && _swapInstance != null)
+        {
+            Destroy(_swapInstance);
+            _swapInstance = null;
+        }
+
+        if (_currentRightHandInstance != null && _currentRightHandInstance.activeSelf == swap)
+            _currentRightHandInstance.SetActive(!swap);
     }
 
     void UpdateHandSlot(ItemData item, Transform socket, ref GameObject currentInstance)

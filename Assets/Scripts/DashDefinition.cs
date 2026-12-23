@@ -39,6 +39,14 @@ public class DashDefinition : ScriptableObject
     [Range(0f, 1f)] public float invulnerableFrom = 0f;
     [Range(0f, 1f)] public float invulnerableTo = 0.8f;
 
+    [Header("Somersault (Dash mode, visual only)")]
+    [Tooltip("The model flips forward once during the dash. Distance, dodge window and hits stay the same.")]
+    public bool somersault = false;
+    [Tooltip("Height of the point the model turns around, in metres.")]
+    public float somersaultPivot = 0.9f;
+    [Tooltip("Extra height in the middle of the flip. ~0.5 = somersault, 0 with a low pivot = ground roll.")]
+    public float somersaultHop = 0.5f;
+
     [Header("Shove (Dash mode)")]
     [Tooltip("Barbarian charge: enemies the body runs through are knocked aside (and stunned) " +
              "instead of just passed. No damage.")]

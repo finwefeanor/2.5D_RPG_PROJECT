@@ -149,6 +149,28 @@ public class AbilityDefinition : ScriptableObject
 
 
 
+    [Header("Step (skills that teleport behind the target)")]
+    [Tooltip("Max metres to the enemy's EDGE. 0 = not a step. Appears behind the target when the " +
+             "swing starts; without a target in reach it steps this far toward the aim. " +
+             "Set aimAssistRange to the same value.")]
+    public float stepDistance = 0f;
+
+    [Tooltip("Seconds without damage after the step.")]
+    public float stepInvulnerableTime = 0.3f;
+
+    [Tooltip("Trail between start and end. Needs a ShadowTrailVfx component.")]
+    public ShadowTrailVfx stepVfx;
+
+    [Tooltip("Played on the step. One picked at random.")]
+    public AudioClip[] stepSounds;
+
+    [Header("Weapon shown (visual only)")]
+    [Tooltip("Model held during this ability when the equipped weapon is not a melee one, e.g. a dagger " +
+             "instead of the crossbow. Empty = keep the equipped weapon.")]
+    public GameObject swapWeapon;
+    public Vector3 swapWeaponRotation;
+    public float swapWeaponScale = 1f;
+
     [Header("Combo")]
     [Tooltip("Attack that follows if the player presses again during this swing. " +
              "Null = no combo. Must use a DIFFERENT clip than this one.")]

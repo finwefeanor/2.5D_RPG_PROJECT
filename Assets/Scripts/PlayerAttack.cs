@@ -279,6 +279,7 @@ public class PlayerAttack : MonoBehaviour
         contactDone = false;   // the new swing hasn't hit yet
         cutByMovement = false;
         ResolveAim(attack);  // who / where this swing goes
+        if (attack.stepDistance > 0f) ShadowStep(attack);
 
         if (animator != null)
         {
@@ -421,6 +422,95 @@ public class PlayerAttack : MonoBehaviour
         point = ray.GetPoint(distance);
         return true;
     }
+
+    // ---------------------------------------------------------------------
+    // Step (Rogue): appear behind the target, then the clip's hit lands as usual.
+    // ---------------------------------------------------------------------
+
+    private static readonly float[] StepAngles = { 0f, 40f, -40f, 80f, -80f, 120f, -120f, 180f };
+    private const float StepGap = 0.15f;    // metres between the two bodies
+    private const float StepMaxDrop = 3f;
+
+    private void ShadowStep(AbilityDefinition attack)
+    {
+        if (controller == null) return;
+        Vector3 from = transform.position;
+
+        if (!StepBehindTarget(attack))
+        {
+            // Nobody in reach (or no room around them): step toward the aim, like the leap.
+            Vector3 dir = controller.MoveInput;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.01f) dir = transform.forward;
+            float wanted = attack.stepDistance;
+
+            if (aimTarget != null)
+            {
+                dir = FlatDirectionTo(aimTarget.transform.position);
+                wanted = Mathf.Min(wanted, EdgeDistanceTo(aimTarget) - StepGap);
+            }
+            else if (hasAimPoint)
+            {
+                Vector3 to = aimPoint - transform.position;
+                to.y = 0f;
+                dir = aimDirection;
+                wanted = Mathf.Min(wanted, to.magnitude);
+            }
+            controller.Teleport(dir, Mathf.Max(0f, wanted), StepMaxDrop);
+        }
+
+        if (dash != null) dash.MakeInvulnerable(attack.stepInvulnerableTime);
+
+        if (attack.stepVfx != null)
+        {
+            ShadowTrailVfx trail = Instantiate(attack.stepVfx, from, Quaternion.identity);
+            trail.Play(from, transform.position);
+            Destroy(trail.gameObject, 2.5f);
+        }
+
+        AudioClip sound = AbilityDefinition.Pick(attack.stepSounds);
+        if (sound != null && attackSound != null) attackSound.PlayOneShot(sound);
+    }
+
+    private float EdgeDistanceTo(Enemy e)
+    {
+        Vector3 to = e.transform.position - transform.position;
+        to.y = 0f;
+        return Mathf.Max(0f, to.magnitude - e.BodyRadius - (CombatSelf != null ? CombatSelf.Radius : 0.5f));
+    }
+
+    // Its back first, then around it. First a spot where nobody stands; in a tight crowd any
+    // spot without a wall (physics pushes the bodies apart).
+    private bool StepBehindTarget(AbilityDefinition attack)
+    {
+        if (aimTarget == null || aimTarget.IsDead) return false;
+        if (EdgeDistanceTo(aimTarget) > attack.stepDistance) return false;
+
+        Vector3 centre = aimTarget.transform.position;
+        if (!controller.HasClearLine(transform.position, centre)) return false;   // not through walls
+
+        Vector3 back = -aimTarget.transform.forward;
+        back.y = 0f;
+        if (back.sqrMagnitude < 0.0001f) back = FlatDirectionTo(centre);
+        back.Normalize();
+        float distance = aimTarget.BodyRadius + (CombatSelf != null ? CombatSelf.Radius : 0.5f) + StepGap;
+
+        for (int pass = 0; pass < 2; pass++)
+        {
+            LayerMask avoid = pass == 0 ? enemyLayers : (LayerMask)0;
+            foreach (float angle in StepAngles)
+            {
+                Vector3 spot = centre + Quaternion.Euler(0f, angle, 0f) * back * distance;
+                if (controller.TryTeleportTo(spot, centre, StepMaxDrop, avoid)) return true;
+            }
+        }
+        return false;
+    }
+
+    // The ability being performed right now, null = none. Read by CharacterVisualController.
+    public AbilityDefinition CurrentSwing =>
+        activeAttack != null && !abortedByDash && (IsAttacking || Time.time < aimStartedAt + 0.1f)
+            ? activeAttack : null;
 
     private void QueueComboInput()
     {

@@ -20,6 +20,9 @@ MonoBehaviour:
   moveTo: 0.85
   invulnerableFrom: 0
   invulnerableTo: 0.8
+  somersault: 0
+  somersaultPivot: 0.9
+  somersaultHop: 0.5
   shoveEnemies: 0
   shoveRadius: 0.9
   shoveDistance: 2.5

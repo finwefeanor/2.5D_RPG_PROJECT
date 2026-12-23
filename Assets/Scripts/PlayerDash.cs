@@ -41,11 +41,21 @@ public class PlayerDash : MonoBehaviour
     private readonly HashSet<Enemy> shoved = new HashSet<Enemy>();   // each enemy once per dash
     private bool shookThisDash;
 
+    // Somersault: the model turns around its middle; the body (collider) stays upright.
+    private Transform flipVisual;        // null = not flipping
+    private Vector3 flipBasePosition;
+    private Quaternion flipBaseRotation;
+    private float flipProgress;
+
     public DashDefinition Definition =>
         playerClass != null && playerClass.Definition != null ? playerClass.Definition.dash : null;
     public bool IsDashing => dashing;
     // The body is still sliding. Attacks may start once it stops (the clip's tail can be cut).
     public bool IsDashMoving => dashing && moving;
+    // A skill that dodges too (Shadow Step).
+    public void MakeInvulnerable(float seconds) =>
+        invulnerableUntil = Mathf.Max(invulnerableUntil, Time.time + seconds);
+
     public bool IsInvulnerable => invulnerableInClip || Time.time < invulnerableUntil;
     public int Charges => charges;
     public int MaxCharges => Definition != null ? Definition.charges : 0;
@@ -139,7 +149,7 @@ public class PlayerDash : MonoBehaviour
     private void Blink(DashDefinition def, Vector3 dir)
     {
         controller.Teleport(dir, def.distance, def.maxDrop);
-        invulnerableUntil = Time.time + def.blinkInvulnerableTime;
+        MakeInvulnerable(def.blinkInvulnerableTime);
         // VFX where we appear (no second sound).
         PlayFeedback(def, def.arriveVfx != null ? def.arriveVfx : def.vfx, transform.position, dir, false);
     }
@@ -164,6 +174,7 @@ public class PlayerDash : MonoBehaviour
         {
             anim.SetFloat(DashSpeedHash, def.animationSpeed);
             anim.SetTrigger(DashHash);
+            if (def.somersault) StartFlip(anim.transform);
         }
         else
         {
@@ -179,6 +190,8 @@ public class PlayerDash : MonoBehaviour
         if (!dashing || def == null) return;
 
         invulnerableInClip = normalizedTime >= def.invulnerableFrom && normalizedTime < def.invulnerableTo;
+
+        flipProgress = Mathf.InverseLerp(def.moveFrom, def.moveTo, normalizedTime);
 
         if (moving)
         {
@@ -199,8 +212,41 @@ public class PlayerDash : MonoBehaviour
         EndDash();
     }
 
+    private void StartFlip(Transform visual)
+    {
+        if (visual == transform) return;   // never turn the body itself
+        flipVisual = visual;
+        flipBasePosition = visual.localPosition;
+        flipBaseRotation = visual.localRotation;
+        flipProgress = 0f;
+    }
+
+    private void StopFlip()
+    {
+        if (flipVisual != null)
+        {
+            flipVisual.localPosition = flipBasePosition;
+            flipVisual.localRotation = flipBaseRotation;
+        }
+        flipVisual = null;
+    }
+
+    void LateUpdate()
+    {
+        DashDefinition def = Definition;
+        if (flipVisual == null || def == null) return;
+
+        // One full turn forward around the pivot, plus a small hop.
+        Quaternion turn = Quaternion.Euler(360f * Mathf.SmoothStep(0f, 1f, flipProgress), 0f, 0f);
+        Vector3 pivot = Vector3.up * def.somersaultPivot;
+        Vector3 hop = Vector3.up * (Mathf.Sin(flipProgress * Mathf.PI) * def.somersaultHop);
+        flipVisual.localPosition = pivot + hop + turn * (flipBasePosition - pivot);
+        flipVisual.localRotation = turn * flipBaseRotation;
+    }
+
     private void EndDash()
     {
+        StopFlip();
         if (moving && controller != null) controller.CancelLeap();
         if (controller != null) controller.SetPassThroughEnemies(false);
         moving = false;

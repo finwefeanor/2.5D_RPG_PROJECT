@@ -18,7 +18,7 @@ public static class VfxBuilder
 {
     private const string PrefabFolder = "Assets/Prefabs/VFX/";
     private const string TextureFolder = "Assets/Textures/VFX/";
-    private const string MaterialFolder = "Assets/Materials/VFX";
+    private const string MaterialFolder = "Assets/Materials/Vfx";
     private const string AbilityFolder = "Assets/Data_Abilities/";
     private const string BaseMaterial = "Assets/Materials/Vfx_Spark_Mat.mat";
 
@@ -42,14 +42,7 @@ public static class VfxBuilder
             return;
         }
 
-        if (!AssetDatabase.IsValidFolder(MaterialFolder)) AssetDatabase.CreateFolder("Assets/Materials", "VFX");
-        glow = MakeMaterial("Vfx_Glow_Add", "T_Vfx_Glow", true);
-        ring = MakeMaterial("Vfx_Ring_Add", "T_Vfx_Ring", true);
-        beam = MakeMaterial("Vfx_Beam_Add", "T_Vfx_Beam", true);
-        star = MakeMaterial("Vfx_Star_Blend", "T_Vfx_Star", false);
-        shard = MakeMaterial("Vfx_Shard_Blend", "T_Vfx_Shard", false);
-        smoke = MakeMaterial("Vfx_Smoke_Blend", "T_Vfx_Smoke", false);
-        slash = MakeMaterial("Vfx_Slash_Add", null, true);
+        PrepareMaterials();
 
         GameObject blinkOut = Save("VFX_Blink_Out", BlinkOut);
         GameObject blinkIn = Save("VFX_Blink_In", BlinkIn);
@@ -101,7 +94,67 @@ public static class VfxBuilder
         Debug.Log("VFX builder: done - 12 prefabs built, fireball / iceball upgraded, assets wired.");
     }
 
+    // Only the Rogue's Shadow Step: leaves every other prefab (and your tweaks) alone.
+    [MenuItem("RPG Scene Builder/Build Shadow Step VFX", false, 32)]
+    private static void BuildShadowStep()
+    {
+        if (AssetDatabase.LoadAssetAtPath<Material>(BaseMaterial) == null)
+        {
+            Debug.LogError("VFX builder: missing " + BaseMaterial);
+            return;
+        }
+
+        PrepareMaterials();
+        GameObject trail = Save("VFX_ShadowTrail", ShadowTrail);
+        GameObject stab = Save("VFX_Slash_Shadow", go =>
+        {
+            Slash(go, SlashVfx.Shape.Thrust);
+            SlashVfx slashVfx = go.GetComponent<SlashVfx>();
+            slashVfx.edgeColor = new Color(0.85f, 0.8f, 1f, 1f);
+            slashVfx.bodyColor = new Color(0.4f, 0.3f, 0.95f, 0.6f);
+            slashVfx.length = 1.9f;
+        });
+
+        SetAbility("Skill_ShadowStep", stab, 0.8f, 0f);
+        AbilityDefinition step = Load<AbilityDefinition>(AbilityFolder + "Skill_ShadowStep.asset");
+        if (step != null)
+        {
+            step.stepVfx = trail.GetComponent<ShadowTrailVfx>();
+            EditorUtility.SetDirty(step);
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log("VFX builder: Shadow Step done - 2 prefabs built, Skill_ShadowStep wired.");
+    }
+
+    private static void PrepareMaterials()
+    {
+        if (!AssetDatabase.IsValidFolder(MaterialFolder)) AssetDatabase.CreateFolder("Assets/Materials", "VFX");
+        glow = MakeMaterial("Vfx_Glow_Add", "T_Vfx_Glow", true);
+        ring = MakeMaterial("Vfx_Ring_Add", "T_Vfx_Ring", true);
+        beam = MakeMaterial("Vfx_Beam_Add", "T_Vfx_Beam", true);
+        star = MakeMaterial("Vfx_Star_Blend", "T_Vfx_Star", false);
+        shard = MakeMaterial("Vfx_Shard_Blend", "T_Vfx_Shard", false);
+        smoke = MakeMaterial("Vfx_Smoke_Blend", "T_Vfx_Smoke", false);
+        slash = MakeMaterial("Vfx_Slash_Add", null, true);
+    }
+
     // -- Effects ---------------------------------------------------------
+
+    // Pale motes that melt into indigo smoke. ShadowTrailVfx places them along the path.
+    private static void ShadowTrail(GameObject root)
+    {
+        ParticleSystem motes = NewSystem(root, "Motes", glow, 0.25f, 0.55f, 0.16f, 0.34f,
+                                         new Color(0.82f, 0.8f, 1f, 1f), new Color(0.6f, 0.58f, 0.95f, 0.9f));
+        ParticleSystem mist = NewSystem(root, "Smoke", smoke, 0.7f, 1.1f, 0.5f, 0.85f,
+                                        new Color(0.3f, 0.28f, 0.52f, 0.5f), new Color(0.13f, 0.12f, 0.27f, 0.55f));
+        Grow(mist, 0.6f, 1.5f);
+        ParticleSystem.MainModule main = mist.main;
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+
+        ShadowTrailVfx trail = root.AddComponent<ShadowTrailVfx>();
+        trail.motes = motes;
+        trail.smoke = mist;
+    }
 
     // Leaving: everything rushes INTO the spot and is gone.
     private static void BlinkOut(GameObject root)

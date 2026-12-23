@@ -234,14 +234,46 @@ public class PlayerController : MonoBehaviour
             return 0f;
         }
 
+        PlaceBody(landing, face);
+        return distance;
+    }
+
+    // Rogue Shadow Step: appear at this exact spot, facing lookAt - if a body fits there.
+    // False (nothing moved) when there is no ground, a wall is in the way, or, with
+    // avoidLayers, somebody already stands there.
+    public bool TryTeleportTo(Vector3 point, Vector3 lookAt, float maxDrop, LayerMask avoidLayers)
+    {
+        if (!Physics.Raycast(point + Vector3.up * 3f, Vector3.down, out RaycastHit ground, 3f + maxDrop,
+                             groundLayers, QueryTriggerInteraction.Ignore)) return false;
+
+        Vector3 chest = ground.point + Vector3.up * leapProbeHeight;
+        if (Physics.CheckSphere(chest, leapProbeRadius, groundLayers, QueryTriggerInteraction.Ignore)) return false;
+        if (!HasClearLine(lookAt, ground.point)) return false;   // the wrong side of a wall
+        if (Physics.CheckSphere(chest, leapProbeRadius, avoidLayers, QueryTriggerInteraction.Ignore)) return false;
+
+        Vector3 look = lookAt - ground.point;
+        look.y = 0f;
+        CancelLeap();
+        PlaceBody(ground.point, look.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(look) : rb.rotation);
+        return true;
+    }
+
+    // No wall between two ground points (checked at chest height).
+    public bool HasClearLine(Vector3 a, Vector3 b)
+    {
+        Vector3 up = Vector3.up * leapProbeHeight;
+        return !Physics.Linecast(a + up, b + up, groundLayers, QueryTriggerInteraction.Ignore);
+    }
+
+    private void PlaceBody(Vector3 position, Quaternion face)
+    {
         // Set both, so interpolation doesn't smear the body across the gap for a frame.
-        rb.position = landing;
+        rb.position = position;
         rb.rotation = face;
-        transform.SetPositionAndRotation(landing, face);
+        transform.SetPositionAndRotation(position, face);
         Vector3 v = rb.linearVelocity;
         rb.linearVelocity = new Vector3(0f, Mathf.Min(0f, v.y), 0f);
         GameEvents.PlayerTeleported();
-        return distance;
     }
 
     // Dash: the body slips through enemies and summons (like the Mage's blink) instead of
