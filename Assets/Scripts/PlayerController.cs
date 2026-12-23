@@ -75,6 +75,7 @@ public class PlayerController : MonoBehaviour
     // --- state ---
     private Rigidbody rb;
     private PlayerAttack playerAttack;
+    private PlayerApproach approach;     // walks to a clicked enemy when there is no stick input
     private VirtualJoystick joystick;
     private Vector3 movementDirection;   // magnitude 0..1
 
@@ -99,6 +100,9 @@ public class PlayerController : MonoBehaviour
     public bool IsLeaping => isLeaping;
     // Current stick / WASD direction (length 0..1). PlayerAttack aims the leap with it.
     public Vector3 MoveInput => movementDirection;
+    // Where the body really goes: the stick / WASD, else the walk to a clicked enemy.
+    private Vector3 WalkDirection =>
+        movementDirection.sqrMagnitude > 0.01f || approach == null ? movementDirection : approach.Direction;
 
     static readonly int MoveSpeedHash = Animator.StringToHash("MoveSpeed");
     static readonly int IsGroundedHash = Animator.StringToHash("IsGrounded");
@@ -114,6 +118,7 @@ public class PlayerController : MonoBehaviour
         rb.constraints = RigidbodyConstraints.FreezeRotation; // the capsule must not tip over
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         playerAttack = GetComponent<PlayerAttack>();
+        approach = GetComponent<PlayerApproach>();
         joystick = VirtualJoystick.Instance;
         lastGroundedTime = Time.time;
     }
@@ -133,7 +138,7 @@ public class PlayerController : MonoBehaviour
         // are not faster and stick tilt sets the speed.
         movementDirection = Vector3.ClampMagnitude(new Vector3(h, 0f, v), 1f);
 
-        if (playerAttack != null && movementDirection.sqrMagnitude > 0.01f)
+        if (playerAttack != null && WalkDirection.sqrMagnitude > 0.01f)
             playerAttack.TryCancelIntoMovement();
 
         if (Input.GetKeyDown(KeyCode.CapsLock)) isRunning = !isRunning;
@@ -333,11 +338,12 @@ public class PlayerController : MonoBehaviour
         }
 
         float moveFactor = playerAttack != null ? playerAttack.MoveFactor : 1f;
+        Vector3 walk = WalkDirection;
 
         // A swing faces its aim until the hit; otherwise the body faces the movement.
         Vector3 face = Vector3.zero;
         if (playerAttack != null && playerAttack.TryGetAimFacing(out Vector3 aim)) face = aim;
-        else if (moveFactor > 0f && movementDirection.sqrMagnitude > 0.01f) face = movementDirection;
+        else if (moveFactor > 0f && walk.sqrMagnitude > 0.01f) face = walk;
 
         if (face != Vector3.zero)
         {
@@ -345,7 +351,7 @@ public class PlayerController : MonoBehaviour
             rb.MoveRotation(Quaternion.RotateTowards(rb.rotation, target, turnSpeed * Time.fixedDeltaTime));
         }
 
-        Vector3 desired = movementDirection * CurrentSpeed * moveFactor;
+        Vector3 desired = walk * CurrentSpeed * moveFactor;
         Vector3 vel = rb.linearVelocity;
         Vector3 horizontal = new Vector3(vel.x, 0f, vel.z);
 

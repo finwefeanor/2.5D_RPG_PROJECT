@@ -140,6 +140,8 @@ public class PlayerDash : MonoBehaviour
         if (dir.sqrMagnitude < 0.0001f) return;
         dir.Normalize();
 
+        if (playerAttack != null) playerAttack.CancelApproach();   // dash or blink: no more walking to a click
+
         charges--;
         if (charges == def.charges - 1) rechargeProgress = 0f;   // the refill clock starts with the first use
         PlayFeedback(def, def.vfx, transform.position, dir);

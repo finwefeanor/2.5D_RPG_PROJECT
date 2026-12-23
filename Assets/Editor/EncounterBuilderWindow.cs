@@ -28,9 +28,10 @@ public class EncounterBuilderWindow : EditorWindow
         "Assets/Prefabs/Core/Enemy_0_with_sword.prefab",
         "Assets/Prefabs/Core/Enemy_1_Runner.prefab",
         "Assets/Prefabs/Core/Enemy_2_Zombie.prefab",
+        "Assets/Prefabs/Core/Enemy_3_Knight.prefab",
         "Assets/Prefabs/Core/Enemy_0_with_sword_Boss_Variant.prefab",
     };
-    private static readonly int[] DefaultCounts = { 3, 1, 2, 0 };
+    private static readonly int[] DefaultCounts = { 3, 1, 2, 0, 0 };
 
     [SerializeField] private List<Entry> entries = new List<Entry>();
     [SerializeField] private Formation formation = Formation.Cluster;

@@ -32,7 +32,8 @@ public class ControlsHelpMenu : MonoBehaviour
         { "WASD / Arrows",   "Move" },
         { "Caps Lock",       "Walk / run" },
         { "Space",           "Dash (charges refill)" },
-        { "Left mouse / J",  "Attack - press again for a combo" },
+        { "Left mouse",      "Attack - click a far enemy to walk to it" },
+        { "J",               "Attack the nearest enemy" },
         { "Right mouse / Q", "Class skill" },
         { "Shift (hold)",    "Stand still while attacking" },
         { "E",               "Talk to the merchant (shop)" },
@@ -44,6 +45,7 @@ public class ControlsHelpMenu : MonoBehaviour
     {
         { "Left stick",      "Move - push further to run" },
         { "ATTACK",          "Attack - tap again for a combo" },
+        { "Tap an enemy",    "Walk to it and attack" },
         { "SKILL",           "Class skill" },
         { "DASH",            "Dash (charges refill)" },
         { "USE",             "Talk to the merchant (shop)" },

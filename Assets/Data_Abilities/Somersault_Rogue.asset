@@ -21,8 +21,8 @@ MonoBehaviour:
   invulnerableFrom: 0
   invulnerableTo: 0.88
   somersault: 1
-  somersaultPivot: 0.9
   somersaultHeight: 2.2
+  somersaultPivot: 0.9
   somersaultTuck: 0.85
   shoveEnemies: 0
   shoveRadius: 0.9

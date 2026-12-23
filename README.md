@@ -56,7 +56,7 @@ system works. Read sections 1-4 once; after that, use it as a reference.
 | WASD / arrows | Move | `PlayerController` |
 | Caps Lock | Toggle walk / run (starts in run) | `PlayerController` |
 | Space | Dash (Mage: blink) | `PlayerDash` |
-| Left mouse | Attack the clicked enemy, else toward the cursor (press again mid-swing = combo). Ignored over UI and on phones | `PlayerAttack` |
+| Left mouse | Attack the clicked enemy - too far: walk to it first (21.4) - else toward the cursor (press again mid-swing = combo). Ignored over UI and on phones | `PlayerAttack` |
 | J | Attack with auto-aim: the nearest enemy in the cone (21.4) | `PlayerAttack` |
 | Right mouse / Q | Class skill (cooldown). Same aim rules: mouse = clicked enemy / point, Q = auto | `PlayerAttack.TrySkill` |
 | Shift (hold) | Stand still: attack without walking while a move key is held | `PlayerAttack.StandStill` |
@@ -66,7 +66,8 @@ system works. Read sections 1-4 once; after that, use it as a reference.
 | C | Re-open the class picker (editor + development builds only) | `ClassSelectMenu` |
 
 **Controls (mobile)**: `VirtualJoystick` (move; tilt = speed), ATTACK, SKILL, JUMP and USE buttons, plus
-**II** (pause) and **BAG** (inventory) in the top-right corner - all on `HUDCanvas`.
+**II** (pause) and **BAG** (inventory) in the top-right corner - all on `HUDCanvas`. Tapping an enemy walks to it
+and attacks (21.4).
 
 **Controls screen**: shown once, the first time a class is picked (`ControlsHelpMenu`, PlayerPrefs key
 `ControlsHelpSeen`), and any time from Pause -> Controls. Right-click the component -> *Reset Seen Flag*
@@ -91,20 +92,21 @@ Assets/
                       EnemyAnimationController (+ EnemyRunnerAnimationController override),
                       SummonAnimationController (Mage's summoned skeletons),
                       Zombie/ (ZombieMuscles_Walk / _Idle / _Attack recipes, Zombie_* clips made with
-                      Clip Muscle Edit, ZombieAnimationController override)
+                      Clip Muscle Edit, ZombieAnimationController override),
+                      Knight/ (KnightAnimationController: the Knight's OWN controller, not an override - 8.5)
   Shaders/            Sand.shader (RPG/Sand) + SandMat, SandStamp.shader + M_SandStamp (trail painting),
                       SG_Sand.shadergraph (first attempt, unused - see 19)
   PlayerNoFriction.physicMaterial   on the player capsule (no sticking to walls)
   Icons/Items/        item icons made by Generate Item Icons (13), one PNG Sprite per ItemData
   Materials/Enemies/  Enemy_Base / _Runner / _Boss / _Zombie _Mat: tinted copies of SkeletonMat1, one per
-                      enemy type (8.5). Summons keep SkeletonMat1
+                      enemy type (8.5). Enemy_Knight_Mat = KayKit knight texture. Summons keep SkeletonMat1
   Audio and Sounds/   every clip (wav / ogg / mp3). Bone_Hit_* / Bone_Death_* / Player_Hurt_* are
                       generated (section 8.6)
   Prefabs/
     VFX/              VFX_Fireball, VFX_Iceball (fireball copy, colours swapped to blue), VFX_HitSparks
     Core/             everything Build MVP Scene spawns:
                       GameManager, Player, Merchant, Enemy_0_with_sword (+ Boss_Variant),
-                      Enemy_1_Runner, Summon_Prefab (spawned by the Mage skill, not placed),
+                      Enemy_1_Runner, Enemy_2_Zombie, Enemy_3_Knight, Summon_Prefab (spawned by the Mage skill, not placed),
                       ShopCanvas, PlayerHealthBarCanvas, PauseMenuCanvas, HUDCanvas, GlobalVolume
     *PlayerVisual     MagePlayerVisual, BarbarianPlayerVisual, RoguePlayerVisual
                       (spawned at runtime by PlayerClass - NOT placed in scenes)
@@ -142,6 +144,8 @@ Each question has exactly one owner. Everyone else asks the owner.
 | Question | The one place |
 |---|---|
 | Which attack does the player do right now? | `EquipmentManager.CurrentAttack` |
+| Which enemy is under the cursor / finger? | `PlayerTargeting` |
+| How does the player walk to a clicked enemy? | `PlayerApproach` (started and ended by `PlayerAttack`) |
 | May this player use this item? | `EquipmentManager.CanUse(item)` -> `ItemData.CanBeUsedBy(class)` |
 | Which model / animator does the player have? | `PlayerClass.BindVisual()` |
 | What is shown on the model (hat, cloak, weapon)? | `CharacterVisualController.RefreshVisuals()` |
@@ -227,6 +231,8 @@ Player  (prefab: Prefabs/Core/Player)          <- all LOGIC lives here
   PlayerController        movement
   PlayerAttack            attacks + combos
   PlayerHealth            health, damage, death; an ICombatTarget (enemies can attack it)
+  PlayerTargeting         enemy under the cursor / finger, highlight (21.4)
+  PlayerApproach          path to a clicked enemy that is out of reach (21.4)
   PlayerSummons           the Mage's summoned skeletons: cap, spawn points, DespawnAll (7.7)
   EquipmentManager        what is equipped, current attack, class restrictions
   InventoryManager        owned items + gold
@@ -763,6 +769,7 @@ Enemy_0_with_sword  (Prefabs/Core)
 Enemy_0_with_sword_Boss_Variant   prefab variant: bigger, more HP, neverFlinch, 360 degree swing
 Enemy_1_Runner                    prefab variant: runs (Running_A via EnemyRunnerAnimationController),
                                   faster swings, less HP (8.5)
+Enemy_3_Knight                    NOT a variant: a copy with another model, controller and sounds (8.5)
 ```
 
 ### 8.2 Behaviour (`Enemy.Update`)
@@ -861,6 +868,7 @@ event, not `GameEvents`) and billboards toward the camera in `LateUpdate`.
 | `Enemy_0_with_sword_Boss_Variant` | variant | Walking_B | 150 | 2.6 | recovery 0.7, dmg 4, hitAngle 270 | scale 2, neverFlinch, knockbackResist 0.8 |
 | `Enemy_1_Runner` | variant | **Running_A** (`moveClipSpeed` 3.3) | 20 | 4.2 | `attackAnimSpeed` 1.3, recovery 0.15 | detectRange 7, flinchImmunity 0.8, gold 8 |
 | `Enemy_2_Zombie` | variant | **Zombie_Walk** (`moveClipSpeed` 0.7) | 60 | 0.9 | Zombie_Attack (double claw), dmg 3, recovery 0.9 | no sword, no cloak, turnSpeed 200, detectRange 5, gold 6 |
+| `Enemy_3_Knight` | own prefab | **Running_A** (`moveClipSpeed` 3.4) | 120 | 3.4 | Slice, dmg 4, recovery 0.6 | detectRange 7, flinchImmunity 2, knockbackResist 0.3, gold 15, XP 25 |
 
 The runner is a Prefab Variant (inherits every fix to the base) whose Animator uses
 **`EnemyRunnerAnimationController`** - an *Animator Override Controller* of EnemyAnimationController
@@ -873,6 +881,26 @@ Its Animator uses **`ZombieAnimationController`** (override of EnemyAnimationCon
 Zombie_Walk, Idle_B -> Zombie_Idle, Idle_A -> Zombie_CombatIdle (21.5), all three attack states -> Zombie_Attack (Dualwield_Chop with
 the zombie muscles, contact at 0.70 = the second claw). The clips come from the Clip Muscle Edit
 recipes in `Animators/Zombie` (13). Bone sounds for now.
+
+**Knight** (first human enemy, a test for "humans are the enemies"): `Enemy_3_Knight` is a standalone prefab
+(the model child differs, so it can't be a variant: changes to the base prefab don't reach it). KayKit
+`Knight.fbx` (now imported as Humanoid) with `sword_1handed` and `shield_badge_color` in the hand slots; the
+shield is only for looks. No glowing orb, no facing cube, health bar a bit higher (helmet).
+- **`KnightAnimationController`** started as a copy of EnemyAnimationController and is its own asset, so new
+  attacks here never touch the skeletons. Moves with Running_A. All attacks have `EnemyAttackState` and use
+  `AttackSpeed`; pick one with `Enemy.attackIndex`:
+
+  | attackIndex | Clip | Contact |
+  |---|---|---|
+  | 0 | Slice_Horizontal | 0.21 |
+  | 1 | Stab | 0.27 |
+  | 2 | Slice_Diagonal | 0.43 |
+  | 3 | Chop (overhead, slow) | 0.59 |
+
+  `Enemy` still uses one fixed `attackIndex`; switching between attacks (boss patterns) is not built.
+  Unused states of the original were left out. New attack: 14, "Add a new enemy type".
+- As a boss: scale it up like the Boss variant, `neverFlinch`, `knockbackResist` 0.8, more HP.
+- In the ORIGINAL controller the Stab state has no `EnemyAttackState`: add it before a skeleton uses `attackIndex` 1.
 
 **Colours**: every enemy type has its own tinted body material (`Materials/Enemies`): base white,
 runner pale yellow, boss dark red, zombie green. Set by the same builder; change the colour on the
@@ -893,7 +921,9 @@ Walking_B ~1.1, Running_A ~3.4, Skeletons_Walking ~0.7 m/s.
   player class has 5 get-hit grunts in its own voice.
 - Skeletons (enemy and summon): hurt = Skeleton_Hit_01/02 + Bone_Hit_01-04; death =
   skeleton-death_by_mellau_preview + Bone_Death_01-03. `zombie-hit` (a voiced "uhh") is player-only.
-  `EnemyDeathVoice(2).wav` (identical files, a human voice) is kept for future human enemies.
+  `EnemyDeathVoice(2).wav` (identical files, a human voice) is used by the Knight.
+- Knight: hurt = impactPlate_light / _heavy (metal plate), death = EnemyDeathVoice, swing = sword_whoosh.
+  First picks from the clips in the project.
 - `Bone_Hit_*` / `Bone_Death_*` were **generated** (modal "bone clack" synthesis + noise + small room)
   and matched to Skeleton_Hit_01/02 by noisiness / brightness. `Player_Hurt_Low` / `_Soft` are
   pitched variants of the existing grunts. Replace any that sound synthetic with real recordings.
@@ -1209,7 +1239,7 @@ Impact values (hit stop, shake, knockback, stun, AoE): table in 21.3.
 | `Tools -> RPG -> Attack Events` | `AttackEventTool` | Pick an FBX + clip, type the contact frame; writes `PlayAttackSound` + `DealAttackDamage` events at that normalized time into the FBX import settings |
 | `Tools -> RPG -> Clip Muscle Edit` | `ClipMuscleEditWindow` + `ClipMusclePreset` | Pick a preset = a **recipe** (source clip, muscle edits, output name, loop mode, attack events + contact time). Previews live on a skeleton in the Scene view (AnimationMode, nothing saved in the scene, root re-based on where the character stands), saves a standalone `.anim` (overwrite keeps the GUID). Loop / root-motion settings come from the source FBX's import settings; `Loop` can force loop on/off. Muscle edits: `value * scale + offset` per frame, "Both sides" = left + right; **Reset to defaults** / **Zero all**. Refuses to save over its own source. Recipes: `Animators/Zombie/ZombieMuscles_*` |
 | `RPG Scene Builder -> Build Zombie Variant + Enemy Colours` | `EnemyVariantBuilder` | Gives each enemy prefab its tinted material (`Materials/Enemies`) and creates / updates `Enemy_2_Zombie` (variant of Enemy_0: sword + cloak off, ZombieAnimationController, starting stats). Safe to run again - but it re-applies its stats over hand-tuned zombie values |
-| `RPG Scene Builder -> Encounter Builder` | `EncounterBuilderWindow` | Enemy mix (prefab + count, default: base / runner / zombie / boss), formation (Cluster / Circle / Line), radius, min spacing, facing, seed. **Place at Scene View centre** = one `Encounter_N` group snapped to the ground and onto the NavMesh (logs how many missed it). Cyan preview circle in the Scene view. Ctrl+Z removes the group. No walls - players can roam / escape |
+| `RPG Scene Builder -> Encounter Builder` | `EncounterBuilderWindow` | Enemy mix (prefab + count, default: base / runner / zombie / knight / boss), formation (Cluster / Circle / Line), radius, min spacing, facing, seed. **Place at Scene View centre** = one `Encounter_N` group snapped to the ground and onto the NavMesh (logs how many missed it). Cyan preview circle in the Scene view. Ctrl+Z removes the group. No walls - players can roam / escape |
 
 ---
 
@@ -1254,7 +1284,9 @@ EnemyAnimationController, override Walking_B with the clip (Loop Time on!), assi
 variant's Animator. Set `moveClipSpeed` to the clip's own speed so the feet match.
 
 **Other model** (zombie, ...): duplicate the base prefab (not a variant - the visual child changes),
-swap the visual, keep `AnimationEventRelay` on the Animator object. Clips must fit the rig (KayKit
+swap the visual, keep `AnimationEventRelay` on the Animator object. Example: `Enemy_3_Knight` (8.5). The
+model must be imported as Humanoid (Rig tab), and give it its own material with Emission on, or the hit flash
+and the highlight don't show. Clips must fit the rig (KayKit
 Rig_Medium for all KayKit characters).
 
 ### Add a summon type
@@ -1512,6 +1544,7 @@ Progression / later (20.6)
 | `PauseMenu` | PauseMenuCanvas | Pause (Esc / II button), save, new game, restart, quit; adds the Controls button |
 | `PauseUIRefs` | PauseMenuCanvas | Pause panel ref |
 | `PlayerAnimationEventRelay` | player visuals | Forwards Animation Events to `PlayerAttack` / `PlayerHealth` |
+| `PlayerApproach` | Player | Path to a clicked enemy out of reach: NavMesh corners, sidestep, give up |
 | `PlayerAttack` | Player | Attacks, combos, damage, sounds, attack movement modes (`MoveFactor`) |
 | `PlayerAttackState` | `Attacks_SubState` | Reports swing start / progress / end to `PlayerAttack` |
 | `PlayerClass` | Player | Applies / switches class |
@@ -1526,6 +1559,7 @@ Progression / later (20.6)
 | `PlayerStatsHUD` | PlayerHealthBarCanvas | XP bar, class + level + gold under the health bar |
 | `PlayerSummons` | Player | Spawns / caps / despawns the Mage's summons |
 | `RandomSound` | static | One clip from a set, never twice in a row, random pitch |
+| `PlayerTargeting` | Player | Enemy under the cursor / finger, highlight |
 | `PlayerUIRefs` | PlayerHealthBarCanvas | Death panel ref |
 | `SandGround` | sand ground object | Generates the sand grid mesh + dunes (edit mode too), never saved into the scene |
 | `SandStamper` | Player / enemy / summon root | Registers as something that leaves a sand trail (radius, strength) |
@@ -1851,7 +1885,8 @@ picks this swing's aim, combo steps included:
 
 | Press | Aim |
 |---|---|
-| Mouse on an enemy | That enemy (ray, then a 0.4 m sphere for near misses) |
+| Mouse on an enemy | That enemy (ray, then the closest one within 0.4 m of the cursor). Out of reach: walk there first |
+| Tap on an enemy (phone) | The same, within 0.9 m of the finger |
 | Mouse on the ground | Toward the cursor (a flat plane at the player's feet) |
 | J / ATTACK / Q / SKILL | Nearest living enemy inside `aimAssistAngle` around the stick direction (or facing); reach = `aimAssistRange` (melee, edge to edge) or `projectileRange` |
 
@@ -1862,7 +1897,27 @@ picks this swing's aim, combo steps included:
 - The leap lands at the clicked enemy or point; with Q it keeps its own cone (`leapTargetAngle`).
 - `aimAssistAngle`: melee 120, crossbow and staffs 60, 0 = off.
 - The enemy health bar canvas has no active GraphicRaycaster - otherwise clicks on the bar count as UI.
-- No walking to a far target (D2 does): decided against for now.
+
+**Version 2: walk to the target, highlight, hold, tap**
+
+- **Walk, then attack**: `PlayerAttack.StartApproach` compares the gap to the enemy with the weapon's reach
+  (melee: attack point + `range`; projectiles: `projectileRange` - 0.5), and also needs no wall in between.
+  Out of reach -> `PlayerApproach` walks there, on arrival the attack starts. So ranged weapons only walk when
+  the enemy is too far (or behind a wall).
+  - The path is a `NavMesh.CalculatePath`, updated every 0.15 s. No NavMeshAgent on the player:
+    `PlayerController` follows `PlayerApproach.Direction` like stick input. `MoveInput` stays the real stick.
+  - Standing enemies aren't on the NavMesh: one in the way is sidestepped. Stuck for 0.7 s = gives up.
+  - **Cancelled by** WASD / stick, dash or blink, Shift, J / Q / a new click, the target's death, a class switch.
+  - WASD or Shift held while clicking = attack from here, as before. No NavMesh = attack from here.
+  - Mid-swing it waits for the combo window, so an enemy that was pushed away is followed.
+  - **Skills never walk**: the leap and the Shadow Step cover distance themselves.
+- **Highlight**: `PlayerTargeting` lights the enemy under the cursor and the one being walked to
+  (`HitReaction.SetHighlight`, colour `highlightColor` per enemy). It shares the emission with the hit flash.
+  Off: `PlayerTargeting.highlight`.
+- **Hold the button**: `PlayerAttack.holdAttack`, **Off** by default (undecided). `StopOnKill` = keeps attacking the
+  clicked enemy until release or its death; `NextEnemy` = then goes on with the enemy under the cursor.
+  Pressed on the ground, both keep attacking toward the cursor. Mouse only, not the phone's ATTACK button.
+- **Phone**: tap an enemy = walk and attack. ATTACK keeps its auto-aim.
 
 ### 21.5 VFX and animation pass
 
@@ -1921,6 +1976,8 @@ through enemies; only the model flies: a 2.2 m arc, one forward flip, knees and 
 there: put `Dash_Rogue` back into `Class_Rogue.dash`.
 
 ### 21.7 Next / todo and brainstorm
+- Decide `holdAttack` (21.4); the same for holding ATTACK on the phone.
+- Knight: several sword attacks / a boss pattern, a real block with the shield (8.5).
 - **Hero models** from KayKit Adventurers (Barbarian, Mage, Rogue) instead of the skeletons - undecided.
 - **Skeleton crossbow enemy**: aims, shoots, reloads (`Ranged_2H_Reload`) - the reload is the player's opening.
 - **Rogue melee attack** with short blades / daggers. Few weapon models now: may need another KayKit pack.

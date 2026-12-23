@@ -1,6 +1,5 @@
 using System;
 using UnityEngine;
-using UnityEngine.EventSystems;
 
 public class PlayerAttack : MonoBehaviour
 {
@@ -44,6 +43,8 @@ public class PlayerAttack : MonoBehaviour
     private EquipmentManager equipmentManager;
     private PlayerController controller;
     private PlayerDash dash;
+    private PlayerTargeting targeting;   // which enemy is under the cursor / finger
+    private PlayerApproach approach;     // walks to a clicked enemy that is out of reach
     private bool abortedByDash;   // a dash cut this swing: ignore its remaining updates / events
     private PlayerClass playerClass;
     private PlayerSummons playerSummons;
@@ -69,6 +70,21 @@ public class PlayerAttack : MonoBehaviour
              "enough to cover a whole swing (JumpChop 1.33 s), short enough that a forgotten press " +
              "doesn't fire much later. Only ONE action is queued: the newest press wins.")]
     public float queueTime = 2f;
+
+    public enum HoldAttack { Off, StopOnKill, NextEnemy }
+
+    [Header("Mouse targeting (21.4)")]
+    [Tooltip("Hold the left mouse button to keep attacking. Off = one click, one attack. " +
+             "StopOnKill = attacks the clicked enemy until it dies. NextEnemy = then goes on with the " +
+             "enemy under the cursor. Pressed on the ground: keeps attacking toward the cursor.")]
+    public HoldAttack holdAttack = HoldAttack.Off;
+
+    private bool holding;            // the button is down since a press on an enemy / the ground
+    private bool holdOnGround;
+    private Enemy heldEnemy;
+
+    // Metres the player walks past "just in reach", so a small step back doesn't dodge the swing.
+    private const float WalkInMargin = 0.3f;
 
     private float bufferedPressTime = -1f;   // < 0 = nothing remembered
 
@@ -107,7 +123,7 @@ public class PlayerAttack : MonoBehaviour
 
     // --- Aim: who / where the swing goes (set in StartAttack) ---
     private bool pressWithMouse;     // the newest press came from the mouse
-    private Enemy clickedEnemy;      // the enemy under the cursor at that press (may be null)
+    private Enemy clickedEnemy;      // the enemy clicked / tapped with that press (may be null)
     private Enemy aimTarget;         // this swing's enemy (may be null)
     private Vector3 aimDirection;    // flat, used when there is no aimTarget; zero = no aim
     private Vector3 aimPoint;        // ground point under the cursor
@@ -122,6 +138,8 @@ public class PlayerAttack : MonoBehaviour
         CombatSelf = GetComponent<ICombatTarget>();
         controller = GetComponent<PlayerController>();
         dash = GetComponent<PlayerDash>();
+        targeting = GetComponent<PlayerTargeting>();
+        approach = GetComponent<PlayerApproach>();
         playerClass = GetComponent<PlayerClass>();
         playerSummons = GetComponent<PlayerSummons>();
     }
@@ -132,28 +150,35 @@ public class PlayerAttack : MonoBehaviour
     {
         // Space is jump now. Attack: J, or left mouse on PC (not on phones - a touch is also a
         // mouse click there - and not when the click lands on UI like the joystick or buttons).
-        bool mouseAttack = !Application.isMobilePlatform && Input.GetMouseButtonDown(0) && !PointerOverUI();
-        if (Input.GetKeyDown(KeyCode.J) || mouseAttack)
+        // Phone: a tap on an enemy does the same as a click on it.
+        bool mouseAttack = !Application.isMobilePlatform && Input.GetMouseButtonDown(0) && !PlayerTargeting.MouseOverUI();
+        if (mouseAttack)
         {
-            RememberPress(mouseAttack);
-            TryAttack();
+            Enemy clicked = EnemyUnderCursor();
+            PressAttack(true, clicked);
+            holding = true;
+            holdOnGround = clicked == null;
+            heldEnemy = clicked;
         }
+        else if (Input.GetKeyDown(KeyCode.J))
+            PressAttack(false, null);
+        else if (targeting != null && targeting.TryGetTap(out Enemy tapped))
+            PressAttack(false, tapped);
         else
+        {
             TryBufferedAttack();
+            UpdateHold();
+        }
 
         // Class skill: Q, or right mouse on PC (same UI / phone rules as the attack).
-        bool mouseSkill = !Application.isMobilePlatform && Input.GetMouseButtonDown(1) && !PointerOverUI();
+        bool mouseSkill = !Application.isMobilePlatform && Input.GetMouseButtonDown(1) && !PlayerTargeting.MouseOverUI();
         if (Input.GetKeyDown(KeyCode.Q) || mouseSkill)
-        {
-            RememberPress(mouseSkill);
-            TrySkill();
-        }
+            PressSkill(mouseSkill);
         else
             TryBufferedSkill();
-    }
 
-    private static bool PointerOverUI() =>
-        EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+        UpdateApproach();
+    }
 
     // No attacks in the air (falling off a ledge) or during a dash; the press is buffered
     // instead, so attacking just before landing / at the end of a dash swings right after.
@@ -174,14 +199,150 @@ public class PlayerAttack : MonoBehaviour
     // Wired to the on-screen AttackButton's OnClick()
     public void OnAttackButtonPressed()
     {
-        RememberPress(false);
-        TryAttack();
+        PressAttack(false, null);
     }
 
     private void OnSkillButtonPressed()
     {
-        RememberPress(false);
+        PressSkill(false);
+    }
+
+    // Every basic-attack press ends up here. enemy = the clicked / tapped one, null = none.
+    private void PressAttack(bool withMouse, Enemy enemy)
+    {
+        RememberPress(withMouse, enemy);
+        if (!StartApproach()) TryAttack();
+    }
+
+    // Skills never walk: the leap and the Shadow Step cover the distance themselves.
+    // On cooldown the press does nothing, so it doesn't stop a walk either.
+    private void PressSkill(bool withMouse)
+    {
+        if (CurrentSkill == null || Time.time < skillReadyTime) return;
+        CancelApproach();
+        RememberPress(withMouse, withMouse ? EnemyUnderCursor() : null);
         TrySkill();
+    }
+
+    // ---------------------------------------------------------------------
+    // Walk to the clicked enemy, then attack. PlayerApproach finds the way,
+    // PlayerController walks it.
+    // ---------------------------------------------------------------------
+
+    // The enemy the player is busy with: walking to it, or holding the button on it.
+    public Enemy LockedTarget
+    {
+        get
+        {
+            if (approach != null && approach.IsActive) return approach.Target;
+            return holding && holdAttack != HoldAttack.Off && heldEnemy != null && !heldEnemy.IsDead
+                ? heldEnemy : null;
+        }
+    }
+
+    public void CancelApproach()
+    {
+        if (approach != null) approach.Cancel();
+    }
+
+    // How far this attack reaches past the player's own edge.
+    private float ReachOf(AbilityDefinition attack)
+    {
+        if (attack.delivery == AbilityDelivery.Projectile) return attack.projectileRange - 0.5f;
+        float selfRadius = CombatSelf != null ? CombatSelf.Radius : 0.5f;
+        float forward = attackPoint != null
+            ? transform.InverseTransformPoint(attackPoint.position).z : 0f;
+        return forward + attack.range - selfRadius;
+    }
+
+    // True = the clicked enemy is out of reach and the player is on the way; the attack comes
+    // on arrival. Shift (stand still) and WASD mean "attack from here".
+    private bool StartApproach()
+    {
+        CancelApproach();
+        if (approach == null || clickedEnemy == null || clickedEnemy.IsDead) return false;
+        if (StandStill || IsSteering) return false;
+
+        AbilityDefinition attack = equipmentManager != null ? equipmentManager.CurrentAttack : null;
+        if (attack == null || attack.delivery == AbilityDelivery.Summon) return false;
+
+        float reach = ReachOf(attack);
+        if (approach.InReach(clickedEnemy, reach)) return false;
+        if (!approach.Begin(clickedEnemy, Mathf.Max(0.1f, reach - WalkInMargin))) return false;
+
+        // Newest press wins: forget what was queued before it.
+        bufferedPressTime = -1f;
+        bufferedSkillTime = -1f;
+        if (!chainPending) comboQueued = false;
+        return true;
+    }
+
+    private bool IsSteering => controller != null && controller.MoveInput.sqrMagnitude > 0.01f;
+
+    private void UpdateApproach()
+    {
+        if (approach == null || !approach.IsActive) return;
+
+        if (approach.Target.IsDead || StandStill || IsSteering)
+        {
+            approach.Cancel();
+            return;
+        }
+
+        bool arrived = approach.Tick(!JumpBlocksAttack && MoveFactor > 0f);
+        if (!approach.IsActive)
+        {
+            holding = false;   // no way through: don't keep running into the crowd
+            return;
+        }
+
+        // Still finishing an earlier swing: ask again until it takes the press (combo window).
+        if (arrived && TryAttack()) approach.Cancel();
+    }
+
+    // Button kept down: press again for the player whenever the next attack may start.
+    private void UpdateHold()
+    {
+        if (!holding) return;
+        if (holdAttack == HoldAttack.Off || !Input.GetMouseButton(0))
+        {
+            holding = false;
+            return;
+        }
+        if ((approach != null && approach.IsActive) || !ReadyForHeldPress) return;
+
+        if (holdOnGround)
+        {
+            if (!PlayerTargeting.MouseOverUI()) PressAttack(true, null);
+            return;
+        }
+
+        if (heldEnemy == null || heldEnemy.IsDead)
+        {
+            if (holdAttack == HoldAttack.StopOnKill)
+            {
+                holding = false;
+                return;
+            }
+            heldEnemy = PlayerTargeting.MouseOverUI() ? null : EnemyUnderCursor();
+            if (heldEnemy == null) return;   // nobody there yet: wait
+        }
+        PressAttack(true, heldEnemy);
+    }
+
+    // Free to swing, or inside the combo window. Never earlier, so letting go of the button
+    // leaves no extra attack in the queue.
+    private bool ReadyForHeldPress
+    {
+        get
+        {
+            if (JumpBlocksAttack || abortedByDash || bufferedPressTime >= 0f || bufferedSkillTime >= 0f) return false;
+            if (IsAttacking)
+                return activeAttack != null && activeAttack.nextInCombo != null &&
+                       !comboQueued && !chainPending && swingTime >= activeAttack.comboInputOpens;
+            // The attack state starts a frame or two after the trigger: don't press twice.
+            return Time.time >= nextAttackTime && Time.time > aimStartedAt + 0.25f;
+        }
     }
 
     void OnEnable()
@@ -194,6 +355,8 @@ public class PlayerAttack : MonoBehaviour
     {
         GameEvents.OnAttackPressed -= OnAttackButtonPressed;
         GameEvents.OnSkillPressed -= OnSkillButtonPressed;
+        CancelApproach();   // the player died
+        holding = false;
     }
 
     // The skill comes from the CLASS (and its level), not the weapon - so it works with any weapon.
@@ -233,7 +396,8 @@ public class PlayerAttack : MonoBehaviour
     }
 
 
-    private void TryAttack()
+    // True = the press was used (started, chained or remembered). False = ignored.
+    private bool TryAttack()
     {
 
         // A dash just cut the swing: it is leaving, so remember the press for after the dash
@@ -242,7 +406,7 @@ public class PlayerAttack : MonoBehaviour
         {
             bufferedPressTime = Time.time;
             bufferedSkillTime = -1f;
-            return;
+            return true;
         }
 
         // Mid-swing the animation is in charge.
@@ -250,23 +414,25 @@ public class PlayerAttack : MonoBehaviour
         {
             // Attack with a combo: the press may chain (QueueComboInput's rules).
             // Attack without one (crossbow): remember it for when the swing is over.
-            if (activeAttack != null && activeAttack.nextInCombo != null) QueueComboInput();
-            else { bufferedPressTime = Time.time; bufferedSkillTime = -1f; }   // newest press wins
-            return;
+            if (activeAttack != null && activeAttack.nextInCombo != null) return QueueComboInput();
+            bufferedPressTime = Time.time;
+            bufferedSkillTime = -1f;   // newest press wins
+            return true;
         }
         if (Time.time < nextAttackTime || JumpBlocksAttack)
         {
             bufferedPressTime = Time.time;   // recovery or mid-jump: fire when it's allowed
             bufferedSkillTime = -1f;         // newest press wins
-            return;
+            return true;
         }
 
         AbilityDefinition attack = equipmentManager != null ? equipmentManager.CurrentAttack : null;
-        if (attack == null) return;   // no weapon attack AND no unarmed default assigned
+        if (attack == null) return false;   // no weapon attack AND no unarmed default assigned
 
         bufferedPressTime = -1f;
         comboRoot = attack;           // a fresh press always starts at the head of the chain
         StartAttack(attack, AttackHash);
+        return true;
     }
 
     // Shared by a fresh attack (Attack trigger) and a combo step (ComboNext trigger).
@@ -295,7 +461,7 @@ public class PlayerAttack : MonoBehaviour
 
 
     // ---------------------------------------------------------------------
-    // Aim. Mouse: the clicked enemy, else toward the cursor.
+    // Aim. Mouse / tap: the clicked enemy, else (mouse) toward the cursor.
     // J / Q / touch buttons: the nearest enemy in the ability's cone.
     // ---------------------------------------------------------------------
 
@@ -304,10 +470,10 @@ public class PlayerAttack : MonoBehaviour
         (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
 
 
-    private void RememberPress(bool withMouse)
+    private void RememberPress(bool withMouse, Enemy enemy)
     {
         pressWithMouse = withMouse;
-        clickedEnemy = withMouse ? EnemyUnderCursor() : null;
+        clickedEnemy = enemy;
     }
 
     private void ResolveAim(AbilityDefinition attack)
@@ -317,13 +483,15 @@ public class PlayerAttack : MonoBehaviour
         hasAimPoint = false;
         aimStartedAt = Time.time;
 
+        if (clickedEnemy != null && !clickedEnemy.IsDead)
+        {
+            aimTarget = clickedEnemy;
+            return;
+        }
+
         if (pressWithMouse)
         {
-            if (clickedEnemy != null && !clickedEnemy.IsDead)
-            {
-                aimTarget = clickedEnemy;
-            }
-            else if(CursorGroundPoint(out aimPoint))
+            if (CursorGroundPoint(out aimPoint))
             {
                 hasAimPoint = true;
                 aimDirection = FlatDirectionTo(aimPoint);
@@ -393,21 +561,7 @@ public class PlayerAttack : MonoBehaviour
         return best;
     }
 
-    // Exact ray first, then a fatter one, so a near miss still picks the enemy.
-    private Enemy EnemyUnderCursor()
-    {
-        Camera cam = Camera.main;
-        if (cam == null) return null;
-
-        Ray ray = cam.ScreenPointToRay(Input.mousePosition);
-        if (Physics.Raycast(ray, out RaycastHit hit, 200f, enemyLayers) ||
-            Physics.SphereCast(ray, 0.4f, out hit, 200f, enemyLayers))
-        {
-            Enemy e = hit.collider.GetComponentInParent<Enemy>();
-            if (e != null && !e.IsDead) return e;
-        }
-        return null;
-    }
+    private Enemy EnemyUnderCursor() => targeting != null ? targeting.EnemyUnderMouse() : null;
 
     // Where the cursor points on a flat plane at the player's feet.
     private bool CursorGroundPoint(out Vector3 point)
@@ -512,13 +666,15 @@ public class PlayerAttack : MonoBehaviour
         activeAttack != null && !abortedByDash && (IsAttacking || Time.time < aimStartedAt + 0.1f)
             ? activeAttack : null;
 
-    private void QueueComboInput()
+    // True = the press became the next combo step.
+    private bool QueueComboInput()
     {
-        if (chainPending || activeAttack == null || activeAttack.nextInCombo == null) return;
-        if (swingTime < activeAttack.comboInputOpens) return;   // too early: mashing, ignored
+        if (chainPending || activeAttack == null || activeAttack.nextInCombo == null) return false;
+        if (swingTime < activeAttack.comboInputOpens) return false;   // too early: mashing, ignored
 
         comboQueued = true;
         TryChainCombo();   // already past comboChainAt? chain right now
+        return comboQueued || chainPending;
     }
 
     // Runs on a press and every frame of the swing: fires the queued step once the swing
@@ -584,6 +740,8 @@ public class PlayerAttack : MonoBehaviour
         skillReadyTime     = 0f;    // new class, new skill: start ready
         contactDone        = false;
         cutByMovement = false;
+        CancelApproach();
+        holding = false;
         CancelLeap();               // the old animator is gone - its landing will never come
     }
 

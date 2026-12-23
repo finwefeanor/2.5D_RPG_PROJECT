@@ -9,6 +9,8 @@
 //            back (procedural, on top of whatever clip plays, so
 //            it works with Hit_A, walking, attacking...). A hit
 //            from the left pushes the chest to the right.
+//    Highlight - a steady glow while the enemy is under the cursor
+//            or is the player's locked target (PlayerTargeting).
 //  Enemy.TakeDamage calls Play(); a killing blow only Flash().
 // ============================================================
 using UnityEngine;
@@ -29,6 +31,11 @@ public class HitReaction : MonoBehaviour
 
     [Tooltip("Seconds the flash takes to fade back (real time, so it shows during the hit stop).")]
     public float flashTime = 0.12f;
+
+    [Header("Highlight")]
+    [Tooltip("Added to the body's emission while the enemy is under the cursor / targeted.")]
+    [ColorUsage(false, true)]
+    public Color highlightColor = new Color(0.45f, 0.36f, 0.15f, 1f);
 
     [Header("Lean")]
     [Tooltip("Degrees the upper body tilts away from the hit, for a normal hit. Heavy hits " +
@@ -51,6 +58,7 @@ public class HitReaction : MonoBehaviour
     private MaterialPropertyBlock block;
     private Color currentFlash = Color.white;
     private float flashStartedAt = -1f;   // unscaled time, < 0 = no flash running
+    private bool highlighted;
 
     private class LeanBone
     {
@@ -137,8 +145,7 @@ public class HitReaction : MonoBehaviour
         if (t >= 1f)
         {
             flashStartedAt = -1f;
-            foreach (Renderer r in renderers)
-                if (r != null) r.SetPropertyBlock(null);   // back to the plain shared material
+            ShowRest();
             return;
         }
         ApplyFlash(1f - t);
@@ -155,6 +162,25 @@ public class HitReaction : MonoBehaviour
         }
     }
 
+    public void SetHighlight(bool on)
+    {
+        if (highlighted == on) return;
+        highlighted = on;
+        if (flashStartedAt < 0f && renderers != null) ShowRest();   // a running flash ends in the new state
+    }
+
+    // No flash: the plain shared material, or the highlight.
+    private void ShowRest()
+    {
+        if (highlighted)
+        {
+            ApplyFlash(0f);
+            return;
+        }
+        foreach (Renderer r in renderers)
+            if (r != null) r.SetPropertyBlock(null);
+    }
+
     private void ApplyFlash(float k)
     {
         for (int i = 0; i < renderers.Length; i++)
@@ -162,7 +188,8 @@ public class HitReaction : MonoBehaviour
             Renderer r = renderers[i];
             if (r == null) continue;
             block.Clear();
-            block.SetColor(EmissionColorId, Color.Lerp(baseEmission[i], currentFlash, k));
+            Color rest = highlighted ? baseEmission[i] + highlightColor : baseEmission[i];
+            block.SetColor(EmissionColorId, Color.Lerp(rest, currentFlash, k));
             r.SetPropertyBlock(block);
         }
     }
