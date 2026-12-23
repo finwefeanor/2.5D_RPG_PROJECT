@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 08b29c2c71cd4817ae1a2c23f602d1e4, type: 3}
+  m_Name: PlayerMuscles_SliceDiagonal
+  m_EditorClassIdentifier: Assembly-CSharp-Editor::ClipMusclePreset
+  sourceClip: {fileID: 5034251128425565466, guid: dd6dad98cbf7faa47bf4b9ca9934b001, type: 3}
+  outputName: Player_SliceDiagonal
+  loop: 2
+  writeAttackEvents: 0
+  contactTime: 0.433
+  edits:
+  - muscle: Right Arm Down-Up
+    bothSides: 0
+    offset: 0.05
+    scale: 1.6
+  - muscle: Spine Left-Right
+    bothSides: 0
+    offset: 0
+    scale: 1.4

@@ -20,11 +20,17 @@ MonoBehaviour:
   moveTo: 0.85
   invulnerableFrom: 0
   invulnerableTo: 0.8
+  shoveEnemies: 0
+  shoveRadius: 0.9
+  shoveDistance: 2.5
+  shoveStun: 0.6
+  shoveShake: 0.2
   blinkInvulnerableTime: 0.25
   charges: 2
   rechargeTime: 1.8
-  vfx: {fileID: 4562975233626040619, guid: 62d945f8f1594a27a07bb807fcbd9f60, type: 3}
-  vfxLifetime: 1
+  vfx: {fileID: 2254476592914433831, guid: 43aa1ce79e84ee14aaa9420e4962e342, type: 3}
+  arriveVfx: {fileID: 354416338471311060, guid: a706354fc35c4a049b7aa6620d32ecaf, type: 3}
+  vfxLifetime: 1.5
   sounds:
   - {fileID: 8300000, guid: 4e2a6ef03dd0413988858a90a5c9497f, type: 3}
   - {fileID: 8300000, guid: 5849152e87374a7694033477fc910422, type: 3}

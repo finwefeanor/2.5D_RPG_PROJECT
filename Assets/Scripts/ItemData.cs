@@ -71,6 +71,9 @@ public class ItemData : ScriptableObject
     public GameObject equipPrefab;
     public Vector3 equipPositionOffset;
     public Vector3 equipRotationOffset;
+    [Tooltip("Crossbow: while attacking, the model points straight where the player faces (its +Z = the " +
+             "barrel), whatever the hand does in the clip. Off for blades and staffs.")]
+    public bool aimWhileAttacking = false;
 
     [Header("3D Visual")]
     public Color outfitColor    = Color.white;    // color applied to outfit object

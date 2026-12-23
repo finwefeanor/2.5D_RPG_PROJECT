@@ -128,7 +128,7 @@ public class PlayerDash : MonoBehaviour
 
         charges--;
         if (charges == def.charges - 1) rechargeProgress = 0f;   // the refill clock starts with the first use
-        PlayFeedback(def, transform.position);
+        PlayFeedback(def, def.vfx, transform.position, dir);
 
         if (def.mode == DashMode.Blink) Blink(def, dir);
         else StartDash(def, dir);
@@ -140,7 +140,8 @@ public class PlayerDash : MonoBehaviour
     {
         controller.Teleport(dir, def.distance, def.maxDrop);
         invulnerableUntil = Time.time + def.blinkInvulnerableTime;
-        PlayFeedback(def, transform.position, false);   // VFX where we appear (no second sound)
+        // VFX where we appear (no second sound).
+        PlayFeedback(def, def.arriveVfx != null ? def.arriveVfx : def.vfx, transform.position, dir, false);
     }
 
     private void StartDash(DashDefinition def, Vector3 dir)
@@ -237,11 +238,11 @@ public class PlayerDash : MonoBehaviour
         }
     }
 
-    private void PlayFeedback(DashDefinition def, Vector3 at, bool withSound = true)
+    private void PlayFeedback(DashDefinition def, GameObject vfx, Vector3 at, Vector3 dir, bool withSound = true)
     {
-        if (def.vfx != null)
+        if (vfx != null)
         {
-            GameObject v = Instantiate(def.vfx, at + Vector3.up * 0.1f, Quaternion.identity);
+            GameObject v = Instantiate(vfx, at + Vector3.up * 0.1f, Quaternion.LookRotation(dir));
             Destroy(v, def.vfxLifetime);
         }
         if (withSound && def.sounds != null && def.sounds.Length > 0)

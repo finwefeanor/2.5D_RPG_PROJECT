@@ -47,6 +47,8 @@ public class PlayerSummons : MonoBehaviour
 
             Summon summon = Instantiate(ability.summonPrefab, point, transform.rotation);
             summon.Init(this, damage, ability.summonLifetime, FreeSlot());
+            if (ability.summonVfx != null)
+                Destroy(Instantiate(ability.summonVfx, point + Vector3.up * 0.05f, Quaternion.identity), 3f);
             active.Add(summon);
         }
     }

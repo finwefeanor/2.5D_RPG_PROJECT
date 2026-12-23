@@ -56,8 +56,10 @@ system works. Read sections 1-4 once; after that, use it as a reference.
 | WASD / arrows | Move | `PlayerController` |
 | Caps Lock | Toggle walk / run (starts in run) | `PlayerController` |
 | Space | Dash (Mage: blink) | `PlayerDash` |
-| Left mouse / J | Attack (press again mid-swing = combo). Mouse is ignored over UI and on phones | `PlayerAttack` |
-| Right mouse / Q | Class skill (cooldown). Same mouse rules | `PlayerAttack.TrySkill` |
+| Left mouse | Attack the clicked enemy, else toward the cursor (press again mid-swing = combo). Ignored over UI and on phones | `PlayerAttack` |
+| J | Attack with auto-aim: the nearest enemy in the cone (21.4) | `PlayerAttack` |
+| Right mouse / Q | Class skill (cooldown). Same aim rules: mouse = clicked enemy / point, Q = auto | `PlayerAttack.TrySkill` |
+| Shift (hold) | Stand still: attack without walking while a move key is held | `PlayerAttack.StandStill` |
 | E | Open / close shop (near the merchant) | `ShopKeeperInteraction` |
 | Tab | Open / close inventory | `InventoryUIController` |
 | Esc | Pause menu (Save / New Game / Restart / Quit / Controls). Closes the controls screen when it is open | `PauseMenu`, `ControlsHelpMenu` |
@@ -481,7 +483,7 @@ Base Layer
      Entry --AttackIndex==0--> Melee_1H_Attack_Slice_Horizontal
      Entry --AttackIndex==1--> Melee_1H_Attack_Jump_Chop  (Barbarian Leap skill only)
      Entry --AttackIndex==5--> Melee_1H_Attack_Chop       (Axe, events at 0.594, exit 0.85)
-     Entry --AttackIndex==20-> Ranged_Bow_Release      (crossbow, events at 0.125)
+     Entry --AttackIndex==20-> Ranged_2H_Shoot         (crossbow, events at 0.28, exit 0.95)
      Entry --AttackIndex==30-> Ranged_Magic_Shoot      (staff fireball)
      Entry --AttackIndex==31-> Ranged_Magic_Summon     (Mage skill, events at ~0.744)
      Entry --AttackIndex==3--> Melee_1H_Attack_Slice_Diagonal  (Blade combo 2, events at 0.433)
@@ -533,6 +535,7 @@ Left mouse / J / ATTACK button
        attack = EquipmentManager.CurrentAttack
   -> StartAttack(attack, "Attack")
        activeAttack = attack                        (snapshot - equipping mid-swing can't change it)
+       ResolveAim(attack)                           (clicked enemy / cursor / auto-aim, 21.4)
        Animator: AttackSpeed = attack.animationSpeed * attackSpeed
                  AttackIndex = attack.animatorIndex
                  SetTrigger(Attack)
@@ -548,7 +551,7 @@ Contact frame (Animation Events on the clip)
        damage = round(baseAttackDamage * activeAttack.damageMultiplier) + sum(item.damageBonus)
        delivery == Projectile:
          FireProjectile: Instantiate(projectilePrefab) at FirePoint,
-                         Launch(owner, ability, damage, flat forward)
+                         Launch(owner, ability, damage, flat direction to the target / cursor / forward)
          ArrowProjectile flies (Rigidbody, no gravity, ContinuousDynamic), ignores the player's colliders
          OnCollisionEnter: Enemy? -> TakeDamage + owner.OnProjectileHit (hit sound). Destroyed on anything solid
                            or after projectileRange metres
@@ -570,8 +573,8 @@ overwrite a root rotation.
 
 Examples:
 - `Unarmed_Punch -> Unarmed_Kick -> Unarmed_Punch -> ...` (each points at the other).
-- Blade: `Attack_1H_Slice -> Attack_1H_BladeChop -> Attack_1H_Stab` (Stab is the finisher, chain ends).
-  BladeChop = the Axe's top-down Chop clip (AttackIndex 5) played faster (1.4) with blade sounds.
+- Blade: `Attack_1H_Slice -> Attack_1H_SliceDiagonal -> Attack_1H_Stab` (Stab is the finisher, chain ends).
+  (`Attack_1H_BladeChop`, the slower top-down chop, is no longer used by any item.)
   `Attack_1H_SliceDiagonal` is no longer in any combo (kept for later).
 
 Contact frames for new clips can be estimated from the FBX: the frame of peak angular speed of the
@@ -867,7 +870,7 @@ Running_B (~5 m/s, measured roughly) is the faster option, but its clip has Loop
 
 **Zombie**: Prefab Variant made by `RPG Scene Builder -> Build Zombie Variant + Enemy Colours` (13).
 Its Animator uses **`ZombieAnimationController`** (override of EnemyAnimationController): Walking_B ->
-Zombie_Walk, Idle_B -> Zombie_Idle, all three attack states -> Zombie_Attack (Dualwield_Chop with
+Zombie_Walk, Idle_B -> Zombie_Idle, Idle_A -> Zombie_CombatIdle (21.5), all three attack states -> Zombie_Attack (Dualwield_Chop with
 the zombie muscles, contact at 0.70 = the second claw). The clips come from the Clip Muscle Edit
 recipes in `Animators/Zombie` (13). Bone sounds for now.
 
@@ -1131,12 +1134,12 @@ Enemy `xpReward`: base 10, runner 8, zombie 15, boss 100.
 |---|---|---|---|---|---|
 | Unarmed_Punch | 10 | 1.15 | 0.5 | 1.2 | -> Unarmed_Kick (at 0.5) |
 | Unarmed_Kick | 11 | 1.0 | 0.7 | 1.4 | -> Unarmed_Punch (at 0.55) |
-| Attack_1H_Slice | 0 | 1.3 | 1.0 | 1.5 | -> Attack_1H_BladeChop (opens 0.15, at 0.42) |
-| Attack_1H_BladeChop | 5 | 1.4 | 1.2 | 1.5 | -> Attack_1H_Stab (opens 0.3, at 0.66; Chop contact 0.594) |
-| Attack_1H_SliceDiagonal | 3 | 1.2 | 1.1 | 1.5 | -> Attack_1H_Stab (opens 0.25, at 0.6). Not used by any item now |
+| Attack_1H_Slice | 0 | 1.3 | 1.0 | 1.5 | -> Attack_1H_SliceDiagonal (opens 0.15, at 0.42) |
+| Attack_1H_BladeChop | 5 | 1.4 | 1.2 | 1.5 | -> Attack_1H_Stab (opens 0.3, at 0.66; Chop contact 0.594). Not used by any item now |
+| Attack_1H_SliceDiagonal | 3 | 1.35 | 1.2 | 1.5 | -> Attack_1H_Stab (opens 0.25, at 0.6) |
 | Attack_1H_Stab | 4 | 1.25 | 1.5 | 1.8 | none (finisher) |
 | Attack_1H_Chop (Axe) | 5 | 1.1 | 1.3 | 1.4 | none. Sounds: JumpChop_Slam_01-03 / JumpChop_Hit_01-03 |
-| Ranged_Bow_Release | 20 | 1.0 | 1.0 | Projectile: speed 15, range 15 | none |
+| Ranged_Bow_Release (Crossbow; plays the clip Ranged_2H_Shoot) | 20 | 1.5 | 1.0 | Projectile: speed 15, range 15 | none |
 | Attack_Staff_Fireball (Mage_Staff) | 30 | 1.0 | 1.2 | Projectile: speed 12, range 14, damage type **Fire** | none |
 | Attack_Staff_Iceball (Ice_Staff) | 30 | 1.0 | 1.1 | Projectile `VFX_Iceball`: speed 13, range 14, damage type **Ice** | none. Sounds Ice_Cast_01-03 / Ice_Hit_01-03 |
 | Ranged_Magic_Summon (Mage skill) | 31 | 1.0 | 0.4 (per skeleton hit, no item bonus) | Summon: 2 per cast, 20 s, max 4, spacing 3 | none. Cooldown currently 0 (testing; planned 12 s, animationSpeed 1.5) |
@@ -1153,7 +1156,7 @@ Cancel and movement windows (normalized time, all after the contact frame):
 | Attack_1H_BladeChop | 0.62 | 0.62 | 1 |
 | Attack_1H_Stab | 0.3 | 0.3 | 1 |
 | Attack_1H_Chop | 0.62 | 0.62 | 1 |
-| Ranged_Bow_Release | 0.16 | 0.16 | 1 |
+| Ranged_Bow_Release | 0.34 | 0.34 | 1 |
 | Attack_Staff_Fireball | 0.22 | 0.22 | 1 |
 | Attack_Staff_Iceball | 0.22 | 0.22 | 1 |
 | Ranged_Magic_Summon | 0.77 | 0.77 | 1 |
@@ -1197,6 +1200,7 @@ Impact values (hit stop, shake, knockback, stun, AoE): table in 21.3.
 | `RPG Scene Builder -> Build Inventory + Shop Grid` | `InventoryGridBuilder` | Rebuilds `ShopCanvas/InventoryPanel` and `ShopCanvas/ShopPanel` in the same D2-style grid layout (9.3, 9.4) and sets the ShopCanvas scaler to 1920x1080 / 0.5. Safe to run again. Run it again after `Build Shop UI`. On 4:3 tablets the 1800-wide panels are a bit wider than the screen |
 | `RPG Scene Builder -> Generate Item Icons` | `ItemIconGenerator` | Renders a 256 px icon for every `ItemData` into `Assets/Icons/Items` and assigns `ItemData.icon`. Weapons / shields: the `equipPrefab`, face-on. Head / chest pieces: the piece on the first allowed class's visual. A non-white `outfitColor` tints the icon. Transparent background (rendered on black and on white, alpha from the difference). Safe to run again - re-run after adding or changing items |
 | `RPG Scene Builder -> Set Up Dash Animations` | `DashAnimationSetup` | Makes `Rig_Medium_MovementAdvanced.fbx` Humanoid (avatar copied from CombatMelee), bakes Dodge_* root motion, adds `Dash` / `DashSpeed` + the `Dash` state (Dodge_Forward, `PlayerDashState`, Any State -> Dash -> Locomotion) to `MageAnimationController`, and a 7.5 m/s Running_A row to the locomotion blend trees. Safe to run again |
+| `RPG Scene Builder -> Build Combat VFX` | `VfxBuilder` | Builds the particle prefabs of the VFX pass (`Prefabs/VFX`, `Materials/VFX`, textures in `Textures/VFX`), adds trails to the fireball / iceball and assigns everything to the ability, dash and hit-feedback assets (21.5). Safe to run again, but it rebuilds its prefabs: tweak the look in the script, or duplicate a prefab first |
 | `RPG Scene Builder -> Refresh Item Database` | `ItemDatabaseAutoFill` | Fills `ItemDatabase.allItems` with every `ItemData` asset in the project |
 | `RPG Scene Builder -> Clear Save Data` | `SaveMenu` | Deletes the PlayerPrefs save |
 | `RPG Scene Builder -> Build / Clear / Rebuild Scene` | `RPGSceneBuilder` | Old greybox village generator (primitives) |
@@ -1488,6 +1492,7 @@ Progression / later (20.6)
 | `ICombatAnimationReceiver` | interface | What `AnimationEventRelay` / `EnemyAttackState` call: `Enemy`, `Summon` |
 | `ICombatTarget` | interface | What an enemy can attack: `PlayerHealth`, `Summon` |
 | `InteractButtonRelay` | HUDCanvas | Interact button -> `GameEvents.InteractPressed` |
+| `SlashVfx` | VFX_Slash_* | Draws a blade's arc / thrust streak as a sweeping, fading mesh (21.5) |
 | `SkillButtonUI` | HUDCanvas | Skill button: pointer down -> `GameEvents.SkillPressed`, cooldown overlay, hide when no skill |
 | `HUDMenuButtons` | HUDCanvas | Builds the II (pause) and BAG (inventory) touch buttons |
 | `Interactions` | - | Legacy 2D-era NPC / shopkeeper |
@@ -1736,7 +1741,7 @@ C5 mouse / tap targeting.
   |---|---|---|---|---|---|---|
   | `Dash_Barbarian` | Dash | 4.5 m | 1.2 | 2 | 1.5 s | Dash_Whoosh_01-02 |
   | `Dash_Rogue` | Dash | 4 m | 1.5 | 3 | 1.2 s | Dash_Whoosh_01-02 |
-  | `Blink_Mage` | Blink | 5.5 m | - | 2 | 1.8 s | `VFX_Blink` at both ends, Blink_01-02 |
+  | `Blink_Mage` | Blink | 5.5 m | - | 2 | 1.8 s | `VFX_Blink_Out` / `VFX_Blink_In`, Blink_01-02 |
 
 - **Dash mode**: direction = stick / WASD, else facing. Cancels a running attack
   (`PlayerAttack.AbortForDash`: the swing's remaining updates and its contact event are ignored) and a
@@ -1819,7 +1824,8 @@ forward - `shoveDistance` 2.5 m, stunned `shoveStun` 0.6 s, no damage, once per 
 |---|---|---|---|---|---|
 | Unarmed_Punch | 0.03 | 0 | 0 | 0 | 0 |
 | Unarmed_Kick | 0.05 | 0 | 0.5 | 0 | 0 |
-| Attack_1H_Slice / SliceDiagonal | 0.04 | 0 | 0 | 0 | 0 |
+| Attack_1H_Slice | 0.04 | 0 | 0 | 0 | 0 |
+| Attack_1H_SliceDiagonal | 0.06 | 0.12 | 0.4 | 0 | 0 |
 | Attack_1H_BladeChop / Chop | 0.07 | 0.15 | 0.6 | 0 | 0 |
 | Attack_1H_Stab | 0.06 | 0.1 | 0.8 | 0 | 0 |
 | Attack_Staff_Fireball | 0.04 | 0.1 | 0.5 | 0 | 0 |
@@ -1833,9 +1839,66 @@ Summon hits use no impact (no freeze / push), only the number, spark, flash and 
 Also fixed in C3: `PlayerAttack.OnDrawGizmosSelected` tested `attackPoint == null` before using it
 (NullReferenceException when selected with no attack point; no sphere drawn otherwise).
 
-### 21.4 Next
-- **C4**: auto-aim (attacks / casts turn to the nearest enemy in a cone), then the Rogue Shadow Step.
-- **C5**: mouse / tap targeting.
-- Ideas: player damage numbers (red), a Rogue somersault (the Dodge clips are quick lunges, not rolls -
-  a procedural flip of the visual could fake it), re-dash before the clip ends for faster zig-zags,
-  slow on Ice (ice part 2), landing dust VFX for the leap.
+### 21.4 C4 + C5 - aiming
+
+Each press remembers where it came from (`PlayerAttack.RememberPress`); `StartAttack -> ResolveAim`
+picks this swing's aim, combo steps included:
+
+| Press | Aim |
+|---|---|
+| Mouse on an enemy | That enemy (ray, then a 0.4 m sphere for near misses) |
+| Mouse on the ground | Toward the cursor (a flat plane at the player's feet) |
+| J / ATTACK / Q / SKILL | Nearest living enemy inside `aimAssistAngle` around the stick direction (or facing); reach = `aimAssistRange` (melee, edge to edge) or `projectileRange` |
+
+- `PlayerController` turns the body to the aim until the contact frame (`TryGetAimFacing`), then movement
+  turns it again. Running one way while attacking another slides the feet a bit: there are no strafe legs yet
+  (KayKit has Running_Strafe_Left / _Right and Walking_Backwards for a 2D legs blend tree).
+- Projectiles fly at the target's position at release - no homing.
+- The leap lands at the clicked enemy or point; with Q it keeps its own cone (`leapTargetAngle`).
+- `aimAssistAngle`: melee 120, crossbow and staffs 60, 0 = off.
+- The enemy health bar canvas has no active GraphicRaycaster - otherwise clicks on the bar count as UI.
+- No walking to a far target (D2 does): decided against for now.
+
+### 21.5 VFX and animation pass
+
+**Where an effect is set** (visual only, nothing decides hits):
+
+| Field | Used for |
+|---|---|
+| `AbilityDefinition.contactVfx` + `contactVfxHeight` / `contactVfxRoll` | Contact frame, hit or miss: blade slash, leap landing dust, cast flash (projectiles: at the fire point) |
+| `AbilityDefinition.summonVfx` | Under each summon as it appears |
+| `DashDefinition.vfx` / `arriveVfx` | Dash start / blink arrival |
+| `HitFeedbackDefinition` sparks, `stunVfx` | Hit effect per damage type; stars over a stunned head (`minStunShown` 0.25 s) |
+| `ArrowProjectile.impactEffect` | Projectile against walls / ground |
+| `HitReaction` flash colours | White physical, orange fire, blue ice, green poison |
+
+- **Slash** (`SlashVfx`): a mesh arc drawn in code. One prefab for all cuts, tilted by `contactVfxRoll`
+  (Slice 0, SliceDiagonal -35, chops -75); the stab is a separate streak. Follows the player.
+- **Fire vs ice**: fire = glowing flame, embers, dark smoke; ice = hard tumbling crystals, falling flakes,
+  pale mist.
+- **Blink sounds** are generated: a short suck-in, a soft low thump and a glassy shimmer, no rising sweep.
+
+**Combat idle** (enemies): the Idle state is a blend tree on `CombatIdle` (0 = Idle_B, 1 = Idle_A), set by
+`Enemy.UpdateIdlePose`: 1 while it has a target. The zombie overrides Idle_A with `Zombie_CombatIdle` (its
+idle legs, with head and arms halfway between its walk and its attack start), so it no longer drops its head between swings.
+Idle_A in the skeleton pack's `Rig_Medium_General.fbx` is set to loop for this.
+
+**Crossbow**: it used the longbow clip, which left the barrel pointing about 70 deg to the left. Now
+`Ranged_2H_Shoot`, plus `ItemData.aimWhileAttacking`: while attacking, `CharacterVisualController` points the
+model (+Z = barrel) where the player faces. Keep `Ranged_Bow_*` for a real bow (give it its own AttackIndex).
+
+**Steeper diagonal slice** (optional): recipe `Animators/Player/PlayerMuscles_SliceDiagonal`. Save
+`Player_SliceDiagonal.anim`, then put it on the state Melee_1H_Attack_Slice_Diagonal in
+`MageAnimationController`.
+
+### 21.6 Next / todo and brainstorm
+- **Rogue Shadow Step**: blink behind the target, the next hit does bonus damage.
+- **Rogue somersault, leap or roll** - undecided which is a skill and which is movement. (The Dodge clips
+  are quick lunges, not rolls; a procedural flip of the visual could fake it.)
+- **Rogue melee attack** with short blades / daggers. Few weapon models now: may need another KayKit pack.
+- **Rogue projectiles**: darts, a boomerang that stuns several enemies.
+- **Barbarian shield**: shield item + KayKit clips (Melee_Block, _Blocking, _Block_Hit, _Block_Attack).
+  Shield bash / shield dash - undecided whether it is a skill or comes with the item.
+- **Mage AoE**: big ice / fire ball with its own VFX and SFX; also a vacuum (pull enemies in) or a portal.
+- Slow on Ice (ice part 2).
+- Strafe legs (21.4), player damage numbers (red), re-dash before the clip ends for faster zig-zags.

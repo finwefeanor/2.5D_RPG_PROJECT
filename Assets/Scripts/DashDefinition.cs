@@ -61,8 +61,10 @@ public class DashDefinition : ScriptableObject
     public float rechargeTime = 1.5f;
 
     [Header("Feedback")]
-    [Tooltip("Spawned where the dash starts (and, for a blink, where it ends).")]
+    [Tooltip("Spawned where the dash starts, facing the dash direction.")]
     public GameObject vfx;
+    [Tooltip("Blink only: spawned where the player appears. Empty = the same as vfx.")]
+    public GameObject arriveVfx;
     public float vfxLifetime = 1f;
     public AudioClip[] sounds;
     [Range(0f, 1f)] public float volume = 0.7f;

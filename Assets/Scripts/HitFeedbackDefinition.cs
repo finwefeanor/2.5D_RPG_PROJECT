@@ -23,6 +23,12 @@ public class HitFeedbackDefinition : ScriptableObject
     [Tooltip("Safety: the spark is removed after this many seconds (the prefab normally removes itself).")]
     public float sparkLifetime = 1.5f;
 
+    [Header("Stun")]
+    [Tooltip("Looping effect over a stunned enemy's head, removed when the stun ends.")]
+    public GameObject stunVfx;
+    [Tooltip("Stuns shorter than this show nothing.")]
+    public float minStunShown = 0.25f;
+
     [Header("Damage numbers")]
     [Tooltip("Empty = TextMeshPro's default font.")]
     public TMP_FontAsset numberFont;

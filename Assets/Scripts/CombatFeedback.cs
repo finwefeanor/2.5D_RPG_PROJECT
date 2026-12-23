@@ -48,6 +48,10 @@ public class CombatFeedback : MonoBehaviour
     private Material numberMaterial;
     private Camera cam;
 
+    // --- Stun stars: one per stunned enemy ---
+    private readonly Dictionary<Enemy, GameObject> stunEffects = new Dictionary<Enemy, GameObject>();
+    private readonly List<Enemy> stunOver = new List<Enemy>();
+
     void Awake()
     {
         BuildNumberCanvas();
@@ -91,6 +95,26 @@ public class CombatFeedback : MonoBehaviour
         if (r.damage > 0) SpawnNumber(e.transform.position + Vector3.up * (height + 0.2f), r);
 
         if (e.animator != null) FreezeAnimator(e.animator, r.impact.hitStop);
+
+        // A real stun, after the enemy's resistance (the Boss shrugs most of it off).
+        float stun = r.impact.stun * (1f - Mathf.Clamp01(e.knockbackResist));
+        if (!r.killed && definition.stunVfx != null && stun >= definition.minStunShown && !stunEffects.ContainsKey(e))
+            stunEffects[e] = Instantiate(definition.stunVfx, e.transform.position + Vector3.up * (height + 0.15f),
+                                         Quaternion.identity, e.transform);
+    }
+
+    private void UpdateStunEffects()
+    {
+        if (stunEffects.Count == 0) return;
+        stunOver.Clear();
+        foreach (KeyValuePair<Enemy, GameObject> kv in stunEffects)
+            if (kv.Key == null || kv.Key.IsDead || !kv.Key.IsStunned) stunOver.Add(kv.Key);
+
+        foreach (Enemy e in stunOver)
+        {
+            if (stunEffects[e] != null) Destroy(stunEffects[e]);
+            stunEffects.Remove(e);
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -213,6 +237,7 @@ public class CombatFeedback : MonoBehaviour
     void Update()
     {
         UpdateFreezes();
+        UpdateStunEffects();
         UpdateNumbers();
     }
 

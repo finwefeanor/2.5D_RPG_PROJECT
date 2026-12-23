@@ -28,6 +28,11 @@ public class CharacterVisualController : MonoBehaviour
     private GameObject _currentRightHandInstance;
     private GameObject _currentLeftHandInstance;
 
+    // Weapon aiming (ItemData.aimWhileAttacking)
+    private const float AimBlendTime = 0.08f;
+    private ItemData _rightHandItem;
+    private PlayerAttack _playerAttack;
+    private float _aimWeight;   // 0 = held in the hand, 1 = pointing at the target
 
     // Called by PlayerClass: once at startup (before this Awake) and again on every
     // runtime class switch. Takes over the new model's pieces and sockets.
@@ -58,6 +63,7 @@ public class CharacterVisualController : MonoBehaviour
 
     void Awake()
     {
+        _playerAttack = GetComponent<PlayerAttack>();
         _equipmentManager = GetComponent<EquipmentManager>();
         if (_equipmentManager == null)
         {
@@ -101,8 +107,29 @@ public class CharacterVisualController : MonoBehaviour
             headPiece.SetActive(headItem != null);
 
         // Weapons/shield: spawn prefab at socket
+        _rightHandItem = rightHandItem;
         UpdateHandSlot(rightHandItem, rightHandSocket, ref _currentRightHandInstance);
         UpdateHandSlot(leftHandItem, leftHandSocket, ref _currentLeftHandInstance);
+    }
+
+    // After the Animator posed the hand: a crossbow points where the player faces while shooting
+    // (the clips turn the hand sideways). Set from scratch every frame, so nothing adds up.
+    void LateUpdate()
+    {
+        if (_currentRightHandInstance == null || _rightHandItem == null || !_rightHandItem.aimWhileAttacking)
+        {
+            _aimWeight = 0f;
+            return;
+        }
+
+        bool attacking = _playerAttack != null && _playerAttack.IsAttacking;
+        _aimWeight = Mathf.MoveTowards(_aimWeight, attacking ? 1f : 0f, Time.deltaTime / AimBlendTime);
+
+        Transform weapon = _currentRightHandInstance.transform;
+        Quaternion held = weapon.parent.rotation * Quaternion.Euler(_rightHandItem.equipRotationOffset);
+        weapon.rotation = _aimWeight > 0f
+            ? Quaternion.Slerp(held, Quaternion.LookRotation(transform.forward, Vector3.up), _aimWeight)
+            : held;
     }
 
     void UpdateHandSlot(ItemData item, Transform socket, ref GameObject currentInstance)

@@ -19,6 +19,13 @@ public class HitReaction : MonoBehaviour
     [Tooltip("Emission colour at the peak of the flash (HDR: > 1 glows harder).")]
     [ColorUsage(false, true)]
     public Color flashColor = new Color(2.2f, 2.2f, 2.2f, 1f);
+    [Tooltip("Same for fire / ice / poison hits.")]
+    [ColorUsage(false, true)]
+    public Color fireFlash = new Color(2.6f, 0.9f, 0.15f, 1f);
+    [ColorUsage(false, true)]
+    public Color iceFlash = new Color(0.3f, 1.3f, 2.6f, 1f);
+    [ColorUsage(false, true)]
+    public Color poisonFlash = new Color(0.5f, 2.2f, 0.3f, 1f);
 
     [Tooltip("Seconds the flash takes to fade back (real time, so it shows during the hit stop).")]
     public float flashTime = 0.12f;
@@ -42,6 +49,7 @@ public class HitReaction : MonoBehaviour
     private Renderer[] renderers;
     private Color[] baseEmission;
     private MaterialPropertyBlock block;
+    private Color currentFlash = Color.white;
     private float flashStartedAt = -1f;   // unscaled time, < 0 = no flash running
 
     private class LeanBone
@@ -100,9 +108,9 @@ public class HitReaction : MonoBehaviour
 
     // A hit that lands and the enemy lives: flash + lean away along push.
     // strength 1 = normal hit; more for knockback hits.
-    public void Play(Vector3 push, float strength)
+    public void Play(Vector3 push, float strength, DamageType type)
     {
-        Flash();
+        Flash(type);
 
         push.y = 0f;
         if (push.sqrMagnitude < 0.0001f) return;
@@ -113,9 +121,10 @@ public class HitReaction : MonoBehaviour
         leanStartedAt = Time.time;
     }
 
-    public void Flash()
+    public void Flash(DamageType type)
     {
         if (renderers == null || renderers.Length == 0 || flashTime <= 0f) return;
+        currentFlash = ColorFor(type);
         flashStartedAt = Time.unscaledTime;
         ApplyFlash(1f);
     }
@@ -135,6 +144,17 @@ public class HitReaction : MonoBehaviour
         ApplyFlash(1f - t);
     }
 
+    private Color ColorFor(DamageType type)
+    {
+        switch (type)
+        {
+            case DamageType.Fire:   return fireFlash;
+            case DamageType.Ice:    return iceFlash;
+            case DamageType.Poison: return poisonFlash;
+            default:                return flashColor;
+        }
+    }
+
     private void ApplyFlash(float k)
     {
         for (int i = 0; i < renderers.Length; i++)
@@ -142,7 +162,7 @@ public class HitReaction : MonoBehaviour
             Renderer r = renderers[i];
             if (r == null) continue;
             block.Clear();
-            block.SetColor(EmissionColorId, Color.Lerp(baseEmission[i], flashColor, k));
+            block.SetColor(EmissionColorId, Color.Lerp(baseEmission[i], currentFlash, k));
             r.SetPropertyBlock(block);
         }
     }

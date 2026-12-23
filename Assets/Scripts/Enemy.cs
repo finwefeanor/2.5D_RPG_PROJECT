@@ -193,6 +193,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     private static readonly int isMovingHash    = Animator.StringToHash("isMoving");
     private static readonly int AttackSpeedHash = Animator.StringToHash("AttackSpeed");
     private static readonly int MoveAnimSpeedHash = Animator.StringToHash("MoveAnimSpeed");
+    private static readonly int CombatIdleHash  = Animator.StringToHash("CombatIdle");
     private static readonly int AttackHash      = Animator.StringToHash("Attack");
     private static readonly int AttackIndexHash = Animator.StringToHash("AttackIndex");
     private static readonly int HitHash         = Animator.StringToHash("Hit");
@@ -232,6 +233,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     void Update()
     {
         UpdateKnockback();   // before the dead check: a killing blow slides the corpse too
+        UpdateIdlePose();
 
         if (isDead || playerDead)
         {
@@ -269,6 +271,16 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         if (EdgeDistanceToTarget() <= attackRange) TickAttack();
         else                                       TickChase();
 
+    }
+
+    // Idle state = a blend of the calm idle and a combat idle. With a target the enemy stays
+    // alert between swings and when it stops during a chase (Zombie_CombatIdle: head up, arms
+    // out, like its walk); without one it relaxes.
+    private void UpdateIdlePose()
+    {
+        if (animator == null || isDead) return;
+        bool alert = target != null && !playerDead;
+        animator.SetFloat(CombatIdleHash, alert ? 1f : 0f, alert ? 0.05f : 0.4f, Time.deltaTime);
     }
 
     // Real speed along the facing direction. Sideways drift (turning, being pushed by
@@ -566,7 +578,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
         if (killed)
         {
-            if (hitReaction != null) hitReaction.Flash();
+            if (hitReaction != null) hitReaction.Flash(type);
             StartKnockback(push, impact);   // the corpse slides with the blow
             Die();
             return;
@@ -613,7 +625,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     // (the player's weapon hitSound still plays from PlayerAttack).
     private void React(Vector3 push, HitImpact impact)
     {
-        if (hitReaction != null) hitReaction.Play(push, 1f + impact.knockback * 0.5f);
+        if (hitReaction != null) hitReaction.Play(push, 1f + impact.knockback * 0.5f, lastDamageType);
 
         float keep = 1f - Mathf.Clamp01(knockbackResist);
         if (impact.IsHeavy && keep > 0f)

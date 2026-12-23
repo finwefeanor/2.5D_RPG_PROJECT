@@ -32,6 +32,10 @@ MonoBehaviour:
   knockback: 0.5
   stunDuration: 0
   aoeRadius: 0
+  contactVfx: {fileID: 2053479383424222683, guid: 1f799e14e4179db40a13a7685ac2d035, type: 3}
+  contactVfxHeight: 1
+  contactVfxRoll: 0
+  summonVfx: {fileID: 0}
   aimAssistAngle: 60
   aimAssistRange: 3
   leapDistance: 0

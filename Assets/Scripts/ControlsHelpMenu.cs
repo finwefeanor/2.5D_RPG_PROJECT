@@ -34,6 +34,7 @@ public class ControlsHelpMenu : MonoBehaviour
         { "Space",           "Dash (charges refill)" },
         { "Left mouse / J",  "Attack - press again for a combo" },
         { "Right mouse / Q", "Class skill" },
+        { "Shift (hold)",    "Stand still while attacking" },
         { "E",               "Talk to the merchant (shop)" },
         { "Tab",             "Inventory" },
         { "Esc",             "Pause menu" },

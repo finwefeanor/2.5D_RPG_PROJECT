@@ -715,6 +715,7 @@ public class PlayerAttack : MonoBehaviour
     {
         if (activeAttack == null || abortedByDash) return;
         contactDone = true;   // the hit is out - the cancel window may open now
+        SpawnContactVfx();
 
         if (activeAttack.delivery == AbilityDelivery.Summon)
         {
@@ -772,6 +773,23 @@ public class PlayerAttack : MonoBehaviour
         }
         if (activeAttack.shake > 0f && (hitSomething || area))
             GameEvents.CameraShake(activeAttack.shake);
+    }
+
+    // Slash / landing dust / cast flash, from the ability. Visual only.
+    private void SpawnContactVfx()
+    {
+        if (activeAttack.contactVfx == null) return;
+
+        bool projectile = activeAttack.delivery == AbilityDelivery.Projectile;
+        Vector3 at = projectile && firePoint != null
+            ? firePoint.position
+            : transform.position + Vector3.up * activeAttack.contactVfxHeight;
+        Quaternion rotation = transform.rotation * Quaternion.Euler(0f, 0f, activeAttack.contactVfxRoll);
+
+        GameObject vfx = Instantiate(activeAttack.contactVfx, at, rotation);
+        // A slash travels with the player; dust stays where it was kicked up.
+        if (vfx.GetComponent<SlashVfx>() != null) vfx.transform.SetParent(transform, true);
+        Destroy(vfx, 3f);
     }
 
     private void FireProjectile(AbilityDefinition ability, int damage)

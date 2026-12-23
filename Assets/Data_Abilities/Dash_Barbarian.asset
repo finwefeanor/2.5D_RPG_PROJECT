@@ -28,8 +28,9 @@ MonoBehaviour:
   blinkInvulnerableTime: 0.25
   charges: 2
   rechargeTime: 1.5
-  vfx: {fileID: 0}
-  vfxLifetime: 1
+  vfx: {fileID: 7583110667154324538, guid: d2169c92fa8c2ed4083572fca964276d, type: 3}
+  arriveVfx: {fileID: 0}
+  vfxLifetime: 1.5
   sounds:
   - {fileID: 8300000, guid: f92ae80a4d9341afad4a79fff2e8924e, type: 3}
   - {fileID: 8300000, guid: 8fe066c319294b6a96229bdc2576d482, type: 3}

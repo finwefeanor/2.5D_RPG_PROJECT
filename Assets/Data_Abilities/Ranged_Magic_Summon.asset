@@ -25,12 +25,24 @@ MonoBehaviour:
   animatorIndex: 31
   animationSpeed: 1
   damageMultiplier: 0.4
+  damageType: 0
   range: 1
   hitStop: 0
   shake: 0
   knockback: 0
   stunDuration: 0
   aoeRadius: 0
+  contactVfx: {fileID: 0}
+  contactVfxHeight: 0.9
+  contactVfxRoll: 0
+  summonVfx: {fileID: 6302439251913623995, guid: b02336a15cfb93644b3a2846defc6129, type: 3}
+  aimAssistAngle: 120
+  aimAssistRange: 3
+  leapDistance: 0
+  leapFrom: 0.14
+  leapTo: 0.52
+  leapMaxSpeedUp: 3
+  leapTargetAngle: 90
   nextInCombo: {fileID: 0}
   comboInputOpens: 0.2
   comboChainAt: 0.5

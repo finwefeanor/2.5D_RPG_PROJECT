@@ -100,6 +100,22 @@ public class AbilityDefinition : ScriptableObject
              "directions (leap landing), instead of the hit sphere in front. 0 = normal hit.")]
     public float aoeRadius = 0f;
 
+    [Header("VFX (contact frame)")]
+    [Tooltip("Spawned when the clip's hit event fires, hit or miss: the slash of a blade, the dust of " +
+             "a leap landing, the flash of a cast. Projectiles: at the fire point. Empty = none.")]
+    public GameObject contactVfx;
+
+    [Tooltip("Metres above the player's feet (not used by projectiles).")]
+    public float contactVfxHeight = 0.9f;
+
+    [Tooltip("Tilt around the facing direction in degrees. 0 = flat cut, -35 = high left to low " +
+             "right, -80 = overhead chop.")]
+    [Range(-180f, 180f)]
+    public float contactVfxRoll = 0f;
+
+    [Tooltip("Summon only: spawned under each creature as it appears.")]
+    public GameObject summonVfx;
+
     [Header("Auto-aim (J / ATTACK button, not the mouse)")]
     [Tooltip("Full cone in degrees around the stick direction (or facing) where the nearest enemy " +
              "is picked. 0 = no auto-aim. Leaps use leapTargetAngle instead.")]

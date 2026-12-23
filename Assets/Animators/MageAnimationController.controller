@@ -1315,7 +1315,7 @@ AnimatorStateTransition:
   serializedVersion: 3
   m_TransitionDuration: 0.25
   m_TransitionOffset: 0
-  m_ExitTime: 0.8125
+  m_ExitTime: 0.95
   m_HasExitTime: 1
   m_HasFixedDuration: 1
   m_InterruptionSource: 0
@@ -1581,7 +1581,7 @@ AnimatorState:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Ranged_Bow_Release
+  m_Name: Ranged_2H_Shoot
   m_Speed: 1
   m_CycleOffset: 0
   m_Transitions:
@@ -1595,7 +1595,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 1020120997136478934, guid: 92267e07c83e5bb43abad4e6827d0865, type: 3}
+  m_Motion: {fileID: 384764189124304619, guid: 92267e07c83e5bb43abad4e6827d0865, type: 3}
   m_Tag: 
   m_SpeedParameter: AttackSpeed
   m_MirrorParameter: 

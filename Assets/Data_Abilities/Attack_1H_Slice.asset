@@ -32,12 +32,18 @@ MonoBehaviour:
   knockback: 0
   stunDuration: 0
   aoeRadius: 0
+  contactVfx: {fileID: 4279119817699856411, guid: 28c998f9a6e63dc438b3758803832d88, type: 3}
+  contactVfxHeight: 0.95
+  contactVfxRoll: 0
+  summonVfx: {fileID: 0}
+  aimAssistAngle: 120
+  aimAssistRange: 3
   leapDistance: 0
   leapFrom: 0.14
   leapTo: 0.52
   leapMaxSpeedUp: 3
   leapTargetAngle: 90
-  nextInCombo: {fileID: 11400000, guid: a87995313bee4f59b502f37ec4e04d6f, type: 2}
+  nextInCombo: {fileID: 11400000, guid: e8cf819b553946ceb3b5613a0e8d5156, type: 2}
   comboInputOpens: 0.15
   comboChainAt: 0.42
   cancelFrom: 0.25

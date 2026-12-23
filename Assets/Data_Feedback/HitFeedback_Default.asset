@@ -13,10 +13,12 @@ MonoBehaviour:
   m_Name: HitFeedback_Default
   m_EditorClassIdentifier: Assembly-CSharp::HitFeedbackDefinition
   physicalSpark: {fileID: 4562975233626040619, guid: 322c9618a25f8ec46a5f31383c3477b2, type: 3}
-  fireSpark: {fileID: 4562975233626040619, guid: 9c27b329f1d444a58b565be4fd53daa4, type: 3}
-  iceSpark: {fileID: 4562975233626040619, guid: 123f6c93e57a4711ba9f6f30382b30ba, type: 3}
+  fireSpark: {fileID: 2955862978898511856, guid: 7a4759956b688284baea890e0d0c8c38, type: 3}
+  iceSpark: {fileID: 1462356372853568286, guid: 794ddcd4156e8be4caa0006cc405da08, type: 3}
   poisonSpark: {fileID: 4562975233626040619, guid: d24b7d91d26e4e938e391b943b1b3fdd, type: 3}
   sparkLifetime: 1.5
+  stunVfx: {fileID: 3978468498967420753, guid: 5c7c9d1d60791ec47af17d21e762f2e4, type: 3}
+  minStunShown: 0.25
   numberFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   numberSize: 28.7
   heavyNumberSize: 70
