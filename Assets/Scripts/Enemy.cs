@@ -88,6 +88,17 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
              "the ground. 0 = off: the clip always plays at speed 1.")]
     public float moveClipSpeed = 0f;
 
+    [Header("Moving while attacking")]
+    [Tooltip("Speed during a swing as a fraction of moveSpeed, when the target steps out of attack range. " +
+             "The legs keep walking (Animator layer LegsWhileAttacking). 0 = rooted: the swing is done on " +
+             "the spot, easier to dodge. 1 = full chase speed.")]
+    [Range(0f, 1f)]
+    public float attackMoveFactor = 0.6f;
+
+    [Tooltip("Degrees per second the body may turn while it moves during a swing. Low = a dodge to the " +
+             "side works, high = the swing follows the target.")]
+    public float attackTurnSpeed = 90f;
+
     [Tooltip("What this enemy can attack: Player + Summon. Anything on these layers that has an " +
              "ICombatTarget component (PlayerHealth, Summon) is a possible target.")]
     public LayerMask playerLayer;
@@ -177,6 +188,12 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     private HitReaction hitReaction;
     private float nextAttackTime = 0f;
     private bool isAttacking = false;    // set by EnemyAttackState, not by us
+    private float swingPendingUntil;     // swing requested, its state hasn't started yet (blend from walking)
+    private bool Swinging => isAttacking || Time.time < swingPendingUntil;
+    private int legsLayer = -1;          // Animator layer LegsWhileAttacking, -1 = controller without it
+
+    private const float SwingStartTimeout = 0.5f;   // safety net if the attack state never starts
+    private const float WalkClipSpeed = 1.1f;       // Walking_B, for enemies with moveClipSpeed 0
     private bool isDead = false;
     public bool IsDead => isDead;        // summons skip corpses (collider lives 2.5 s)
     public float BodyRadius => bodyRadius;   // the player's leap lands this far from the centre
@@ -210,6 +227,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         bodyRadius = WorldRadius(this);
         bodyHeight = WorldHeight(this);
         hitReaction = GetComponent<HitReaction>();
+        if (animator != null) legsLayer = animator.GetLayerIndex("LegsWhileAttacking");
 
         navMeshAgent = GetComponent<NavMeshAgent>();
 
@@ -234,6 +252,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     {
         UpdateKnockback();   // before the dead check: a killing blow slides the corpse too
         UpdateIdlePose();
+        UpdateLegsLayer();
 
         if (isDead || playerDead)
         {
@@ -249,10 +268,15 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
             return;
         }
 
-        // While the swing is playing, the animation is in charge. Don't touch anything.
-        if (isAttacking) return;
-
         UpdateMoveAnimSpeed();
+
+        // From the request to the end of the clip the swing is committed: no new target, no new
+        // swing. Only the feet may follow a target that steps back.
+        if (Swinging)
+        {
+            TickAttackMove();
+            return;
+        }
 
         // Sticky target: search only when there is none (cheap, and no flip-flopping).
         if (!IsValidTarget(target)) target = null;
@@ -399,17 +423,68 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         animator.SetFloat(AttackSpeedHash, attackAnimSpeed);
         animator.SetInteger(AttackIndexHash, attackIndex);
         animator.SetTrigger(AttackHash);
+        swingPendingUntil = Time.time + SwingStartTimeout;
         // NO damage, NO sound, NO timer here — the animation handles all three.
     }
 
-    // Feet match the ground: move clip playback = real speed / clip speed. Off when
-    // moveClipSpeed is 0 (the parameter keeps its default 1). Clamped so a nearly stopped
-    // agent doesn't freeze the clip and a fast one doesn't look frantic.
+    // During a swing: stand while the target is in range, else follow it at attackMoveFactor.
+    // The body turns slowly and slows down until it faces the way, so it walks forward and
+    // never drifts sideways.
+    private void TickAttackMove()
+    {
+        if (attackMoveFactor <= 0f || !IsValidTarget(target) || EdgeDistanceToTarget() <= attackRange ||
+            navMeshAgent == null || !navMeshAgent.isOnNavMesh)
+        {
+            StopMoving();
+            return;
+        }
+
+        navMeshAgent.isStopped = false;
+        navMeshAgent.angularSpeed = attackTurnSpeed;
+        navMeshAgent.SetDestination(target.Root.position);
+
+        // Next corner of the path; no path yet = straight to the target.
+        Vector3 way = navMeshAgent.steeringTarget - transform.position;
+        way.y = 0f;
+        if (way.sqrMagnitude < 0.01f) way = target.Root.position - transform.position;
+        way.y = 0f;
+        float facing = Mathf.Max(0f, Vector3.Dot(transform.forward, way.normalized));
+        navMeshAgent.speed = moveSpeed * attackMoveFactor * facing;
+
+        // Not before the attack state runs: isMoving would pull the Animator into the walk first.
+        SetMoving(isAttacking && ForwardSpeed() > 0.15f);
+    }
+
+    // Same idea as the player (PlayerController): the upper body plays the swing, the legs walk
+    // from layer LegsWhileAttacking - only while the body really moves.
+    private void UpdateLegsLayer()
+    {
+        if (legsLayer < 0) return;
+        bool legsWalk = !isDead && !IsStunned && Swinging && ForwardSpeed() > 0.1f;
+        float weight = Mathf.MoveTowards(animator.GetLayerWeight(legsLayer), legsWalk ? 1f : 0f,
+                                         Time.deltaTime / 0.1f);
+        animator.SetLayerWeight(legsLayer, weight);
+    }
+
+    // Feet match the ground: move clip playback = real speed / clip speed. With moveClipSpeed 0
+    // the walk plays at speed 1, except during a swing (WalkClipSpeed). Clamped so a nearly
+    // stopped agent doesn't freeze the clip and a fast one doesn't look frantic.
     private void UpdateMoveAnimSpeed()
     {
-        if (animator == null || navMeshAgent == null || moveClipSpeed <= 0f) return;
+        if (animator == null || navMeshAgent == null) return;
 
-        float speed = ForwardSpeed() / moveClipSpeed;
+        float clipSpeed = moveClipSpeed;
+        if (clipSpeed <= 0f)
+        {
+            if (!Swinging)
+            {
+                animator.SetFloat(MoveAnimSpeedHash, 1f);
+                return;
+            }
+            clipSpeed = WalkClipSpeed * Mathf.Max(0.01f, transform.lossyScale.y);   // a bigger body takes bigger steps
+        }
+
+        float speed = ForwardSpeed() / clipSpeed;
         animator.SetFloat(MoveAnimSpeedHash, Mathf.Clamp(speed, 0.5f, 2.5f));
     }
 
@@ -419,7 +494,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         if (navMeshAgent == null || !navMeshAgent.isOnNavMesh) return;
 
         navMeshAgent.isStopped = false;
-
+        navMeshAgent.angularSpeed = turnSpeed;   // a swing lowers it
 
         navMeshAgent.SetDestination(target.Root.position);
 
@@ -461,6 +536,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     public void OnAttackAnimationStart()
     {
         isAttacking = true;
+        swingPendingUntil = 0f;
     }
 
     public void OnAttackAnimationEnd()

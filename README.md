@@ -775,7 +775,8 @@ Enemy_3_Knight                    NOT a variant: a copy with another model, cont
 ### 8.2 Behaviour (`Enemy.Update`)
 
 ```
-dead / player dead / mid-swing  -> do nothing
+dead / player dead               -> do nothing
+mid-swing (or requested)        -> TickAttackMove(): stand, or follow with walking legs
 target invalid (dead, destroyed, further than detectRange + loseTargetMargin) -> drop it
 no target -> every retargetInterval: FindTarget()
 no target -> idle
@@ -817,6 +818,13 @@ otherwise                             -> TickChase()
 - **TickAttack**: stop, `FaceTarget()` (`turnSpeed` deg/s). Swing only when recovery is over **and**
   the target is inside the `attackAngle` cone in front. Sets `AttackSpeed` (= `attackAnimSpeed`),
   `AttackIndex` + `Attack` trigger - nothing else.
+- **Moving while attacking** (`TickAttackMove`): from the request to the end of the clip the swing is committed.
+  Target still in range = the enemy stands. Target stepped back = it follows at `moveSpeed x attackMoveFactor`
+  (0.6), turning only `attackTurnSpeed` (90 deg/s), so a dodge to the side still works. The legs walk from the
+  Animator layer `LegsWhileAttacking` (`LegsMask`, one state with the move clip at `MoveAnimSpeed`), weight 1
+  only while the body really moves - the player's system (5.3). The layer is in EnemyAnimationController
+  (runner, zombie and boss get it through their overrides) and in KnightAnimationController.
+  `attackMoveFactor` 0 = rooted swings.
 - **DealAttackDamage** (contact-frame event): the swing is committed but can still miss:
   - target stepped back beyond `attackRange + dodgeMargin` -> miss
   - target outside the `hitAngle` arc -> miss (360 = full circle, used by the boss)
@@ -850,6 +858,8 @@ The ground needs a `NavMeshSurface` (AI Navigation package). **Re-bake** it afte
 | `knockbackTime` | Seconds a knockback slide takes (0.25) |
 | `moveSpeed`, `turnSpeed` | Chase speed / facing speed |
 | `moveClipSpeed` | m/s the move clip covers at speed 1 (Walking_B ~1.1, Running_A ~3.3). 0 = don't scale |
+| `attackMoveFactor` | Speed during a swing when the target steps back, x `moveSpeed` (0.6). 0 = rooted |
+| `attackTurnSpeed` | deg/s the body may turn while it does that (90) |
 | `attackAnimSpeed` | Attack clip playback speed (events stay on the right frame - normalized time) |
 | `playerLayer` | What it can attack: **Player + Summon** |
 | `retargetInterval`, `loseTargetMargin` | How often an idle enemy searches; how far beyond `detectRange` a target is dropped |
@@ -899,6 +909,7 @@ shield is only for looks. No glowing orb, no facing cube, health bar a bit highe
 
   `Enemy` still uses one fixed `attackIndex`; switching between attacks (boss patterns) is not built.
   Unused states of the original were left out. New attack: 14, "Add a new enemy type".
+- New controllers need the `LegsWhileAttacking` layer, or the feet slide during a moving swing.
 - As a boss: scale it up like the Boss variant, `neverFlinch`, `knockbackResist` 0.8, more HP.
 - In the ORIGINAL controller the Stab state has no `EnemyAttackState`: add it before a skeleton uses `attackIndex` 1.
 
@@ -1405,7 +1416,7 @@ Claude reviews by cloning the branch - it never pushes to the repo.
 - The class is not saved; the picker appears on every start.
 - A dying enemy keeps its collider for 2.5 s, so bolts stop on corpses (fixed in the VFX step).
 - **Foot sliding**: fixed for the player (real-velocity `MoveSpeed`, per-row blend tree speeds,
-  legs layer - 5.3 / 7.2), the runner (`moveClipSpeed`) and summons (`walkAnimSpeed`). **Still open: the
+  legs layer - 5.3 / 7.2), the runner (`moveClipSpeed`), summons (`walkAnimSpeed`) and all enemies during a swing (8.2). **Still open: the
   base enemy** walks Walking_B at speed 1 while moving 3 m/s (slides 2.7x). Options: `moveClipSpeed`
   1.1 (fast tiny steps), Running_A at ~3 m/s, or a slower `moveSpeed` (17.1).
 - `PlayerController` sets the legs layer weight by **index 1**. Adding a layer above
