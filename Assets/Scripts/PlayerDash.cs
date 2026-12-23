@@ -9,7 +9,8 @@
 //    Dash  - plays the Animator "Dash" state; PlayerDashState (its
 //            StateMachineBehaviour) feeds the clip time, the body
 //            follows PlayerController's scripted path (same path
-//            as the leap: walls / edges safe).
+//            as the leap: walls / edges safe). With somersault on,
+//            the model also flies an arc and flips (Rogue).
 //    Blink - PlayerController.Teleport, VFX at both ends.
 //  A Dash cancels a running attack (PlayerAttack.AbortForDash);
 //  a Blink does not (a cast goes on from the new spot).
@@ -46,6 +47,9 @@ public class PlayerDash : MonoBehaviour
     private Vector3 flipBasePosition;
     private Quaternion flipBaseRotation;
     private float flipProgress;
+    private Transform flipSpine;         // curled up in the air (null = the model has no such bone)
+    private readonly Transform[] flipThighs = new Transform[2];
+    private readonly Transform[] flipShins = new Transform[2];
 
     public DashDefinition Definition =>
         playerClass != null && playerClass.Definition != null ? playerClass.Definition.dash : null;
@@ -174,7 +178,7 @@ public class PlayerDash : MonoBehaviour
         {
             anim.SetFloat(DashSpeedHash, def.animationSpeed);
             anim.SetTrigger(DashHash);
-            if (def.somersault) StartFlip(anim.transform);
+            if (def.somersault) StartFlip(anim);
         }
         else
         {
@@ -202,6 +206,8 @@ public class PlayerDash : MonoBehaviour
                 controller.FinishLeap();
                 controller.SetPassThroughEnemies(false);
                 moving = false;
+                if (def.somersault && def.arriveVfx != null)   // touchdown
+                    PlayFeedback(def, def.arriveVfx, transform.position, dashDirection, false);
             }
         }
     }
@@ -212,13 +218,21 @@ public class PlayerDash : MonoBehaviour
         EndDash();
     }
 
-    private void StartFlip(Transform visual)
+    private void StartFlip(Animator anim)
     {
+        Transform visual = anim.transform;
         if (visual == transform) return;   // never turn the body itself
         flipVisual = visual;
         flipBasePosition = visual.localPosition;
         flipBaseRotation = visual.localRotation;
         flipProgress = 0f;
+
+        bool human = anim.isHuman;
+        flipSpine     = human ? anim.GetBoneTransform(HumanBodyBones.Spine) : null;
+        flipThighs[0] = human ? anim.GetBoneTransform(HumanBodyBones.LeftUpperLeg) : null;
+        flipThighs[1] = human ? anim.GetBoneTransform(HumanBodyBones.RightUpperLeg) : null;
+        flipShins[0]  = human ? anim.GetBoneTransform(HumanBodyBones.LeftLowerLeg) : null;
+        flipShins[1]  = human ? anim.GetBoneTransform(HumanBodyBones.RightLowerLeg) : null;
     }
 
     private void StopFlip()
@@ -231,17 +245,38 @@ public class PlayerDash : MonoBehaviour
         flipVisual = null;
     }
 
+    // After the Animator wrote the pose: arc, one full turn forward, knees to the chest.
     void LateUpdate()
     {
         DashDefinition def = Definition;
         if (flipVisual == null || def == null) return;
 
-        // One full turn forward around the pivot, plus a small hop.
-        Quaternion turn = Quaternion.Euler(360f * Mathf.SmoothStep(0f, 1f, flipProgress), 0f, 0f);
+        float p = flipProgress;
+        float arc = 4f * p * (1f - p);   // 0 at take-off and landing, 1 at the top
+
+        // The turn happens in the air: feet first on take-off and on landing.
+        float turned = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.88f, p));
+        Quaternion turn = Quaternion.Euler(360f * turned, 0f, 0f);
         Vector3 pivot = Vector3.up * def.somersaultPivot;
-        Vector3 hop = Vector3.up * (Mathf.Sin(flipProgress * Mathf.PI) * def.somersaultHop);
-        flipVisual.localPosition = pivot + hop + turn * (flipBasePosition - pivot);
+        flipVisual.localPosition = pivot + Vector3.up * (arc * def.somersaultHeight)
+                                 + turn * (flipBasePosition - pivot);
         flipVisual.localRotation = turn * flipBaseRotation;
+
+        // Curl quickly, stay curled, open up for the landing.
+        float tuck = def.somersaultTuck * Mathf.Clamp01(arc * 1.6f);
+        if (tuck <= 0f) return;
+        Vector3 axis = flipVisual.right;
+        Bend(flipSpine, axis, 35f * tuck);
+        for (int i = 0; i < 2; i++)
+        {
+            Bend(flipThighs[i], axis, -100f * tuck);   // thighs forward and up
+            Bend(flipShins[i], axis, 110f * tuck);     // heels back under the body
+        }
+    }
+
+    private static void Bend(Transform bone, Vector3 axis, float degrees)
+    {
+        if (bone != null) bone.rotation = Quaternion.AngleAxis(degrees, axis) * bone.rotation;
     }
 
     private void EndDash()

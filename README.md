@@ -1121,7 +1121,7 @@ outlive scene reloads, so a missing `-=` keeps a destroyed object subscribed.
 | Rogue | 25 | 9 | 1.25 | 7.0 (walk 3.15) | Unarmed_Punch | RoguePlayerVisual |
 
 Class skills: Barbarian = `Skill_Leap` (-> `Skill_Leap_2` at level 3); Mage = `Ranged_Magic_Summon`; Rogue = `Skill_ShadowStep` (21.6).
-Dashes (21): Barbarian `Dash_Barbarian` (4.5 m, 2 charges), Rogue `Dash_Rogue` (4 m, faster, 3 charges),
+Dashes (21): Barbarian `Dash_Barbarian` (4.5 m, 2 charges), Rogue `Somersault_Rogue` (6 m leap, 2 charges; 21.6),
 Mage `Blink_Mage` (5.5 m teleport, 2 charges). Run speeds raised ~25% in Phase C (were 4.6 / 5.0 / 5.6).
 
 Growth per level (20.2): Mage +3 HP / +1 dmg, Barbarian +6 HP / +1.5 dmg (rounded), Rogue +3 HP / +1.2 dmg.
@@ -1743,7 +1743,8 @@ C5 mouse / tap targeting.
   | Asset | Mode | Distance | Clip speed | Charges | Refill / charge | Feedback |
   |---|---|---|---|---|---|---|
   | `Dash_Barbarian` | Dash | 4.5 m | 1.2 | 2 | 1.5 s | Dash_Whoosh_01-02 |
-  | `Dash_Rogue` | Dash | 4 m | 1.5 | 3 | 1.2 s | Dash_Whoosh_01-02 |
+  | `Somersault_Rogue` | Dash + somersault | 6 m | 0.6 | 2 | 2.5 s | Dash_Whoosh_01-02 |
+  | `Dash_Rogue` (spare) | Dash | 4 m | 1.5 | 3 | 1.2 s | Dash_Whoosh_01-02 |
   | `Blink_Mage` | Blink | 5.5 m | - | 2 | 1.8 s | `VFX_Blink_Out` / `VFX_Blink_In`, Blink_01-02 |
 
 - **Dash mode**: direction = stick / WASD, else facing. Cancels a running attack
@@ -1913,12 +1914,14 @@ target. A red "loop match" light is fine on a clip that plays once.
 - **VFX** (`ShadowTrailVfx`): pale motes at both ends of the path that melt into indigo smoke, no flash or
   ring, so it can't be confused with the Mage's blink. Sounds `ShadowStep_01-02` (generated).
 
-**Somersault** (`DashDefinition.somersault`, off): flips the model once during the dash; distance, dodge
-window and collider don't change. For a ground roll: `somersaultPivot` ~0.5, `somersaultHop` 0. The pack
-has no roll or flip clip.
+**Somersault leap (Rogue's Space)**: `Somersault_Rogue`, a Dash with `somersault` on. 6 m in ~0.6 s, 2 charges,
+2.5 s each, no damage until touchdown. The capsule follows the normal dash path along the ground and passes
+through enemies; only the model flies: a 2.2 m arc, one forward flip, knees and back curled in code
+(`PlayerDash.LateUpdate`), because the pack has no flip clip. It can't jump over walls. The quick lunge is still
+there: put `Dash_Rogue` back into `Class_Rogue.dash`.
 
 ### 21.7 Next / todo and brainstorm
-- **Rogue somersault or roll**: try the option on `Dash_Rogue` (21.6), then keep or drop it.
+- **Hero models** from KayKit Adventurers (Barbarian, Mage, Rogue) instead of the skeletons - undecided.
 - **Skeleton crossbow enemy**: aims, shoots, reloads (`Ranged_2H_Reload`) - the reload is the player's opening.
 - **Rogue melee attack** with short blades / daggers. Few weapon models now: may need another KayKit pack.
 - **Rogue projectiles**: darts, a boomerang that stuns several enemies.

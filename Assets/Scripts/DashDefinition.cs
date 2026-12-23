@@ -39,13 +39,16 @@ public class DashDefinition : ScriptableObject
     [Range(0f, 1f)] public float invulnerableFrom = 0f;
     [Range(0f, 1f)] public float invulnerableTo = 0.8f;
 
-    [Header("Somersault (Dash mode, visual only)")]
-    [Tooltip("The model flips forward once during the dash. Distance, dodge window and hits stay the same.")]
+    [Header("Somersault leap (Dash mode)")]
+    [Tooltip("The model jumps in an arc and flips forward once, knees tucked. The body follows the normal " +
+             "dash path on the ground, so walls, edges and the dodge window work as for a dash.")]
     public bool somersault = false;
+    [Tooltip("Top of the arc in metres.")]
+    public float somersaultHeight = 2.2f;
     [Tooltip("Height of the point the model turns around, in metres.")]
     public float somersaultPivot = 0.9f;
-    [Tooltip("Extra height in the middle of the flip. ~0.5 = somersault, 0 with a low pivot = ground roll.")]
-    public float somersaultHop = 0.5f;
+    [Tooltip("How far knees and back curl up in the air. 0 = stiff, 1 = a tight ball.")]
+    [Range(0f, 1f)] public float somersaultTuck = 0.85f;
 
     [Header("Shove (Dash mode)")]
     [Tooltip("Barbarian charge: enemies the body runs through are knocked aside (and stunned) " +
@@ -71,7 +74,7 @@ public class DashDefinition : ScriptableObject
     [Header("Feedback")]
     [Tooltip("Spawned where the dash starts, facing the dash direction.")]
     public GameObject vfx;
-    [Tooltip("Blink only: spawned where the player appears. Empty = the same as vfx.")]
+    [Tooltip("Blink: where the player appears (empty = the same as vfx). Somersault: on landing.")]
     public GameObject arriveVfx;
     public float vfxLifetime = 1f;
     public AudioClip[] sounds;

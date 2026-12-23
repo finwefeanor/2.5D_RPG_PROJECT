@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ff2188a9ce47485e98672f63c0a07618, type: 3}
+  m_Name: Somersault_Rogue
+  m_EditorClassIdentifier: Assembly-CSharp::DashDefinition
+  mode: 0
+  distance: 6
+  maxDrop: 10
+  animationSpeed: 0.6
+  moveFrom: 0
+  moveTo: 0.88
+  invulnerableFrom: 0
+  invulnerableTo: 0.88
+  somersault: 1
+  somersaultPivot: 0.9
+  somersaultHeight: 2.2
+  somersaultTuck: 0.85
+  shoveEnemies: 0
+  shoveRadius: 0.9
+  shoveDistance: 2.5
+  shoveStun: 0.6
+  shoveShake: 0.2
+  blinkInvulnerableTime: 0.25
+  charges: 2
+  rechargeTime: 2.5
+  vfx: {fileID: 7583110667154324538, guid: d2169c92fa8c2ed4083572fca964276d, type: 3}
+  arriveVfx: {fileID: 7583110667154324538, guid: d2169c92fa8c2ed4083572fca964276d, type: 3}
+  vfxLifetime: 1.5
+  sounds:
+  - {fileID: 8300000, guid: f92ae80a4d9341afad4a79fff2e8924e, type: 3}
+  - {fileID: 8300000, guid: 8fe066c319294b6a96229bdc2576d482, type: 3}
+  volume: 0.6

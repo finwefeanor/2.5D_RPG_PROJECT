@@ -49,9 +49,9 @@ MonoBehaviour:
   stepSounds:
   - {fileID: 8300000, guid: 58f5ce6ba40642cca039c967a6c51a04, type: 3}
   - {fileID: 8300000, guid: 995b15f566b345c3b46df3097369a7d8, type: 3}
-  swapWeapon: {fileID: 919132149155446097, guid: d32a98594b76fd94cb0cbd2470afc810, type: 3}
+  swapWeapon: {fileID: 919132149155446097, guid: 44adeb929f3636842a4c069cf3b1e703, type: 3}
   swapWeaponRotation: {x: 0, y: -150, z: -15}
-  swapWeaponScale: 0.6
+  swapWeaponScale: 0.8
   nextInCombo: {fileID: 0}
   comboInputOpens: 0.2
   comboChainAt: 0.5
