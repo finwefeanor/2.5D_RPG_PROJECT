@@ -19,6 +19,9 @@ MonoBehaviour:
   sparkLifetime: 1.5
   stunVfx: {fileID: 3978468498967420753, guid: 5c7c9d1d60791ec47af17d21e762f2e4, type: 3}
   minStunShown: 0.25
+  frostCoat: {fileID: 2100000, guid: c12c94be5495bd3eb17c9d5b09dd574d, type: 2}
+  iceSpikes: {fileID: 2100000, guid: e1949079e924665698da23755307672e, type: 2}
+  thawVfx: {fileID: 1462356372853568286, guid: 794ddcd4156e8be4caa0006cc405da08, type: 3}
   numberFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   numberSize: 28.7
   heavyNumberSize: 70

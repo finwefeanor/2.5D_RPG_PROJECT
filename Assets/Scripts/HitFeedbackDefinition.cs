@@ -26,8 +26,16 @@ public class HitFeedbackDefinition : ScriptableObject
     [Header("Stun")]
     [Tooltip("Looping effect over a stunned enemy's head, removed when the stun ends.")]
     public GameObject stunVfx;
-    [Tooltip("Stuns shorter than this show nothing.")]
+    [Tooltip("Stuns (stars) and freezes (ice) shorter than this show nothing.")]
     public float minStunShown = 0.25f;
+
+    [Header("Frozen (FrozenLook)")]
+    [Tooltip("Ice over the enemy's body. Shader RPG/Frost Coat. Empty = no coat.")]
+    public Material frostCoat;
+    [Tooltip("Spikes around its feet. Shader RPG/Ice Crystal. Empty = no spikes.")]
+    public Material iceSpikes;
+    [Tooltip("Burst when the ice breaks.")]
+    public GameObject thawVfx;
 
     [Header("Damage numbers")]
     [Tooltip("Empty = TextMeshPro's default font.")]

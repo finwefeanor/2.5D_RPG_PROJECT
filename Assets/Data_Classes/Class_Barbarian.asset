@@ -31,4 +31,6 @@ MonoBehaviour:
   moreSkills:
   - ability: {fileID: 11400000, guid: 06f363f46e34de4bf085b66ba4791a5c, type: 2}
     requiredLevel: 2
-    upgrades: []
+    upgrades:
+    - level: 4
+      ability: {fileID: 11400000, guid: da613cd1c04e0623a1e4261a9f00953e, type: 2}

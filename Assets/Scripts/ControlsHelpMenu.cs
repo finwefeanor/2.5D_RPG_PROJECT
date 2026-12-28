@@ -36,6 +36,7 @@ public class ControlsHelpMenu : MonoBehaviour
         { "J",               "Attack the nearest enemy" },
         { "Right mouse / Q", "Class skill" },
         { "K",               "Skills - choose the class skill" },
+        { "F1 / F2 / F3",    "Switch the class skill" },
         { "Shift (hold)",    "Stand still while attacking" },
         { "E",               "Talk to the merchant (shop)" },
         { "Tab",             "Inventory" },

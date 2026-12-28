@@ -991,6 +991,7 @@ public class PlayerAttack : MonoBehaviour
         if (activeAttack == null || abortedByDash) return;
         contactDone = true;   // the hit is out - the cancel window may open now
         SpawnContactVfx();
+        SpawnGroundIce();
 
         if (activeAttack.delivery == AbilityDelivery.Summon)
         {
@@ -1068,6 +1069,15 @@ public class PlayerAttack : MonoBehaviour
         // A slash travels with the player; dust stays where it was kicked up.
         if (vfx.GetComponent<SlashVfx>() != null) vfx.transform.SetParent(transform, true);
         Destroy(vfx, 3f);
+    }
+
+    // Size and time come from the hit itself, so the ice shows exactly who is in reach.
+    private void SpawnGroundIce()
+    {
+        if (activeAttack.groundIce == null || controller == null) return;
+        float radius = activeAttack.aoeRadius > 0f ? activeAttack.aoeRadius : activeAttack.range;
+        GroundIce ice = Instantiate(activeAttack.groundIce, transform.position, Quaternion.identity);
+        ice.Play(radius, activeAttack.freezeDuration, controller.groundLayers);   // removes itself
     }
 
     // Particle systems ignore their parent's scale unless told otherwise.

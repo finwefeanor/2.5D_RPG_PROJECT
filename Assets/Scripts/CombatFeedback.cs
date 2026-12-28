@@ -9,6 +9,8 @@
 //      every hit; the melee attacker through GameEvents.OnHitStop).
 //      Per Animator, NOT Time.timeScale - menus own timeScale, and
 //      with co-op later one player's hit must not freeze the other.
+//    - frozen enemies: the same freeze, held as long as
+//      Enemy.IsFrozen, plus the ice (FrozenLook)
 //  The flash and the lean are on the enemy itself (HitReaction);
 //  camera shake is on the camera (GameEvents.OnCameraShake).
 //  The look comes from a HitFeedbackDefinition asset.
@@ -30,6 +32,7 @@ public class CombatFeedback : MonoBehaviour
     {
         public float speedBefore;
         public float until;
+        public Enemy ice;      // set = also held until this enemy is no longer frozen
     }
     private readonly Dictionary<Animator, Freeze> frozen = new Dictionary<Animator, Freeze>();
     private readonly List<Animator> releaseList = new List<Animator>();
@@ -96,8 +99,16 @@ public class CombatFeedback : MonoBehaviour
 
         if (e.animator != null) FreezeAnimator(e.animator, r.impact.hitStop);
 
-        // A real stun, after the enemy's resistance (the Boss shrugs most of it off).
-        float stun = r.impact.stun * (1f - Mathf.Clamp01(e.knockbackResist));
+        // A real stun / freeze, after the enemy's resistance (the Boss shrugs most of it off).
+        float keep = 1f - Mathf.Clamp01(e.knockbackResist);
+        float freeze = r.impact.freeze * keep;
+        if (!r.killed && freeze > 0f)
+        {
+            HoldWhileFrozen(e);
+            if (freeze >= definition.minStunShown) FrozenLook.Show(e, definition);
+        }
+
+        float stun = r.impact.stun * keep;
         if (!r.killed && definition.stunVfx != null && stun >= definition.minStunShown && !stunEffects.ContainsKey(e))
             stunEffects[e] = Instantiate(definition.stunVfx, e.transform.position + Vector3.up * (height + 0.15f),
                                          Quaternion.identity, e.transform);
@@ -136,12 +147,29 @@ public class CombatFeedback : MonoBehaviour
         a.speed = 0f;
     }
 
+    // Enemy decides how long (IsFrozen). A dead enemy is not frozen, so it can fall.
+    private void HoldWhileFrozen(Enemy e)
+    {
+        Animator a = e.animator;
+        if (a == null) return;
+        if (!frozen.TryGetValue(a, out Freeze f))
+        {
+            f = new Freeze { speedBefore = a.speed, until = Time.time };
+            frozen[a] = f;
+            a.speed = 0f;
+        }
+        f.ice = e;
+    }
+
     private void UpdateFreezes()
     {
         if (frozen.Count == 0) return;
         releaseList.Clear();
         foreach (KeyValuePair<Animator, Freeze> kv in frozen)
-            if (kv.Key == null || Time.time >= kv.Value.until) releaseList.Add(kv.Key);
+        {
+            bool inIce = kv.Value.ice != null && kv.Value.ice.IsFrozen;
+            if (kv.Key == null || (Time.time >= kv.Value.until && !inIce)) releaseList.Add(kv.Key);
+        }
 
         foreach (Animator a in releaseList)
         {

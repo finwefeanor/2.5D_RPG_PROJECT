@@ -7,6 +7,7 @@
 //  the right mouse button / Q / SKILL button.
 //  Opens with K or the SKILLS button; the game is paused while
 //  it is open. Builds its own UI in code, nothing to wire.
+//  F1, F2, F3... pick row 1, 2, 3 directly, also while playing.
 //
 //  Shows and asks only. The tree is data in
 //  CharacterClassDefinition, the choice belongs to PlayerClass.
@@ -18,6 +19,9 @@ public class SkillMenu : MonoBehaviour
 {
     [Tooltip("Key that opens / closes the screen on PC.")]
     public KeyCode key = KeyCode.K;
+
+    [Tooltip("Pick row 1, 2, 3... of the skill tree without opening the screen (like Diablo 2).")]
+    public KeyCode[] rowKeys = { KeyCode.F1, KeyCode.F2, KeyCode.F3, KeyCode.F4 };
 
     // Esc closes this screen; PauseMenu must ignore it for that frame (like ControlsHelpMenu).
     public static bool OwnsEscape => isOpen || closedFrame == Time.frameCount;
@@ -59,6 +63,11 @@ public class SkillMenu : MonoBehaviour
     {
         if (key != KeyCode.None && Input.GetKeyDown(key)) Toggle();
         else if (isOpen && Input.GetKeyDown(KeyCode.Escape)) Close();
+
+        // Not under another screen (pause, class picker): the time stands still there too.
+        if (!isOpen && Time.timeScale == 0f) return;
+        for (int i = 0; i < rowKeys.Length; i++)
+            if (rowKeys[i] != KeyCode.None && Input.GetKeyDown(rowKeys[i])) Choose(i);
     }
 
     private static PlayerClass Player
@@ -98,7 +107,8 @@ public class SkillMenu : MonoBehaviour
 
     private void Choose(int branch)
     {
-        if (Player != null && Player.ChooseSkill(branch)) DrawTree();
+        if (Player == null || !Player.ChooseSkill(branch)) return;   // no such row, or still locked
+        if (isOpen) DrawTree();
     }
 
     // ---------------------------------------------------------
@@ -141,6 +151,7 @@ public class SkillMenu : MonoBehaviour
                 Line(new Vector2(left + TrunkWidth / 2f, y), new Vector2(TrunkWidth, 6f), unlocked ? LineOn : LineOff);
 
             string state = chosen ? "ON THE SKILL BUTTON" : unlocked ? "Click to use" : "Needs level " + c.BranchLevel(i);
+            if (i < rowKeys.Length && rowKeys[i] != KeyCode.None) state = rowKeys[i] + "   -   " + state;
             GameObject card = Card(skill, state, new Vector2(cardX, y), new Vector2(CardWidth, CardHeight),
                                    chosen ? CardChosen : unlocked ? CardColor : CardLocked, unlocked, chosen);
             if (unlocked)
@@ -213,7 +224,7 @@ public class SkillMenu : MonoBehaviour
         Anchor(title.rectTransform, new Vector2(0f, 0.87f), new Vector2(1f, 0.97f));
         Text hint = MakeText(panel.transform, "Hint", 26, FontStyle.Italic, Color.white, TextAnchor.MiddleCenter);
         Anchor(hint.rectTransform, new Vector2(0f, 0.81f), new Vector2(1f, 0.87f));
-        hint.text = "Choose the skill for the right mouse button / Q / SKILL button";
+        hint.text = "Choose the skill for the right mouse button / Q / SKILL button. F1, F2, F3 do it while playing";
 
         var treeGO = new GameObject("Tree", typeof(RectTransform));
         treeGO.transform.SetParent(panel.transform, false);

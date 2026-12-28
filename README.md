@@ -62,6 +62,7 @@ system works. Read sections 1-4 once; after that, use it as a reference.
 | Shift (hold) | Stand still: attack without walking while a move key is held | `PlayerAttack.StandStill` |
 | E | Open / close shop (near the merchant) | `ShopKeeperInteraction` |
 | K | Open / close the skill screen (21.7) | `SkillMenu` |
+| F1 / F2 / F3 / F4 | Put row 1 / 2 / 3 / 4 of the skill screen on the skill button, without opening it | `SkillMenu.rowKeys` |
 | Tab | Open / close inventory | `InventoryUIController` |
 | Esc | Pause menu (Save / New Game / Restart / Quit / Controls). Closes the controls screen when it is open | `PauseMenu`, `ControlsHelpMenu` |
 | C | Re-open the class picker (editor + development builds only) | `ClassSelectMenu` |
@@ -95,7 +96,8 @@ Assets/
                       Zombie/ (ZombieMuscles_Walk / _Idle / _Attack recipes, Zombie_* clips made with
                       Clip Muscle Edit, ZombieAnimationController override),
                       Knight/ (KnightAnimationController: the Knight's OWN controller, not an override - 8.5)
-  Shaders/            Sand.shader (RPG/Sand) + SandMat, SandStamp.shader + M_SandStamp (trail painting),
+  Shaders/            FrostCoat, IceCrystal, GroundIce + FrostCommon.hlsl (21.8),
+                      Sand.shader (RPG/Sand) + SandMat, SandStamp.shader + M_SandStamp (trail painting),
                       SG_Sand.shadergraph (first attempt, unused - see 19)
   PlayerNoFriction.physicMaterial   on the player capsule (no sticking to walls)
   Icons/Items/        item icons made by Generate Item Icons (13), one PNG Sprite per ItemData
@@ -451,6 +453,8 @@ every skeleton sharing the KayKit material.
 | `hitAngle` | Melee arc for this attack in degrees. 0 = `PlayerAttack.meleeHitAngle` |
 | `contactVfxYaw` / `contactVfxScale` / `projectileScale` | Turn / size of the contact VFX, size of the projectile |
 | `description` | Skill only: text on the skill screen (21.7) |
+| `freezeDuration` | Seconds the hit enemies are frozen solid (21.8). Use this or `stunDuration` |
+| `groundIce` | Prefab with `GroundIce`: ice over the ground, as big as `aoeRadius`, for `freezeDuration` (21.8) |
 | `delivery` | What the contact-frame event does. `Melee` = hit sphere + front arc (`PlayerAttack.meleeHitAngle`). `Projectile` = spawns `projectilePrefab` at `FirePoint`. `Summon` = `PlayerSummons.Spawn` (7.7) |
 | `summonPrefab` | Summon only: prefab with a `Summon` component |
 | `summonCount` | Summon only: how many appear per cast |
@@ -641,7 +645,7 @@ it can't fire later by surprise.
 - Skill assets are separate from weapon attacks: `Skill_Leap` uses the JumpChop clip (AttackIndex 1)
   with its own damage (1.8), range (2), cooldown (3 s) and a 6 m leap (7.9). The Axe has its own overhead
   `Attack_1H_Chop` (AttackIndex 5), so the jump chop is Barbarian-only.
-- Which of the class's skills is on the button: the skill screen (21.7). Later: F1-F4 to switch, weapon-type
+- Which of the class's skills is on the button: the skill screen or F1-F4 (21.7). Later: weapon-type
   requirements, mana.
 
 ### 7.5 Animation Events and relays
@@ -1556,14 +1560,17 @@ Progression / later (20.6)
 | `GameManager` | GameManager | Singleton; holds `Player` (`PlayerRefs`) |
 | `GoldPickup` | CubeCollectible | Spinning gold, adds gold on touch |
 | `HitFeedbackDefinition` | asset | How hits look: spark + number colour per damage type, number size / motion, hit stop cap |
-| `HitImpact` | - | Struct: hitStop / knockback / stun travelling with a hit; also `EnemyDamageReport` |
+| `FrozenLook` | added to a frozen enemy | Ice coat (extra material), spikes at the feet, burst at the end (21.8) |
+| `GroundIce` | VFX_GroundIce | Frost Nova's ice on the ground: disc on the real ground + spikes (21.8) |
+| `IceMesh` | - | Builds ice spikes as one mesh, for the two above |
+| `HitImpact` | - | Struct: hitStop / knockback / stun / freeze travelling with a hit; also `EnemyDamageReport` |
 | `HitReaction` | enemy root | White flash (emission) + procedural lean away from the hit |
 | `ICombatAnimationReceiver` | interface | What `AnimationEventRelay` / `EnemyAttackState` call: `Enemy`, `Summon` |
 | `ICombatTarget` | interface | What an enemy can attack: `PlayerHealth`, `Summon` |
 | `InteractButtonRelay` | HUDCanvas | Interact button -> `GameEvents.InteractPressed` |
 | `ShadowTrailVfx` | VFX_ShadowTrail | Motes and smoke along the Shadow Step path (21.6) |
 | `SlashVfx` | VFX_Slash_* | Draws a blade's arc / thrust streak as a sweeping, fading mesh (21.5) |
-| `SkillMenu` | GameManager | Skill tree screen (K / SKILLS button) |
+| `SkillMenu` | GameManager | Skill tree screen (K / SKILLS button) and the F1-F4 keys |
 | `SkillButtonUI` | HUDCanvas | Skill button: pointer down -> `GameEvents.SkillPressed`, cooldown overlay, hide when no skill |
 | `HUDMenuButtons` | HUDCanvas | Builds the II (pause) and BAG (inventory) touch buttons |
 | `Interactions` | - | Legacy 2D-era NPC / shopkeeper |
@@ -1849,8 +1856,8 @@ C5 mouse / tap targeting.
 
 | Piece | Job |
 |---|---|
-| `AbilityDefinition` *Impact* | Data per attack: `hitStop`, `shake`, `knockback`, `stunDuration`, `aoeRadius` |
-| `HitImpact` | The hitStop / knockback / stun bundle that travels with a hit |
+| `AbilityDefinition` *Impact* | Data per attack: `hitStop`, `shake`, `knockback`, `stunDuration`, `freezeDuration`, `aoeRadius` |
+| `HitImpact` | The hitStop / knockback / stun / freeze bundle that travels with a hit |
 | `PlayerAttack` | Melee: hits, then ONE attacker hit stop (`GameEvents.HitStop` on its own Animator) and ONE shake per swing. `aoeRadius` > 0 = every enemy around the player (leap landing), and it shakes even on a miss |
 | `ArrowProjectile` | Passes the impact; its own `impactEffect` now only for walls / ground (enemies get a typed spark) |
 | `Enemy` | Decides: damage, push direction (away from the attacker), knockback (`knockbackResist`), stun, flinch. Reports every hit (`GameEvents.EnemyDamaged`) |
@@ -2037,17 +2044,37 @@ other rows with `requiredLevel`. Saved as `SaveSkill` (ability asset name). All 
 
 | Class | Row 1 | Row 2 (level 2) |
 |---|---|---|
-| Barbarian | Leap -> Leap II | Whirlwind: 4 spins, 2.6 m, x0.6 per spin, cooldown 6 s |
-| Mage | Summon | Frost Nova: 4 m, x1 ice, stun 1.5 s, cooldown 7 s |
+| Barbarian | Leap -> Leap II | Whirlwind: 4 spins, 2.6 m, x0.6 per spin, cooldown 6 s -> Whirlwind II at level 4: `animationSpeed` 3 instead of 1.5 |
+| Mage | Summon | Frost Nova: 4 m, x1 ice, frozen 2.5 s (21.8), cooldown 7 s |
 | Rogue | Shadow Step | Smoke Bomb: 3.5 m, x0.4, stun 2 s, cooldown 8 s |
 
-New skill: make the ability, add it to `moreSkills`. Longer whirlwind: `animationLoops` AND the exit time of the
+F1 / F2 / F3 / F4 (`SkillMenu.rowKeys`) pick row 1-4 while playing; a locked row does nothing, a running cooldown
+goes on. New skill: make the ability, add it to `moreSkills`. Longer whirlwind: `animationLoops` AND the exit time of the
 Spinning state in MageAnimationController.
 Fast test of levels: Play mode, right-click `PlayerProgression` -> Level up.
 
 **Also**: merchant title (`NameTag`), skeleton materials glow about half as much (emission 0.46 -> 0.24).
 
-### 21.8 Next / todo and brainstorm
+### 21.8 Ice: frozen enemies and frozen ground
+
+`AbilityDefinition.freezeDuration` > 0 freezes every enemy the hit reaches; `groundIce` adds the ice on the ground.
+Any ability can use them (an ice bolt that freezes = one number).
+
+| Piece | Job |
+|---|---|
+| `Enemy` | Decides: `IsFrozen` / `FrozenUntil`. Frozen = stunned + the pose is held. Time x (1 - `knockbackResist`). Hits still hurt and push, but no flinch and no lean. When the ice breaks it plays Hit_A, so a frozen swing is cancelled |
+| `CombatFeedback` | Holds the Animator while `IsFrozen` (same mechanism as the hit stop) and adds `FrozenLook` |
+| `FrozenLook` | Adds the material `Ice_FrostCoat` on top of the enemy's own ones and takes it off again; spikes at the feet; `thawVfx` at the end or on death |
+| `GroundIce` (VFX_GroundIce) | Disc sampled onto the ground (rays on `PlayerController.groundLayers`) + ring of spikes. Spreads, stays for `freezeDuration`, melts |
+| `HitFeedback_Default` | `frostCoat`, `iceSpikes`, `thawVfx` |
+
+Look: `Materials/Vfx/Ice_FrostCoat`, `Ice_Ground`, `Ice_Crystal` (colours, opacity, frost amount, crack width). The
+values under "Set by..." are written by the scripts. Spikes: `spikes` / `spikeLength` on VFX_GroundIce.
+The coat covers meshes with one material (all KayKit characters); on a mesh with several parts only the last is coated.
+
+### 21.9 Next / todo and brainstorm
+- Own spots around the player for ALL melee enemies (a second ring waits). NavMesh stays, only the destination changes.
+- Ranged enemy: keeps its distance; its shots pass through other enemies, only walls stop them.
 - Decide `holdAttack` (21.4); the same for holding ATTACK on the phone.
 - Next patch: Knight shield block + changing sword attacks.
 - Knight: several sword attacks / a boss pattern, a real block with the shield (8.5).

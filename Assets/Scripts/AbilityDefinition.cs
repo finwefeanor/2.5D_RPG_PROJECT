@@ -112,6 +112,10 @@ public class AbilityDefinition : ScriptableObject
              "even inside its flinch immunity. 0 = none.")]
     public float stunDuration = 0f;
 
+    [Tooltip("Seconds each hit enemy is frozen solid: can't move or attack, holds its pose under a coat " +
+             "of ice. Use this OR stunDuration. Less on enemies with knockbackResist. 0 = none.")]
+    public float freezeDuration = 0f;
+
     [Tooltip("Melee only: > 0 = hits every enemy within this radius around the PLAYER, in all " +
              "directions (leap landing), instead of the hit sphere in front. 0 = normal hit.")]
     public float aoeRadius = 0f;
@@ -135,6 +139,10 @@ public class AbilityDefinition : ScriptableObject
 
     [Tooltip("Size of contactVfx. 1 = as built.")]
     public float contactVfxScale = 1f;
+
+    [Tooltip("Ice that runs over the ground around the player (Frost Nova). Its size is aoeRadius, it stays " +
+             "for freezeDuration. Empty = none.")]
+    public GroundIce groundIce;
 
     [Tooltip("Projectiles only: size of the projectile (and its collider). 1 = as built.")]
     public float projectileScale = 1f;

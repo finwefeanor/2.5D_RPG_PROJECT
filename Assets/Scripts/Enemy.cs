@@ -214,6 +214,9 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     public float BodyRadius => bodyRadius;   // the player's leap lands this far from the centre
     public float BodyHeight => bodyHeight;
     public bool IsStunned => Time.time < stunnedUntil;
+    public bool IsFrozen => !isDead && Time.time < FrozenUntil;   // solid ice: CombatFeedback / FrozenLook show it
+    public float FrozenUntil { get; private set; }
+    private bool thawing;            // the ice is not off yet: Hit_A when it breaks
     private DamageType lastDamageType = DamageType.Physical;   // picks the hurt sound (Hit_A event)
 
     private bool playerDead = false;
@@ -283,6 +286,8 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
             return;
         }
 
+        if (thawing) BreakOutOfIce();
+
         UpdateMoveAnimSpeed();
 
         // From the request to the end of the clip the swing is committed: no new target, no new
@@ -317,7 +322,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     // out, like its walk); without one it relaxes.
     private void UpdateIdlePose()
     {
-        if (animator == null || isDead) return;
+        if (animator == null || isDead || IsFrozen) return;
         bool alert = target != null && !playerDead;
         animator.SetFloat(CombatIdleHash, alert ? 1f : 0f, alert ? 0.05f : 0.4f, Time.deltaTime);
     }
@@ -474,7 +479,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     // from layer LegsWhileAttacking - only while the body really moves.
     private void UpdateLegsLayer()
     {
-        if (legsLayer < 0) return;
+        if (legsLayer < 0 || IsFrozen) return;   // frozen: the whole pose stays
         bool legsWalk = !isDead && !IsStunned && Swinging && ForwardSpeed() > 0.1f;
         float weight = Mathf.MoveTowards(animator.GetLayerWeight(legsLayer), legsWalk ? 1f : 0f,
                                          Time.deltaTime / 0.1f);
@@ -724,10 +729,21 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     // (the player's weapon hitSound still plays from PlayerAttack).
     private void React(Vector3 push, HitImpact impact)
     {
+        float keep = 1f - Mathf.Clamp01(knockbackResist);
+        if (impact.freeze > 0f && keep > 0f) Freeze(impact.hitStop + impact.freeze * keep);
+
+        // A block of ice: it flashes and can be pushed, but doesn't bend or flinch.
+        if (IsFrozen)
+        {
+            if (hitReaction != null) hitReaction.Flash(lastDamageType);
+            StartKnockback(push, impact);
+            if (impact.stun > 0f) stunnedUntil = Mathf.Max(stunnedUntil, Time.time + impact.stun * keep);
+            return;
+        }
+
         if (hitReaction != null) hitReaction.Play(push, 1f + impact.knockback * 0.5f, lastDamageType);
 
-        float keep = 1f - Mathf.Clamp01(knockbackResist);
-        if (impact.IsHeavy && keep > 0f)
+        if ((impact.knockback > 0f || impact.stun > 0f) && keep > 0f)
         {
             StartKnockback(push, impact);
             if (impact.stun > 0f)
@@ -746,6 +762,23 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
             animator.SetTrigger(HitHash);
             nextFlinchTime = Time.time + flinchImmunity;
         }
+    }
+
+    // Frozen = stunned, plus the held pose. A second freeze extends it, never shortens it.
+    private void Freeze(float seconds)
+    {
+        FrozenUntil = Mathf.Max(FrozenUntil, Time.time + seconds);
+        stunnedUntil = Mathf.Max(stunnedUntil, FrozenUntil);
+        thawing = true;
+    }
+
+    // The ice breaks: a flinch, so a swing that was frozen half-way doesn't go on.
+    private void BreakOutOfIce()
+    {
+        thawing = false;
+        if (neverFlinch || animator == null) return;
+        animator.SetTrigger(HitHash);
+        nextFlinchTime = Time.time + flinchImmunity;
     }
 
     // Flat, away from the attacker. Unknown attacker: pushed backwards.

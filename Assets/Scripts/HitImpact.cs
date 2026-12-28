@@ -1,7 +1,8 @@
 // ============================================================
 //  HitImpact.cs  -  Assets/Scripts/
 //
-//  What a hit does BEYOND its damage (C3): freeze, push, stun.
+//  What a hit does BEYOND its damage (C3): hit stop, push, stun,
+//  freeze (ice).
 //  The numbers live on the AbilityDefinition (data); HitImpact
 //  is just the bundle that travels with the hit:
 //    PlayerAttack / ArrowProjectile -> Enemy.TakeDamage(.., impact)
@@ -26,15 +27,24 @@ public struct HitImpact
     [Tooltip("Seconds the victim can't move or attack.")]
     public float stun;
 
+    [Tooltip("Seconds the victim is frozen solid (ice): a stun that also holds the pose.")]
+    public float freeze;
+
     public static HitImpact None => default;
 
-    // Pushes or stuns: plays Hit_A even inside the flinch immunity.
-    public bool IsHeavy => knockback > 0f || stun > 0f;
+    // Pushes, stuns or freezes: shown bigger; a push / stun plays Hit_A even inside the flinch immunity.
+    public bool IsHeavy => knockback > 0f || stun > 0f || freeze > 0f;
 
     public static HitImpact From(AbilityDefinition a)
     {
         if (a == null) return default;
-        return new HitImpact { hitStop = a.hitStop, knockback = a.knockback, stun = a.stunDuration };
+        return new HitImpact
+        {
+            hitStop = a.hitStop,
+            knockback = a.knockback,
+            stun = a.stunDuration,
+            freeze = a.freezeDuration
+        };
     }
 }
 
