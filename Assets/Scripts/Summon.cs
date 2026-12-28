@@ -98,7 +98,7 @@ public class Summon : MonoBehaviour, ICombatAnimationReceiver, ICombatTarget
     public AudioClip[] attackSwingClips;
 
     [Range(0f, 1f)]
-    public float attackSwingVolume = 0.5f;
+    public float attackSwingVolume = 0.25f;
 
     [Tooltip("Impact sounds, only when the swing really hits. Empty = silent.")]
     public AudioClip[] attackHitClips;

@@ -939,6 +939,9 @@ Walking_B ~1.1, Running_A ~3.4, Skeletons_Walking ~0.7 m/s.
   `EnemyDeathVoice(2).wav` (identical files, a human voice) is used by the Knight.
 - Knight: hurt = impactPlate_light / _heavy (metal plate), death = EnemyDeathVoice, swing = sword_whoosh, impact = stab_knife_02 (same as skeletons).
   First picks from the clips in the project.
+- Zombie attack: swing = `Zombie_Swing_01/02` (soft arm whoosh, `Dash_Whoosh` slowed down and low-passed), impact =
+  impactPunch_heavy_002-004. Set as overrides on the variant. `attackSwingVolume`: 0.25 for swords (at 0.5 the
+  whoosh was as loud as the stab), 0.3 for the zombie.
 - `Bone_Hit_*` / `Bone_Death_*` were **generated** (modal "bone clack" synthesis + noise + small room)
   and matched to Skeleton_Hit_01/02 by noisiness / brightness. `Player_Hurt_Low` / `_Soft` are
   pitched variants of the existing grunts. Replace any that sound synthetic with real recordings.

@@ -56,6 +56,38 @@ PrefabInstance:
       propertyPath: attackRecovery
       value: 0.9
       objectReference: {fileID: 0}
+    - target: {fileID: 2110713012232207241, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: attackSwingVolume
+      value: 0.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 2110713012232207241, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: attackSwingClips.Array.size
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 2110713012232207241, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: attackHitClips.Array.size
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 2110713012232207241, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: 'attackSwingClips.Array.data[0]'
+      value: 
+      objectReference: {fileID: 8300000, guid: e8a525494c710e125e08e120305f63ce, type: 3}
+    - target: {fileID: 2110713012232207241, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: 'attackSwingClips.Array.data[1]'
+      value: 
+      objectReference: {fileID: 8300000, guid: b33b85c7ca8f3059f4d24f7e2e454d48, type: 3}
+    - target: {fileID: 2110713012232207241, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: 'attackHitClips.Array.data[0]'
+      value: 
+      objectReference: {fileID: 8300000, guid: d7d6795769b81c19f97e190eecd2af8f, type: 3}
+    - target: {fileID: 2110713012232207241, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: 'attackHitClips.Array.data[1]'
+      value: 
+      objectReference: {fileID: 8300000, guid: 138bdad35432605f1a55acfda08470f6, type: 3}
+    - target: {fileID: 2110713012232207241, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: 'attackHitClips.Array.data[2]'
+      value: 
+      objectReference: {fileID: 8300000, guid: 92b48c63d5be8cba4aa4c04c67b91bde, type: 3}
     - target: {fileID: 2110713012232207243, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
       propertyPath: m_LocalPosition.x
       value: 11.22
