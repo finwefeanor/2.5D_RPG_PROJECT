@@ -35,8 +35,8 @@ MonoBehaviour:
   shake: 0.2
   knockback: 0
   stunDuration: 0
-  freezeDuration: 2.5
-  aoeRadius: 4
+  freezeDuration: 4
+  aoeRadius: 20
   contactVfx: {fileID: 1462356372853568286, guid: 794ddcd4156e8be4caa0006cc405da08, type: 3}
   contactVfxHeight: 0.4
   contactVfxRoll: 0
@@ -67,7 +67,7 @@ MonoBehaviour:
   displayName: Frost Nova
   description: Ice shoots over the ground. Hurts every enemy near you and freezes
     them solid for 2.5 seconds.
-  cooldown: 7
+  cooldown: 2
   swingSounds:
   - {fileID: 8300000, guid: d364d0ffe9984028b69842a563cc873d, type: 3}
   - {fileID: 8300000, guid: e2a048e0bc2e4e3980e785a8e3f379ef, type: 3}
