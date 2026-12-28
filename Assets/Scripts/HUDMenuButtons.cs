@@ -3,9 +3,9 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
-// On the HUDCanvas root. Adds two touch buttons in the top-right corner, because phones have
-// no Esc / Tab: II = pause menu, BAG = inventory. They only fire GameEvents (rule 1);
-// PauseMenu and InventoryUIController listen. Built in code and styled like the other round
+// On the HUDCanvas root. Adds touch buttons in the top-right corner, because phones have no
+// Esc / Tab / K: II = pause menu, BAG = inventory, SKILLS = skill tree. They only fire GameEvents
+// (rule 1); PauseMenu, InventoryUIController and SkillMenu listen. Built in code and styled like the other round
 // HUD buttons (it borrows the ATTACK button's sprite).
 public class HUDMenuButtons : MonoBehaviour
 {
@@ -15,7 +15,7 @@ public class HUDMenuButtons : MonoBehaviour
     [Tooltip("Centre of the right-most button, measured from the top-right corner.")]
     [SerializeField] private Vector2 margin = new Vector2(130f, 130f);
 
-    [Tooltip("Space between the two buttons.")]
+    [Tooltip("Space between the buttons.")]
     [SerializeField] private float gap = 40f;
 
     void Start()
@@ -30,6 +30,7 @@ public class HUDMenuButtons : MonoBehaviour
 
         MakeButton("PauseButton", "II", sprite, 0, GameEvents.PausePressed);
         MakeButton("BagButton", "BAG", sprite, 1, GameEvents.InventoryPressed);
+        MakeButton("SkillsButton", "SKILLS", sprite, 2, GameEvents.SkillMenuPressed);
     }
 
     private void MakeButton(string name, string label, Sprite sprite, int slot, UnityAction onClick)
@@ -60,7 +61,7 @@ public class HUDMenuButtons : MonoBehaviour
 
         var text = textGO.GetComponent<TextMeshProUGUI>();
         text.text = label;
-        text.fontSize = 44;
+        text.fontSize = label.Length > 4 ? 32 : 44;
         text.fontStyle = FontStyles.Bold;
         text.alignment = TextAlignmentOptions.Center;
         text.color = Color.white;

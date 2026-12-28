@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3789f0ad930c4913b278008d7bcfaf11, type: 3}
+  m_Name: Skill_SmokeBomb
+  m_EditorClassIdentifier: Assembly-CSharp::AbilityDefinition
+  delivery: 0
+  summonPrefab: {fileID: 0}
+  summonCount: 2
+  summonLifetime: 20
+  maxActiveSummons: 4
+  summonSpacing: 1.5
+  moveWhileAttacking: 1
+  projectilePrefab: {fileID: 0}
+  projectileSpeed: 25
+  projectileRange: 15
+  animatorIndex: 50
+  animationSpeed: 1.7
+  damageMultiplier: 0.4
+  damageType: 0
+  range: 3.5
+  hitStop: 0
+  shake: 0.1
+  knockback: 0
+  stunDuration: 2
+  aoeRadius: 3.5
+  contactVfx: {fileID: 7583110667154324538, guid: d2169c92fa8c2ed4083572fca964276d, type: 3}
+  contactVfxHeight: 0.3
+  contactVfxRoll: 0
+  summonVfx: {fileID: 0}
+  aimAssistAngle: 0
+  aimAssistRange: 3
+  leapDistance: 0
+  leapFrom: 0.14
+  leapTo: 0.52
+  leapMaxSpeedUp: 3
+  leapTargetAngle: 90
+  nextInCombo: {fileID: 0}
+  comboInputOpens: 0.2
+  comboChainAt: 0.5
+  cancelFrom: 0.62
+  moveCancelFrom: 0.62
+  displayName: Smoke Bomb
+  cooldown: 8
+  contactVfxScale: 4
+  description: Stuns every enemy around you for 2 seconds. Little damage, but time to get away or behind them.
+  swingSounds:
+  - {fileID: 8300000, guid: b8939a6714f84799a8383f26fad1915a, type: 3}
+  - {fileID: 8300000, guid: 770f06579c5f4f9cb17f717f249dac1f, type: 3}
+  - {fileID: 8300000, guid: 773db97658454333820693681f793750, type: 3}
+  hitSounds:
+  - {fileID: 8300000, guid: be91b3f324903ebf2882d0671997f132, type: 3}

@@ -15,7 +15,7 @@ MonoBehaviour:
   itemName: Ice_Staff
   icon: {fileID: 21300000, guid: 5382c485f6f5bd139b9c76fe4dce1acb, type: 3}
   description: Shoots ice balls (Ice damage).
-  price: 10
+  price: 80
   slot: 3
   defenseBonus: 0
   damageBonus: 0

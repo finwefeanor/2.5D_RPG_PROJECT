@@ -61,6 +61,7 @@ system works. Read sections 1-4 once; after that, use it as a reference.
 | Right mouse / Q | Class skill (cooldown). Same aim rules: mouse = clicked enemy / point, Q = auto | `PlayerAttack.TrySkill` |
 | Shift (hold) | Stand still: attack without walking while a move key is held | `PlayerAttack.StandStill` |
 | E | Open / close shop (near the merchant) | `ShopKeeperInteraction` |
+| K | Open / close the skill screen (21.7) | `SkillMenu` |
 | Tab | Open / close inventory | `InventoryUIController` |
 | Esc | Pause menu (Save / New Game / Restart / Quit / Controls). Closes the controls screen when it is open | `PauseMenu`, `ControlsHelpMenu` |
 | C | Re-open the class picker (editor + development builds only) | `ClassSelectMenu` |
@@ -146,6 +147,7 @@ Each question has exactly one owner. Everyone else asks the owner.
 | Which attack does the player do right now? | `EquipmentManager.CurrentAttack` |
 | Which enemy is under the cursor / finger? | `PlayerTargeting` |
 | How does the player walk to a clicked enemy? | `PlayerApproach` (started and ended by `PlayerAttack`) |
+| Which skill is on the skill button? | `PlayerClass.CurrentSkill` (chosen branch + level). The tree is data in `CharacterClassDefinition` |
 | May this player use this item? | `EquipmentManager.CanUse(item)` -> `ItemData.CanBeUsedBy(class)` |
 | Which model / animator does the player have? | `PlayerClass.BindVisual()` |
 | What is shown on the model (hat, cloak, weapon)? | `CharacterVisualController.RefreshVisuals()` |
@@ -443,6 +445,12 @@ every skeleton sharing the KayKit material.
 | `leapFrom` / `leapTo` | Leap only: normalized take-off / landing times in the clip (JumpChop 0.14 / 0.52) |
 | `leapMaxSpeedUp` | Leap only: cap on how much faster the airborne part plays for a short leap (3) |
 | `leapTargetAngle` | Leap only: full cone (deg) around the aim in which an enemy becomes the target (90) |
+| `animationLoops` | > 1 = looping clip played this many times, one hit per loop (whirlwind). Clip needs Loop Time; the state's exit time = the same number. 0-1 times then cover the whole attack |
+| `fullBodyClip` | The clip keeps the legs too: no LegsWhileAttacking while moving |
+| `moveTowardAim` | Without stick input the body walks to the clicked enemy / cursor during the attack |
+| `hitAngle` | Melee arc for this attack in degrees. 0 = `PlayerAttack.meleeHitAngle` |
+| `contactVfxYaw` / `contactVfxScale` / `projectileScale` | Turn / size of the contact VFX, size of the projectile |
+| `description` | Skill only: text on the skill screen (21.7) |
 | `delivery` | What the contact-frame event does. `Melee` = hit sphere + front arc (`PlayerAttack.meleeHitAngle`). `Projectile` = spawns `projectilePrefab` at `FirePoint`. `Summon` = `PlayerSummons.Spawn` (7.7) |
 | `summonPrefab` | Summon only: prefab with a `Summon` component |
 | `summonCount` | Summon only: how many appear per cast |
@@ -494,6 +502,11 @@ Base Layer
      Entry --AttackIndex==31-> Ranged_Magic_Summon     (Mage skill, events at ~0.744)
      Entry --AttackIndex==3--> Melee_1H_Attack_Slice_Diagonal  (Blade combo 2, events at 0.433)
      Entry --AttackIndex==4--> Melee_1H_Attack_Stab            (Blade combo 3, events at 0.271)
+     Entry --AttackIndex==6 / 7-> Melee_2H_Attack_Slice / _Chop      (Great Axe, events at 0.38 / 0.53)
+     Entry --AttackIndex==8--> Melee_2H_Attack_Spinning       (Whirlwind: loops, event at 0.5, exit time 4)
+     Entry --AttackIndex==32-> Ranged_Magic_Raise             (Frost Nova, events at 0.21)
+     Entry --AttackIndex==40 / 41 / 42-> Melee_Dualwield_Attack_Slice / _Chop / _Stab  (Daggers: 2, 2 and 1 hits)
+     Entry --AttackIndex==50-> Throw                          (Smoke Bomb, events at 0.55)
      Entry --AttackIndex==10-> Melee_Unarmed_Attack_Punch_A
      Entry --AttackIndex==11-> Melee_Unarmed_Attack_Kick
      every state: Speed multiplier = AttackSpeed parameter
@@ -628,7 +641,8 @@ it can't fire later by surprise.
 - Skill assets are separate from weapon attacks: `Skill_Leap` uses the JumpChop clip (AttackIndex 1)
   with its own damage (1.8), range (2), cooldown (3 s) and a 6 m leap (7.9). The Axe has its own overhead
   `Attack_1H_Chop` (AttackIndex 5), so the jump chop is Barbarian-only.
-- Later: a skill list per class + which one is on right-click (F1-F4), weapon-type requirements, mana.
+- Which of the class's skills is on the button: the skill screen (21.7). Later: F1-F4 to switch, weapon-type
+  requirements, mana.
 
 ### 7.5 Animation Events and relays
 
@@ -913,6 +927,9 @@ shield is only for looks. No glowing orb, no facing cube, health bar a bit highe
 
   `Enemy` still uses one fixed `attackIndex`; switching between attacks (boss patterns) is not built.
   Unused states of the original were left out. New attack: 14, "Add a new enemy type".
+- **Visor**: the FBX visor is skinned to the head bone, so moving its Transform does nothing. The prefab hides it
+  and shows the same mesh as a normal object, `Visor (rotate X)`, a child of the head bone with its pivot on the
+  hinge. Rotation X: 0 = open, 50 = closed (now).
 - New controllers need the `LegsWhileAttacking` layer, or the feet slide during a moving swing.
 - As a boss: scale it up like the Boss variant, `neverFlinch`, `knockbackResist` 0.8, more HP.
 - In the ORIGINAL controller the Stab state has no `EnemyAttackState`: add it before a skeleton uses `attackIndex` 1.
@@ -1498,8 +1515,8 @@ Content
       `cellsPerMetre` 1 at 150 m; then sea + shoreline foam, sand-dust puffs, sand footsteps, props.
 
 Progression / later (20.6)
-- [ ] Skill slots: several skills per class, pick which one sits on Q / SKILL (inventory screen),
-      keyboard shortcuts on PC. Then a skill tree.
+- [x] Skill screen (21.7): several skills per class, pick which one sits on right mouse / Q / SKILL.
+- [ ] Skill points, more tiers, keyboard shortcuts to switch skills (F1-F4).
 - [ ] Rogue skills (brainstorm, 20.6).
 - [ ] Save position / checkpoints once there are levels; auto-save.
 - [ ] Death penalty (some gold), later.
@@ -1546,6 +1563,7 @@ Progression / later (20.6)
 | `InteractButtonRelay` | HUDCanvas | Interact button -> `GameEvents.InteractPressed` |
 | `ShadowTrailVfx` | VFX_ShadowTrail | Motes and smoke along the Shadow Step path (21.6) |
 | `SlashVfx` | VFX_Slash_* | Draws a blade's arc / thrust streak as a sweeping, fading mesh (21.5) |
+| `SkillMenu` | GameManager | Skill tree screen (K / SKILLS button) |
 | `SkillButtonUI` | HUDCanvas | Skill button: pointer down -> `GameEvents.SkillPressed`, cooldown overlay, hide when no skill |
 | `HUDMenuButtons` | HUDCanvas | Builds the II (pause) and BAG (inventory) touch buttons |
 | `Interactions` | - | Legacy 2D-era NPC / shopkeeper |
@@ -1578,6 +1596,7 @@ Progression / later (20.6)
 | `PlayerSummons` | Player | Spawns / caps / despawns the Mage's summons |
 | `RandomSound` | static | One clip from a set, never twice in a row, random pitch |
 | `PlayerTargeting` | Player | Enemy under the cursor / finger, highlight |
+| `NameTag` | Merchant | Floating title that faces the camera |
 | `PlayerUIRefs` | PlayerHealthBarCanvas | Death panel ref |
 | `SandGround` | sand ground object | Generates the sand grid mesh + dunes (edit mode too), never saved into the scene |
 | `SandStamper` | Player / enemy / summon root | Registers as something that leaves a sand trail (radius, strength) |
@@ -1993,8 +2012,44 @@ through enemies; only the model flies: a 2.2 m arc, one forward flip, knees and 
 (`PlayerDash.LateUpdate`), because the pack has no flip clip. It can't jump over walls. The quick lunge is still
 there: put `Dash_Rogue` back into `Class_Rogue.dash`.
 
-### 21.7 Next / todo and brainstorm
+### 21.7 Weapons batch 1, skill screen
+
+**Weapons** (`Data_Items`, sold by the merchant)
+
+| Item | Class | Price | Level | Damage + | Attack |
+|---|---|---|---|---|---|
+| Daggers (pair, two-handed) | Rogue | 60 | 1 | 3 | Dual_Slice -> Dual_Chop -> Dual_Stab. Slice and Chop hit twice |
+| Wand | Mage | 50 | 1 | 0 | `Attack_Wand_Bolt`: small fast ice bolts, x0.6 damage |
+| Long Sword | all | 80 | 2 | 12 | Blade combo |
+| Great Axe (two-handed) | Barbarian | 200 | 4 | 30 | 2H_Slice (200 deg arc, knockback) -> 2H_Chop (stun) |
+
+Axe now costs 120, Ice Staff 80. Blade, Crossbow, Mage staff stay at 10 (starter weapons).
+- `ItemData.twoHanded`: weapon and LeftHand item (shield) take each other off (`EquipmentManager.Equip`).
+- `ItemData.offHandPrefab`: second model in the left hand (Daggers).
+- An attack clip may have several event pairs: every pair hits. The item damage bonus is added to EVERY hit,
+  so keep it low on multi-hit weapons.
+- KayKit Adventurers / FantasyWeaponsBits weapons fit the hand slot with rotation 0.
+- The four icons were rendered outside Unity; `Generate Item Icons` replaces them (same GUIDs).
+
+**Skill screen** (`SkillMenu`, K or the SKILLS button, pauses the game): one row per skill, stronger versions to
+the right (automatic by level). Data: `CharacterClassDefinition.skill` + `skillUpgrades` = row 1, `moreSkills` = the
+other rows with `requiredLevel`. Saved as `SaveSkill` (ability asset name). All skills share one cooldown.
+
+| Class | Row 1 | Row 2 (level 2) |
+|---|---|---|
+| Barbarian | Leap -> Leap II | Whirlwind: 4 spins, 2.6 m, x0.6 per spin, cooldown 6 s |
+| Mage | Summon | Frost Nova: 4 m, x1 ice, stun 1.5 s, cooldown 7 s |
+| Rogue | Shadow Step | Smoke Bomb: 3.5 m, x0.4, stun 2 s, cooldown 8 s |
+
+New skill: make the ability, add it to `moreSkills`. Longer whirlwind: `animationLoops` AND the exit time of the
+Spinning state in MageAnimationController.
+Fast test of levels: Play mode, right-click `PlayerProgression` -> Level up.
+
+**Also**: merchant title (`NameTag`), skeleton materials glow about half as much (emission 0.46 -> 0.24).
+
+### 21.8 Next / todo and brainstorm
 - Decide `holdAttack` (21.4); the same for holding ATTACK on the phone.
+- Next patch: Knight shield block + changing sword attacks.
 - Knight: several sword attacks / a boss pattern, a real block with the shield (8.5).
 - **Hero models** from KayKit Adventurers (Barbarian, Mage, Rogue) instead of the skeletons - undecided.
 - **Skeleton crossbow enemy**: aims, shoots, reloads (`Ranged_2H_Reload`) - the reload is the player's opening.

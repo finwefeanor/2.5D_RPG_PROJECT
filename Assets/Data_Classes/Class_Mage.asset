@@ -26,3 +26,7 @@ MonoBehaviour:
   healthPerLevel: 3
   damagePerLevel: 1
   skillUpgrades: []
+  moreSkills:
+  - ability: {fileID: 11400000, guid: f2a23e290e139e9585b17c64392fa556, type: 2}
+    requiredLevel: 2
+    upgrades: []

@@ -180,6 +180,10 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 2a8d4733a57984cb184a8b8629fe5cb4, type: 2}
   - {fileID: 11400000, guid: 2deb670568d1537479029806ec7d2080, type: 2}
   - {fileID: 11400000, guid: 1fdacfa55cd443859fd58d59326a9281, type: 2}
+  - {fileID: 11400000, guid: 039305cb78ad24d8c6925854e1a48eee, type: 2}
+  - {fileID: 11400000, guid: cee60c0ac8d3b9f316a9ffff4b710a72, type: 2}
+  - {fileID: 11400000, guid: 34abef3f16ea0730ee8671b6fcaf051c, type: 2}
+  - {fileID: 11400000, guid: 54b71b836ffbf10092e29434a1409423, type: 2}
 --- !u!114 &4895785420610898260
 MonoBehaviour:
   m_ObjectHideFlags: 0

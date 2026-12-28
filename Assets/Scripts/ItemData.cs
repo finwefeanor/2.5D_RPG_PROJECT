@@ -42,6 +42,10 @@ public class ItemData : ScriptableObject
     [Tooltip("Attack this item grants when in the RightHand slot. Null = falls back to unarmed.")]
     public AbilityDefinition attack;
 
+    [Tooltip("Needs both hands: equipping it takes off the LeftHand item (shield), and the other way round. " +
+             "RightHand items only.")]
+    public bool twoHanded       = false;
+
     [Tooltip("Classes that may use this item. EMPTY = every class (weapons, shields, generic armour).")]
     public CharacterClassDefinition[] allowedClasses;
 
@@ -71,6 +75,9 @@ public class ItemData : ScriptableObject
     public GameObject equipPrefab;
     public Vector3 equipPositionOffset;
     public Vector3 equipRotationOffset;
+    [Tooltip("Second model in the LEFT hand (a pair of daggers). Tick Two Handed as well.")]
+    public GameObject offHandPrefab;
+    public Vector3 offHandRotationOffset;
     [Tooltip("Crossbow: while attacking, the model points straight where the player faces (its +Z = the " +
              "barrel), whatever the hand does in the clip. Off for blades and staffs.")]
     public bool aimWhileAttacking = false;

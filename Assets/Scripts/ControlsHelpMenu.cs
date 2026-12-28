@@ -35,6 +35,7 @@ public class ControlsHelpMenu : MonoBehaviour
         { "Left mouse",      "Attack - click a far enemy to walk to it" },
         { "J",               "Attack the nearest enemy" },
         { "Right mouse / Q", "Class skill" },
+        { "K",               "Skills - choose the class skill" },
         { "Shift (hold)",    "Stand still while attacking" },
         { "E",               "Talk to the merchant (shop)" },
         { "Tab",             "Inventory" },
@@ -50,6 +51,7 @@ public class ControlsHelpMenu : MonoBehaviour
         { "DASH",            "Dash (charges refill)" },
         { "USE",             "Talk to the merchant (shop)" },
         { "BAG (top right)", "Inventory" },
+        { "SKILLS (top right)", "Choose the class skill" },
         { "II (top right)",  "Pause menu" },
     };
 

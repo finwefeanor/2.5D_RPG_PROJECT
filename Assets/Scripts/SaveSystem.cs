@@ -2,7 +2,7 @@
 //  SaveSystem.cs  -  Assets/Scripts/
 //  Static, PlayerPrefs. Stores and restores; decides nothing.
 //
-//  Saved: class (asset name), level, XP, gold, owned items,
+//  Saved: class (asset name), chosen skill, level, XP, gold, owned items,
 //  equipped item per slot.
 //  Load order matters: class -> level/XP -> gold/items, because
 //  equipping checks the class and the item's required level.
@@ -16,6 +16,7 @@ using UnityEngine;
 public static class SaveSystem
 {
     private const string ClassKey = "SaveClass";
+    private const string SkillKey = "SaveSkill";
     private const string LevelKey = "SaveLevel";
     private const string XpKey = "SaveXp";
     private const string GoldKey = "SaveGold";
@@ -34,7 +35,10 @@ public static class SaveSystem
         }
 
         if (player.Class != null && player.Class.Definition != null)
+        {
             PlayerPrefs.SetString(ClassKey, player.Class.Definition.name);
+            PlayerPrefs.SetString(SkillKey, player.Class.ChosenSkillName);
+        }
         if (player.Progression != null)
         {
             PlayerPrefs.SetInt(LevelKey, player.Progression.Level);
@@ -74,6 +78,10 @@ public static class SaveSystem
         }
         if (PlayerPrefs.HasKey(LevelKey) && player.Progression != null)
             player.Progression.SetProgress(PlayerPrefs.GetInt(LevelKey, 1), PlayerPrefs.GetInt(XpKey, 0));
+
+        // The chosen skill needs the class and the level.
+        if (PlayerPrefs.HasKey(SkillKey) && player.Class != null)
+            player.Class.ChooseSkill(PlayerPrefs.GetString(SkillKey));
 
         // 2. Gold and items.
         LoadItems(player.Inventory, player.Equipment, database);
@@ -123,6 +131,7 @@ public static class SaveSystem
     public static void ClearSave()
     {
         PlayerPrefs.DeleteKey(ClassKey);
+        PlayerPrefs.DeleteKey(SkillKey);
         PlayerPrefs.DeleteKey(LevelKey);
         PlayerPrefs.DeleteKey(XpKey);
         PlayerPrefs.DeleteKey(GoldKey);

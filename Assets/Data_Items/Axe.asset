@@ -15,7 +15,7 @@ MonoBehaviour:
   itemName: Axe
   icon: {fileID: 21300000, guid: 8da057ec3cccf5d3b8ed771232f9e60c, type: 3}
   description: 
-  price: 10
+  price: 120
   slot: 3
   defenseBonus: 0
   damageBonus: 25

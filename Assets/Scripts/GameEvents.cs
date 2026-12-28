@@ -35,6 +35,9 @@ public static class GameEvents
     public static event Action OnInventoryPressed;                  // bag button (HUD)
     public static void InventoryPressed() => OnInventoryPressed?.Invoke();
 
+    public static event Action OnSkillMenuPressed;                  // skills button (HUD; K on PC)
+    public static void SkillMenuPressed() => OnSkillMenuPressed?.Invoke();
+
     // Controls help screen (ControlsHelpMenu).
     public static event Action OnControlsHelpRequested;             // pause menu "Controls" button
     public static void ControlsHelpRequested() => OnControlsHelpRequested?.Invoke();

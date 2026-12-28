@@ -89,6 +89,13 @@ public class EquipmentManager : MonoBehaviour
             return;
         }
 
+        // A two-handed weapon and a LeftHand item can't be worn together: the newer one wins
+        // (the other stays owned).
+        if (item.twoHanded) _equipped.Remove(EquipSlot.LeftHand);
+        ItemData rightHand = GetEquipped(EquipSlot.RightHand);
+        if (item.slot == EquipSlot.LeftHand && rightHand != null && rightHand.twoHanded)
+            _equipped.Remove(EquipSlot.RightHand);
+
         _equipped[item.slot] = item;
         Debug.Log($"Equipped: {item.itemName} in slot {item.slot}");
         OnEquipmentChanged?.Invoke();

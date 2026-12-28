@@ -49,6 +49,7 @@ MonoBehaviour:
   cancelFrom: 0.77
   moveCancelFrom: 0.77
   displayName: Summon
+  description: Raise skeletons that fight for you for a while.
   cooldown: 0
   swingSounds:
   - {fileID: 8300000, guid: b8939a6714f84799a8383f26fad1915a, type: 3}

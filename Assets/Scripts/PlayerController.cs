@@ -100,9 +100,17 @@ public class PlayerController : MonoBehaviour
     public bool IsLeaping => isLeaping;
     // Current stick / WASD direction (length 0..1). PlayerAttack aims the leap with it.
     public Vector3 MoveInput => movementDirection;
-    // Where the body really goes: the stick / WASD, else the walk to a clicked enemy.
-    private Vector3 WalkDirection =>
-        movementDirection.sqrMagnitude > 0.01f || approach == null ? movementDirection : approach.Direction;
+    // Where the body really goes: the stick / WASD, else an attack that steers itself
+    // (whirlwind), else the walk to a clicked enemy.
+    private Vector3 WalkDirection
+    {
+        get
+        {
+            if (movementDirection.sqrMagnitude > 0.01f) return movementDirection;
+            if (playerAttack != null && playerAttack.TryGetSwingMove(out Vector3 swingMove)) return swingMove;
+            return approach != null ? approach.Direction : movementDirection;
+        }
+    }
 
     static readonly int MoveSpeedHash = Animator.StringToHash("MoveSpeed");
     static readonly int IsGroundedHash = Animator.StringToHash("IsGrounded");
@@ -155,7 +163,8 @@ public class PlayerController : MonoBehaviour
             // Free / slow-walk attacks: legs run from layer 1 while the upper body swings.
             // Standing still or not attacking: weight 0, the full-body clip plays as before.
             // A leap moves fast but the feet are in the air: the full-body clip plays, no running legs.
-            bool legsRun = playerAttack != null && playerAttack.IsAttacking && realSpeed > 0.1f && !isLeaping;
+            bool legsRun = playerAttack != null && playerAttack.IsAttacking && realSpeed > 0.1f && !isLeaping &&
+                           !playerAttack.IsFullBodySwing;
             float w = Mathf.MoveTowards(animator.GetLayerWeight(1), legsRun ? 1f : 0f, Time.deltaTime / 0.1f);
             animator.SetLayerWeight(1, w);
             // Coyote time: a short step off a ledge doesn't flash the falling pose.

@@ -45,8 +45,8 @@ public class PauseMenu : MonoBehaviour
 
     void Update()
     {
-        // While the controls screen is open, Esc closes that screen instead.
-        if (Input.GetKeyDown(KeyCode.Escape) && !ControlsHelpMenu.OwnsEscape) TogglePause();
+        // While the controls or the skill screen is open, Esc closes that screen instead.
+        if (Input.GetKeyDown(KeyCode.Escape) && !ControlsHelpMenu.OwnsEscape && !SkillMenu.OwnsEscape) TogglePause();
     }
 
     public void TogglePause()

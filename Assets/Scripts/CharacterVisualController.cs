@@ -111,8 +111,20 @@ public class CharacterVisualController : MonoBehaviour
 
         // Weapons/shield: spawn prefab at socket
         _rightHandItem = rightHandItem;
-        UpdateHandSlot(rightHandItem, rightHandSocket, ref _currentRightHandInstance);
-        UpdateHandSlot(leftHandItem, leftHandSocket, ref _currentLeftHandInstance);
+        ShowInHand(rightHandItem != null ? rightHandItem.equipPrefab : null, rightHandSocket,
+                   rightHandItem != null ? rightHandItem.equipPositionOffset : Vector3.zero,
+                   rightHandItem != null ? rightHandItem.equipRotationOffset : Vector3.zero,
+                   ref _currentRightHandInstance);
+
+        // Left hand: the second weapon of a pair, else the LeftHand item (shield).
+        if (rightHandItem != null && rightHandItem.offHandPrefab != null)
+            ShowInHand(rightHandItem.offHandPrefab, leftHandSocket, Vector3.zero,
+                       rightHandItem.offHandRotationOffset, ref _currentLeftHandInstance);
+        else
+            ShowInHand(leftHandItem != null ? leftHandItem.equipPrefab : null, leftHandSocket,
+                       leftHandItem != null ? leftHandItem.equipPositionOffset : Vector3.zero,
+                       leftHandItem != null ? leftHandItem.equipRotationOffset : Vector3.zero,
+                       ref _currentLeftHandInstance);
     }
 
     // After the Animator posed the hand: a crossbow points where the player faces while shooting
@@ -163,7 +175,9 @@ public class CharacterVisualController : MonoBehaviour
             _currentRightHandInstance.SetActive(!swap);
     }
 
-    void UpdateHandSlot(ItemData item, Transform socket, ref GameObject currentInstance)
+    // Replaces what one hand holds. prefab null = empty hand.
+    void ShowInHand(GameObject prefab, Transform socket, Vector3 position, Vector3 rotation,
+                    ref GameObject currentInstance)
     {
         if (currentInstance != null)
         {
@@ -171,11 +185,11 @@ public class CharacterVisualController : MonoBehaviour
             currentInstance = null;
         }
 
-        if (item != null && item.equipPrefab != null && socket != null)
+        if (prefab != null && socket != null)
         {
-            currentInstance = Instantiate(item.equipPrefab, socket);
-            currentInstance.transform.localPosition = item.equipPositionOffset;
-            currentInstance.transform.localRotation = Quaternion.Euler(item.equipRotationOffset);
+            currentInstance = Instantiate(prefab, socket);
+            currentInstance.transform.localPosition = position;
+            currentInstance.transform.localRotation = Quaternion.Euler(rotation);
             currentInstance.transform.localScale = Vector3.one;
         }
     }

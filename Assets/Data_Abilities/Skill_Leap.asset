@@ -49,6 +49,7 @@ MonoBehaviour:
   cancelFrom: 0.7
   moveCancelFrom: 0.7
   displayName: Leap
+  description: Jump to an enemy and smash the ground. Hits everyone where you land and pushes them back.
   cooldown: 3
   swingSounds:
   - {fileID: 8300000, guid: b8939a6714f84799a8383f26fad1915a, type: 3}

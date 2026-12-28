@@ -58,6 +58,7 @@ MonoBehaviour:
   cancelFrom: 0.4
   moveCancelFrom: 0.4
   displayName: Shadow Step
+  description: Vanish and appear behind your target with a strong stab that stuns it.
   cooldown: 4
   swingSounds:
   - {fileID: 8300000, guid: 48922161dc8877f94b19cda718325b73, type: 3}

@@ -67,6 +67,18 @@ public class AbilityDefinition : ScriptableObject
     [Range(0.25f, 3f)]
     public float animationSpeed = 1f;
 
+    [Tooltip("> 1: the clip loops this many times (whirlwind) and hits on every loop. The clip needs Loop " +
+             "Time, and its state's exit time must be the same number. All 0-1 times below then mean the " +
+             "whole attack, not one loop.")]
+    [Min(1)] public int animationLoops = 1;
+
+    [Tooltip("The clip also owns the legs: no running legs from LegsWhileAttacking while moving (whirlwind).")]
+    public bool fullBodyClip = false;
+
+    [Tooltip("Without WASD / stick the player walks toward the clicked enemy or the cursor during this " +
+             "attack (whirlwind).")]
+    public bool moveTowardAim = false;
+
     [Header("Hit")]
     [Tooltip("Multiplies PlayerAttack.baseAttackDamage. Unarmed < 1, heavy weapons > 1.")]
     public float damageMultiplier = 1f;
@@ -77,6 +89,10 @@ public class AbilityDefinition : ScriptableObject
 
     [Tooltip("Melee only: radius of the hit sphere around PlayerAttack.attackPoint.")]
     public float range = 1.5f;
+
+    [Tooltip("Melee only: full arc in front that is hit, in degrees. 0 = PlayerAttack.meleeHitAngle.")]
+    [Range(0f, 360f)]
+    public float hitAngle = 0f;
 
     [Header("Impact (hit feel)")]
     [Tooltip("Seconds the hit enemy's animation freezes (and the player's, for melee) - the " +
@@ -112,6 +128,16 @@ public class AbilityDefinition : ScriptableObject
              "right, -80 = overhead chop.")]
     [Range(-180f, 180f)]
     public float contactVfxRoll = 0f;
+
+    [Tooltip("Turn around the up axis in degrees. 180 = behind the player.")]
+    [Range(-180f, 180f)]
+    public float contactVfxYaw = 0f;
+
+    [Tooltip("Size of contactVfx. 1 = as built.")]
+    public float contactVfxScale = 1f;
+
+    [Tooltip("Projectiles only: size of the projectile (and its collider). 1 = as built.")]
+    public float projectileScale = 1f;
 
     [Tooltip("Summon only: spawned under each creature as it appears.")]
     public GameObject summonVfx;
@@ -201,6 +227,10 @@ public class AbilityDefinition : ScriptableObject
     [Header("Skill (only used when this ability sits in a class skill slot)")]
     [Tooltip("Name shown on the SKILL button. Empty = \"SKILL\".")]
     public string displayName = "";
+
+    [Tooltip("One or two short sentences for the skill screen.")]
+    [TextArea(2, 3)]
+    public string description = "";
 
     [Tooltip("Seconds before the skill can be used again, counted from the press. " +
              "Ignored for weapon / unarmed attacks.")]

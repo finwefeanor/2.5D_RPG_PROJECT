@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a637943dfcb01848bbfe45f5f466506, type: 3}
+  m_Name: Great_Axe
+  m_EditorClassIdentifier: 
+  itemName: Great Axe
+  icon: {fileID: 21300000, guid: a6ef4314f66ed442e0a8a9d426c6924c, type: 3}
+  description: Slow and wide. Hits a whole group and pushes it back. Two-handed.
+  price: 200
+  slot: 3
+  defenseBonus: 0
+  damageBonus: 30
+  attack: {fileID: 11400000, guid: 0e447f436de02819c9b3caacf02f023c, type: 2}
+  twoHanded: 1
+  allowedClasses:
+  - {fileID: 11400000, guid: 1b585408c03b4d4c8ea055b11055c552, type: 2}
+  requiredLevel: 1
+  equipPrefab: {fileID: 919132149155446097, guid: 5020c9d754ade2842bd3fbb1cfa503dd, type: 3}
+  equipPositionOffset: {x: 0, y: 0, z: 0}
+  equipRotationOffset: {x: 0, y: 0, z: 0}
+  offHandPrefab: {fileID: 0}
+  offHandRotationOffset: {x: 0, y: 0, z: 0}
+  aimWhileAttacking: 0
+  outfitColor: {r: 1, g: 1, b: 1, a: 1}

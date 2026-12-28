@@ -35,8 +35,50 @@ public class PlayerClass : MonoBehaviour
         }
     }
 
-    // The ONE place that says which skill this player has now (class + level).
-    public AbilityDefinition CurrentSkill => classDefinition != null ? classDefinition.SkillAt(Level) : null;
+    // Branch of the class's skill tree that is on the skill button (0 = the class's first skill).
+    public int SkillBranch { get; private set; }
+
+    // The ONE place that says which skill this player has now (class + chosen branch + level).
+    public AbilityDefinition CurrentSkill
+    {
+        get
+        {
+            if (classDefinition == null) return null;
+            int level = Level;
+            int branch = classDefinition.IsBranchUnlocked(SkillBranch, level) ? SkillBranch : 0;
+            return classDefinition.SkillAt(branch, level);
+        }
+    }
+
+    // Skill screen / loaded save: put this branch on the skill button. False = locked.
+    public bool ChooseSkill(int branch)
+    {
+        if (classDefinition == null || !classDefinition.IsBranchUnlocked(branch, Level)) return false;
+        if (branch == SkillBranch) return true;
+        SkillBranch = branch;
+        GameEvents.PlayerClassChanged(classDefinition);   // same announcement as an upgraded skill
+        return true;
+    }
+
+    // Saves store the asset name of the branch's first skill, so reordering the tree is safe.
+    public string ChosenSkillName
+    {
+        get
+        {
+            AbilityDefinition a = classDefinition != null ? classDefinition.BranchSkill(SkillBranch) : null;
+            return a != null ? a.name : "";
+        }
+    }
+
+    public void ChooseSkill(string abilityName)
+    {
+        if (classDefinition == null || string.IsNullOrEmpty(abilityName)) return;
+        for (int i = 0; i < classDefinition.BranchCount; i++)
+        {
+            AbilityDefinition a = classDefinition.BranchSkill(i);
+            if (a != null && a.name == abilityName) ChooseSkill(i);
+        }
+    }
  
     void Awake()
     {
@@ -67,6 +109,7 @@ public class PlayerClass : MonoBehaviour
     {
         if (newClass == null || newClass == classDefinition) return;
         classDefinition = newClass;
+        SkillBranch = 0;   // another class, another tree
  
         // A swing on the old Animator never gets its OnStateExit - clear it.
         PlayerAttack attack = GetComponent<PlayerAttack>();

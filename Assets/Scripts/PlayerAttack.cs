@@ -666,6 +666,31 @@ public class PlayerAttack : MonoBehaviour
         activeAttack != null && !abortedByDash && (IsAttacking || Time.time < aimStartedAt + 0.1f)
             ? activeAttack : null;
 
+    // The clip owns the legs too (whirlwind). Read by PlayerController for the legs layer.
+    public bool IsFullBodySwing => CurrentSwing != null && CurrentSwing.fullBodyClip;
+
+    // Attacks with moveTowardAim (whirlwind): where the body walks when there is no stick input.
+    // False = this swing doesn't steer. True with a zero direction = arrived, stand.
+    public bool TryGetSwingMove(out Vector3 direction)
+    {
+        direction = Vector3.zero;
+        AbilityDefinition swing = CurrentSwing;
+        if (swing == null || !swing.moveTowardAim) return false;
+
+        const float close = 0.3f;
+        if (aimTarget != null && !aimTarget.IsDead)
+        {
+            if (EdgeDistanceTo(aimTarget) > close) direction = FlatDirectionTo(aimTarget.transform.position);
+        }
+        else if (hasAimPoint)
+        {
+            Vector3 to = aimPoint - transform.position;
+            to.y = 0f;
+            if (to.magnitude > close) direction = to.normalized;
+        }
+        return true;
+    }
+
     // True = the press became the next combo step.
     private bool QueueComboInput()
     {
@@ -773,7 +798,9 @@ public class PlayerAttack : MonoBehaviour
         // During a combo crossfade BOTH attack states update; only the newest one counts.
         if (abortedByDash || stateHash != currentSwingHash || chainPending) return;
 
-        swingTime = normalizedTime;
+        // A looping clip counts 0, 1, 2...: spread over all its loops, so 0-1 is the whole attack.
+        int loops = activeAttack != null ? Mathf.Max(1, activeAttack.animationLoops) : 1;
+        swingTime = normalizedTime / loops;
         UpdateLeap();
         TryChainCombo();
         TryCancelIntoQueued();
@@ -992,6 +1019,7 @@ public class PlayerAttack : MonoBehaviour
 
         Collider[] hitEnemies = Physics.OverlapSphere(centre, radius, enemyLayers);
         HitImpact impact = HitImpact.From(activeAttack);
+        float arc = activeAttack.hitAngle > 0f ? activeAttack.hitAngle : meleeHitAngle;
 
         bool hitSomething = false;
 
@@ -1002,7 +1030,7 @@ public class PlayerAttack : MonoBehaviour
             Vector3 toEnemy = enemy.transform.position - transform.position;
             toEnemy.y = 0f;
             if (!area && toEnemy.sqrMagnitude > 0.0001f &&
-                Vector3.Angle(transform.forward, toEnemy) > meleeHitAngle / 2f)
+                Vector3.Angle(transform.forward, toEnemy) > arc / 2f)
                 continue;
 
             Enemy enemyComponent = enemy.GetComponent<Enemy>();
@@ -1032,12 +1060,26 @@ public class PlayerAttack : MonoBehaviour
         Vector3 at = projectile && firePoint != null
             ? firePoint.position
             : transform.position + Vector3.up * activeAttack.contactVfxHeight;
-        Quaternion rotation = transform.rotation * Quaternion.Euler(0f, 0f, activeAttack.contactVfxRoll);
+        Quaternion rotation = transform.rotation * Quaternion.Euler(0f, activeAttack.contactVfxYaw, 0f)
+                                                 * Quaternion.Euler(0f, 0f, activeAttack.contactVfxRoll);
 
         GameObject vfx = Instantiate(activeAttack.contactVfx, at, rotation);
+        ScaleEffect(vfx, activeAttack.contactVfxScale);
         // A slash travels with the player; dust stays where it was kicked up.
         if (vfx.GetComponent<SlashVfx>() != null) vfx.transform.SetParent(transform, true);
         Destroy(vfx, 3f);
+    }
+
+    // Particle systems ignore their parent's scale unless told otherwise.
+    private static void ScaleEffect(GameObject effect, float scale)
+    {
+        if (Mathf.Approximately(scale, 1f) || scale <= 0f) return;
+        effect.transform.localScale *= scale;
+        foreach (ParticleSystem ps in effect.GetComponentsInChildren<ParticleSystem>(true))
+        {
+            ParticleSystem.MainModule main = ps.main;
+            main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+        }
     }
 
     private void FireProjectile(AbilityDefinition ability, int damage)
@@ -1070,6 +1112,7 @@ public class PlayerAttack : MonoBehaviour
 
         // Rotation is set by Launch (direction + the prefab's model offset).
         ArrowProjectile arrow = Instantiate(ability.projectilePrefab, origin.position, Quaternion.identity);
+        ScaleEffect(arrow.gameObject, ability.projectileScale);
         arrow.Launch(this, ability, damage, forward);
     }
 
