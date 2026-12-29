@@ -2,6 +2,7 @@ using UnityEngine;
 
 public class MerchantMovement : MonoBehaviour
 {
+    [Tooltip("Leave empty: the player is found through the GameManager.")]
     public Transform playerTranform;
 
     [Tooltip("Degrees per second.")]
@@ -14,12 +15,19 @@ public class MerchantMovement : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        
+        restRotation = transform.rotation;
     }
 
     // Update is called once per frame
     void Update()
     {
+        if (playerTranform == null)
+        {
+            GameManager manager = GameManager.Instance;
+            if (manager == null || manager.Player == null) return;   // the player is not there yet
+            playerTranform = manager.Player.transform;
+        }
+
         Quaternion target = restRotation;
         Vector3 mercDirToPlayer = playerTranform.position - transform.position;
         mercDirToPlayer.y = 0f;

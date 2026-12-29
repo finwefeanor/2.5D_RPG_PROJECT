@@ -8,8 +8,7 @@ using UnityEngine.UI;
 //   ShopPanel:      equipment slots | merchant's items grid | details + Buy / Sell
 // Unity writes the prefab. Safe to run again: each panel's children are deleted and rebuilt.
 // Also sets the canvas scaler to Scale With Screen Size 1920x1080, match 0.5.
-// Run it again after RPG Scene Builder -> Build Shop UI (that one recreates the old shop list).
-// Do NOT run "Make Shop + Inventory Scrollable" on these panels any more.
+// This is the only shop / inventory UI builder: the old list-style ones are gone.
 public static class InventoryGridBuilder
 {
     private const string PrefabPath = "Assets/Prefabs/Core/ShopCanvas.prefab";

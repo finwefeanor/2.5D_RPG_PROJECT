@@ -1,6 +1,6 @@
 // ============================================================
 //  ShadowTrailVfx.cs  -  Assets/Scripts/
-//  On VFX_ShadowTrail (built by VfxBuilder). The Rogue's Shadow
+//  On VFX_ShadowTrail. The Rogue's Shadow
 //  Step: pale motes strung along the first and the last part of
 //  the path, melting into dark smoke. No flash, no ring - that
 //  is the Mage's blink. Visual only; PlayerAttack calls Play().

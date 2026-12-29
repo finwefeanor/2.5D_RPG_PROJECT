@@ -184,6 +184,10 @@ MonoBehaviour:
   - {fileID: 11400000, guid: cee60c0ac8d3b9f316a9ffff4b710a72, type: 2}
   - {fileID: 11400000, guid: 34abef3f16ea0730ee8671b6fcaf051c, type: 2}
   - {fileID: 11400000, guid: 54b71b836ffbf10092e29434a1409423, type: 2}
+  classes:
+  - {fileID: 11400000, guid: 1b585408c03b4d4c8ea055b11055c552, type: 2}
+  - {fileID: 11400000, guid: 48c73d9eb82a4008bc846273a8459ba2, type: 2}
+  - {fileID: 11400000, guid: c37b050b18674ac68da161c8d7acb3ad, type: 2}
 --- !u!114 &4895785420610898260
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -249,7 +253,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: a0f77d5082844e7fbe8bf3397400e5d2, type: 3}
   - {fileID: 8300000, guid: b425f792cf1f42568be25c2c7caca866, type: 3}
   hurtPitchVariation: 0.06
-  flinchImmunity: 1.5
+  flinchImmunity: 4
   flinchWhileAttacking: 0
   animator: {fileID: 4185621971781387211}
 --- !u!136 &6031493469010363102
@@ -636,7 +640,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 72939635b15f7f32aa31445b6762ebde, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerSummons
-  spawnForward: 1.5
+  spawnForward: 3
   navMeshSnapDistance: 2
 --- !u!1 &2565101573087808740
 GameObject:

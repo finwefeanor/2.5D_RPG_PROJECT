@@ -1,6 +1,6 @@
 // ============================================================
 //  SlashVfx.cs  -  Assets/Scripts/
-//  On the VFX_Slash_* prefabs (built by VfxBuilder). Draws the
+//  On the VFX_Slash_* prefabs. Draws the
 //  blade's arc as a small mesh that sweeps and fades in a blink:
 //    Arc    - from fromAngle to toAngle around the player
 //             (degrees, 0 = forward, + = right). The prefab is

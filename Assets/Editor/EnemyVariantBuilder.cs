@@ -5,30 +5,34 @@ using UnityEngine;
 // RPG Scene Builder -> Build Zombie Variant + Enemy Colours
 // One click, safe to run again:
 //  1. gives every enemy prefab its own tinted body material (Assets/Materials/Enemies),
-//     so base / runner / boss / zombie are easy to tell apart (they share one skeleton model);
-//  2. creates or updates Enemy_2_Zombie, a Prefab Variant of Enemy_0_with_sword:
+//     so base / runner / boss / zombie are easy to tell apart (they share one skeleton model).
+//     Enemy_4_Knight_Strong is a variant of Enemy_3_Knight and takes the Knight's material;
+//  2. creates Enemy_2_Zombie if it is missing, a Prefab Variant of Enemy_0_with_sword:
 //     no sword, no cloak, ZombieAnimationController (Zombie_Walk / _Idle / _Attack), slow walk.
+//     An existing zombie only gets its colour: your tuned values stay.
 // Unity writes the prefabs (nested-prefab object IDs can't be hand-written safely).
-// Values set here are only a starting point - tune them on the prefab afterwards.
+// The zombie values here are only a starting point - tune them on the prefab afterwards.
 public static class EnemyVariantBuilder
 {
     private const string BasePath   = "Assets/Prefabs/Core/Enemy_0_with_sword.prefab";
     private const string RunnerPath = "Assets/Prefabs/Core/Enemy_1_Runner.prefab";
     private const string BossPath   = "Assets/Prefabs/Core/Enemy_0_with_sword_Boss_Variant.prefab";
+    private const string KnightPath = "Assets/Prefabs/Core/Enemy_3_Knight.prefab";
     private const string ZombiePath = "Assets/Prefabs/Core/Enemy_2_Zombie.prefab";
 
     private const string MatFolder  = "Assets/Materials/Enemies/";
     private const string ZombieController = "Assets/Animators/Zombie/ZombieAnimationController.overrideController";
 
-    [MenuItem("RPG Scene Builder/Build Zombie Variant + Enemy Colours")]
+    [MenuItem("RPG Scene Builder/Build Zombie Variant + Enemy Colours", false, 33)]
     private static void Build()
     {
         Material baseMat   = LoadMat("Enemy_Base_Mat");
         Material runnerMat = LoadMat("Enemy_Runner_Mat");
         Material bossMat   = LoadMat("Enemy_Boss_Mat");
         Material zombieMat = LoadMat("Enemy_Zombie_Mat");
+        Material knightMat = LoadMat("Enemy_Knight_Mat");
         RuntimeAnimatorController zombieAnim = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(ZombieController);
-        if (baseMat == null || runnerMat == null || bossMat == null || zombieMat == null || zombieAnim == null)
+        if (baseMat == null || runnerMat == null || bossMat == null || zombieMat == null || knightMat == null || zombieAnim == null)
         {
             Debug.LogError("EnemyVariantBuilder: a material in " + MatFolder + " or " + ZombieController + " is missing.");
             return;
@@ -39,8 +43,14 @@ public static class EnemyVariantBuilder
         EditPrefab(RunnerPath, root => SetBodyMaterial(root, runnerMat));
         EditPrefab(BossPath,   root => SetBodyMaterial(root, bossMat));
 
-        if (AssetDatabase.LoadAssetAtPath<GameObject>(ZombiePath) == null) CreateZombieVariant();
-        EditPrefab(ZombiePath, root => SetupZombie(root, zombieMat, zombieAnim));
+        EditPrefab(KnightPath, root => SetBodyMaterial(root, knightMat));
+
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(ZombiePath) == null)
+        {
+            CreateZombieVariant();
+            EditPrefab(ZombiePath, root => SetupZombie(root, zombieMat, zombieAnim));
+        }
+        else EditPrefab(ZombiePath, root => SetBodyMaterial(root, zombieMat));
 
         AssetDatabase.SaveAssets();
         EditorGUIUtility.PingObject(AssetDatabase.LoadAssetAtPath<GameObject>(ZombiePath));

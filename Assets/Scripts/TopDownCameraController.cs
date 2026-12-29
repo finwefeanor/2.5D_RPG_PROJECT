@@ -14,7 +14,7 @@ using UnityEngine;
 public class TopDownCameraController : MonoBehaviour
 {
     [Header("Position")]
-    public Vector3 offset = new Vector3(0, 22, -14);
+    public Vector3 offset = new Vector3(0, 12, -14);
 
     [Header("Dead zone (metres on the ground)")]
     [Tooltip("Half-size of the free box around the focus: x = left/right, y = up/down the screen (world Z). " +
@@ -37,7 +37,7 @@ public class TopDownCameraController : MonoBehaviour
     public float shakeDecay = 1.8f;
 
     [Header("Rotation")]
-    public float pitchAngle = 58f; // degrees down from horizontal
+    public float pitchAngle = 42.6f; // degrees down from horizontal
     public bool lockRotation = true;
 
     private Transform target;

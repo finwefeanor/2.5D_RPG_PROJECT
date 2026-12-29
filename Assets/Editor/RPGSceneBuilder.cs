@@ -1,77 +1,119 @@
 // ============================================================
-//  RPGSceneBuilder.cs  –  place in Assets/Editor/
-//  Unity 2022 LTS +  (works with any URP / Built-in pipeline)
+//  RPGSceneBuilder.cs  -  Assets/Editor/
+//  RPG Scene Builder -> Build / Rebuild / Clear Village
 //
-//  Menu:  RPG Scene Builder ▸ Build Scene
-//                           ▸ Clear Scene
-//                           ▸ Rebuild Scene  (clear + build)
+//  A greybox village (paths, houses, trees, rocks, fences, all
+//  Unity primitives) with the REAL game in it: player, merchant,
+//  UI, enemies and a baked NavMesh (SceneSetup).
+//    Build   - new scene, or add the village to the open one
+//    Rebuild - only the scenery + its NavMesh; characters stay
+//    Clear   - deletes only the scenery (_RPGScene)
+//  Colours: the materials in Assets/Materials/Village. They are
+//  made once and then left alone, so you can change them.
 // ============================================================
-using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
-using System.Collections.Generic;
+using UnityEngine;
 
 public static class RPGSceneBuilder
 {
-    // ── Palette ──────────────────────────────────────────────
-    static readonly Color COL_GROUND     = new Color(0.35f, 0.55f, 0.25f);
-    static readonly Color COL_FLOOR      = new Color(0.75f, 0.70f, 0.60f);
-    static readonly Color COL_WALL       = new Color(0.55f, 0.50f, 0.42f);
-    static readonly Color COL_ROOF       = new Color(0.60f, 0.25f, 0.20f);
-    static readonly Color COL_DOOR       = new Color(0.45f, 0.30f, 0.15f);
-    static readonly Color COL_TREE_TRUNK = new Color(0.40f, 0.28f, 0.15f);
-    static readonly Color COL_TREE_TOP   = new Color(0.20f, 0.50f, 0.18f);
-    static readonly Color COL_PLAYER     = new Color(0.25f, 0.45f, 0.85f);
-    static readonly Color COL_ENEMY      = new Color(0.85f, 0.25f, 0.25f);
-    static readonly Color COL_NPC        = new Color(0.85f, 0.75f, 0.25f);
-    static readonly Color COL_CHEST      = new Color(0.65f, 0.50f, 0.20f);
-    static readonly Color COL_WATER      = new Color(0.20f, 0.45f, 0.75f);
-    static readonly Color COL_PATH       = new Color(0.80f, 0.72f, 0.55f);
-    static readonly Color COL_FENCE      = new Color(0.55f, 0.42f, 0.28f);
-    static readonly Color COL_ROCK       = new Color(0.55f, 0.53f, 0.50f);
+    private const string RootName = "_RPGScene";
+    private const string MaterialFolder = "Assets/Materials/Village";
+    private const string GrassMaterial = "Assets/Materials/Grass_Mat.mat";
 
-    // ── Material cache ────────────────────────────────────────
-    static Dictionary<Color, Material> _matCache = new Dictionary<Color, Material>();
+    // A mixed group north of the crossroads, single ones around the edge.
+    private static readonly SceneSetup.Spot[] Enemies =
+    {
+        new SceneSetup.Spot("Enemy_0_with_sword", -2f, 12f),
+        new SceneSetup.Spot("Enemy_0_with_sword", 2f, 12f),
+        new SceneSetup.Spot("Enemy_1_Runner", 17f, 8f),
+        new SceneSetup.Spot("Enemy_2_Zombie", -2f, -15.5f),
+        new SceneSetup.Spot("Enemy_2_Zombie", 2f, -15.5f),
+        new SceneSetup.Spot("Enemy_3_Knight", -17f, 8f),
+        new SceneSetup.Spot("Enemy_4_Knight_Strong", 0f, 16f),
+    };
+
+    // -- Palette: name = material asset, colour = its first colour ------------
+    private struct Paint
+    {
+        public string name;
+        public Color colour;
+        public Paint(string name, float r, float g, float b, float a = 1f)
+        {
+            this.name = name;
+            this.colour = new Color(r, g, b, a);
+        }
+    }
+    private static readonly Paint Floor = new Paint("Village_Floor", 0.75f, 0.70f, 0.60f);
+    private static readonly Paint Wall = new Paint("Village_Wall", 0.55f, 0.50f, 0.42f);
+    private static readonly Paint Roof = new Paint("Village_Roof", 0.60f, 0.25f, 0.20f);
+    private static readonly Paint Door = new Paint("Village_Door", 0.45f, 0.30f, 0.15f);
+    private static readonly Paint TreeTrunk = new Paint("Village_Tree_Trunk", 0.40f, 0.28f, 0.15f);
+    private static readonly Paint TreeTop = new Paint("Village_Tree_Top", 0.20f, 0.50f, 0.18f);
+    private static readonly Paint Chest = new Paint("Village_Chest", 0.65f, 0.50f, 0.20f);
+    private static readonly Paint Water = new Paint("Village_Water", 0.20f, 0.45f, 0.75f, 0.75f);
+    private static readonly Paint Path = new Paint("Village_Path", 0.80f, 0.72f, 0.55f);
+    private static readonly Paint Fence = new Paint("Village_Fence", 0.55f, 0.42f, 0.28f);
+    private static readonly Paint Rock = new Paint("Village_Rock", 0.55f, 0.53f, 0.50f);
 
     // =============================================================
-    //  Menu items
+    //  Menu
     // =============================================================
-    [MenuItem("RPG Scene Builder/Build Scene")]
+    [MenuItem("RPG Scene Builder/Build Village Scene", false, 1)]
     public static void BuildScene()
     {
-        _matCache.Clear();
-        var root = GetOrCreateRoot();
-        BuildAll(root);
-        SetupCamera();
-        SetupLighting();
+        if (!SceneSetup.ChooseScene("Village Scene", "VillageScene")) return;
+
+        Undo.SetCurrentGroupName("Build Village Scene");
+        int undoGroup = Undo.GetCurrentGroup();
+
+        DestroyVillage();
+        BuildVillage();
+        SceneSetup.AddLightAndCamera();
+        SceneSetup.AddCore(new Vector3(0f, 0f, -4f), new Vector3(8.5f, 0f, -14f));   // merchant: beside the shop door
+        SceneSetup.AddEnemies(Enemies);
+
+        Undo.CollapseUndoOperations(undoGroup);
+        SceneSetup.Finish("The village");
+    }
+
+    [MenuItem("RPG Scene Builder/Rebuild Village (scenery only)", false, 2)]
+    public static void RebuildVillage()
+    {
+        DestroyVillage();
+        BuildVillage();
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-        Debug.Log("[RPGSceneBuilder] Scene built successfully.");
+        Debug.Log("[RPGSceneBuilder] Village rebuilt, characters untouched.");
     }
 
-    [MenuItem("RPG Scene Builder/Clear Scene")]
-    public static void ClearScene()
+    [MenuItem("RPG Scene Builder/Clear Village (scenery only)", false, 3)]
+    public static void ClearVillage()
     {
-        var root = GameObject.Find("_RPGScene");
-        if (root != null) Undo.DestroyObjectImmediate(root);
-        Debug.Log("[RPGSceneBuilder] Scene cleared.");
+        if (!DestroyVillage()) Debug.Log("[RPGSceneBuilder] No village (" + RootName + ") in this scene.");
     }
 
-    [MenuItem("RPG Scene Builder/Rebuild Scene")]
-    public static void RebuildScene()
+    // Only makes sense with a village in the scene, and never during Play.
+    [MenuItem("RPG Scene Builder/Rebuild Village (scenery only)", true)]
+    [MenuItem("RPG Scene Builder/Clear Village (scenery only)", true)]
+    private static bool HasVillage() => !Application.isPlaying && GameObject.Find(RootName) != null;
+
+    private static bool DestroyVillage()
     {
-        ClearScene();
-        BuildScene();
+        GameObject root = GameObject.Find(RootName);
+        if (root == null) return false;
+        Undo.DestroyObjectImmediate(root);
+        return true;
     }
 
     // =============================================================
-    //  Top-level build
+    //  Scenery
     // =============================================================
-    static void BuildAll(GameObject root)
+    private static void BuildVillage()
     {
-        // Ground & terrain
+        GameObject root = new GameObject(RootName);
+        Undo.RegisterCreatedObjectUndo(root, "Create Village");
+
         BuildGround(root);
-
-        // Layout objects  (edit these lists to match your prototype)
         BuildPaths(root);
         BuildWater(root);
         BuildBuildings(root);
@@ -80,27 +122,28 @@ public static class RPGSceneBuilder
         BuildFences(root);
         BuildChests(root);
 
-        // Characters
-        BuildPlayer(root);
-        BuildEnemies(root);
-        BuildNPCs(root);
+        // One mesh per material when the game runs: far fewer draw calls.
+        foreach (Transform t in root.GetComponentsInChildren<Transform>())
+            GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.BatchingStatic);
+
+        SceneSetup.BakeNavMesh(root);   // houses, trees and fences are obstacles
     }
 
     // =============================================================
     //  Ground
     // =============================================================
-    static void BuildGround(GameObject root)
+    private static void BuildGround(GameObject root)
     {
-        // Main grass plane  (40 × 40 world units)
-        var g = MakePrimitive(PrimitiveType.Plane, "Ground", COL_GROUND, root);
-        g.transform.localScale = new Vector3(4, 1, 4);
-        g.transform.position   = Vector3.zero;
+        GameObject g = MakePrimitive(PrimitiveType.Plane, "Ground", Path, root);
+        g.transform.localScale = new Vector3(4f, 1f, 4f);   // 40 x 40 m
+        Material grass = AssetDatabase.LoadAssetAtPath<Material>(GrassMaterial);
+        if (grass != null) g.GetComponent<Renderer>().sharedMaterial = grass;
     }
 
     // =============================================================
-    //  Paths  – flat, slightly raised quads that act as dirt roads
+    //  Paths  - flat, slightly raised quads that act as dirt roads
     // =============================================================
-    static void BuildPaths(GameObject root)
+    private static void BuildPaths(GameObject root)
     {
         var folder = Folder("Paths", root);
 
@@ -110,33 +153,30 @@ public static class RPGSceneBuilder
         MakePath(folder, new Vector3(0, 0.01f, 0), new Vector3(3, 1, 40));
     }
 
-    static void MakePath(GameObject folder, Vector3 pos, Vector3 scale)
+    private static void MakePath(GameObject folder, Vector3 pos, Vector3 scale)
     {
-        var p = MakePrimitive(PrimitiveType.Plane, "Path", COL_PATH, folder);
+        var p = MakePrimitive(PrimitiveType.Plane, "Path", Path, folder);
         p.transform.position   = pos;
         p.transform.localScale = scale / 10f; // Plane is 10 units by default
+        RemoveCollider(p);
     }
 
     // =============================================================
     //  Water
     // =============================================================
-    static void BuildWater(GameObject root)
+    private static void BuildWater(GameObject root)
     {
         var folder = Folder("Water", root);
-        var w = MakePrimitive(PrimitiveType.Plane, "Pond", COL_WATER, folder);
+        var w = MakePrimitive(PrimitiveType.Plane, "Pond", Water, folder);
         w.transform.position   = new Vector3(-12, 0.02f, -12);
         w.transform.localScale = new Vector3(0.8f, 1, 0.8f);
-        // Make slightly transparent
-        var mat = GetOrCreateMaterial(COL_WATER);
-        mat.SetFloat("_Mode", 3);
-        Color c = COL_WATER; c.a = 0.75f;
-        mat.color = c;
+        RemoveCollider(w);
     }
 
     // =============================================================
     //  Buildings
     // =============================================================
-    static void BuildBuildings(GameObject root)
+    private static void BuildBuildings(GameObject root)
     {
         var folder = Folder("Buildings", root);
 
@@ -151,31 +191,31 @@ public static class RPGSceneBuilder
         MakeBuilding(folder, "House2",  new Vector3(-14, 0,   5), new Vector3(4, 2, 3), false);
     }
 
-    static void MakeBuilding(GameObject folder, string name,
+    private static void MakeBuilding(GameObject folder, string name,
                              Vector3 pos, Vector3 size, bool hasRoof)
     {
         var bldgRoot = Folder(name, folder);
 
         // Walls (one cube = whole building shell)
-        var walls = MakePrimitive(PrimitiveType.Cube, "Walls", COL_WALL, bldgRoot);
+        var walls = MakePrimitive(PrimitiveType.Cube, "Walls", Wall, bldgRoot);
         walls.transform.position   = pos + Vector3.up * (size.y / 2f);
         walls.transform.localScale = size;
 
         // Floor (thin slab so we see inside from top-down)
-        var floor = MakePrimitive(PrimitiveType.Cube, "Floor", COL_FLOOR, bldgRoot);
+        var floor = MakePrimitive(PrimitiveType.Cube, "Floor", Floor, bldgRoot);
         floor.transform.position   = pos + Vector3.up * 0.05f;
         floor.transform.localScale = new Vector3(size.x - 0.2f, 0.1f, size.z - 0.2f);
 
         // Roof
         if (hasRoof)
         {
-            var roof = MakePrimitive(PrimitiveType.Cube, "Roof", COL_ROOF, bldgRoot);
+            var roof = MakePrimitive(PrimitiveType.Cube, "Roof", Roof, bldgRoot);
             roof.transform.position   = pos + Vector3.up * (size.y + 0.3f);
             roof.transform.localScale = new Vector3(size.x + 0.4f, 0.4f, size.z + 0.4f);
         }
 
         // Door  (small dark rectangle on front face)
-        var door = MakePrimitive(PrimitiveType.Cube, "Door", COL_DOOR, bldgRoot);
+        var door = MakePrimitive(PrimitiveType.Cube, "Door", Door, bldgRoot);
         door.transform.position   = pos + new Vector3(0, 0.9f, -(size.z / 2f) - 0.01f);
         door.transform.localScale = new Vector3(1f, 1.8f, 0.1f);
     }
@@ -183,7 +223,7 @@ public static class RPGSceneBuilder
     // =============================================================
     //  Trees
     // =============================================================
-    static void BuildTrees(GameObject root)
+    private static void BuildTrees(GameObject root)
     {
         var folder = Folder("Trees", root);
 
@@ -202,17 +242,17 @@ public static class RPGSceneBuilder
             MakeTree(folder, $"Tree_{i++}", pos);
     }
 
-    static void MakeTree(GameObject folder, string name, Vector3 pos)
+    private static void MakeTree(GameObject folder, string name, Vector3 pos)
     {
         var t = Folder(name, folder);
 
         // Trunk
-        var trunk = MakePrimitive(PrimitiveType.Cylinder, "Trunk", COL_TREE_TRUNK, t);
+        var trunk = MakePrimitive(PrimitiveType.Cylinder, "Trunk", TreeTrunk, t);
         trunk.transform.position   = pos + Vector3.up * 0.8f;
         trunk.transform.localScale = new Vector3(0.3f, 0.8f, 0.3f);
 
         // Foliage (sphere)
-        var top = MakePrimitive(PrimitiveType.Sphere, "Foliage", COL_TREE_TOP, t);
+        var top = MakePrimitive(PrimitiveType.Sphere, "Foliage", TreeTop, t);
         top.transform.position   = pos + Vector3.up * 2.2f;
         top.transform.localScale = new Vector3(1.4f, 1.4f, 1.4f);
     }
@@ -220,7 +260,7 @@ public static class RPGSceneBuilder
     // =============================================================
     //  Rocks
     // =============================================================
-    static void BuildRocks(GameObject root)
+    private static void BuildRocks(GameObject root)
     {
         var folder = Folder("Rocks", root);
 
@@ -235,7 +275,7 @@ public static class RPGSceneBuilder
         int i = 0;
         foreach (var (pos, scale) in rocks)
         {
-            var r = MakePrimitive(PrimitiveType.Sphere, $"Rock_{i++}", COL_ROCK, folder);
+            var r = MakePrimitive(PrimitiveType.Sphere, $"Rock_{i++}", Rock, folder);
             r.transform.position   = pos + Vector3.up * (scale.y / 2f);
             r.transform.localScale = scale;
         }
@@ -244,7 +284,7 @@ public static class RPGSceneBuilder
     // =============================================================
     //  Fences
     // =============================================================
-    static void BuildFences(GameObject root)
+    private static void BuildFences(GameObject root)
     {
         var folder = Folder("Fences", root);
 
@@ -262,14 +302,14 @@ public static class RPGSceneBuilder
         }
     }
 
-    static void MakeFencePost(GameObject folder, Vector3 pos)
+    private static void MakeFencePost(GameObject folder, Vector3 pos)
     {
-        var post = MakePrimitive(PrimitiveType.Cube, "FencePost", COL_FENCE, folder);
+        var post = MakePrimitive(PrimitiveType.Cube, "FencePost", Fence, folder);
         post.transform.position   = pos + Vector3.up * 0.6f;
         post.transform.localScale = new Vector3(0.15f, 1.2f, 0.15f);
 
         // Horizontal rail
-        var rail = MakePrimitive(PrimitiveType.Cube, "Rail", COL_FENCE, folder);
+        var rail = MakePrimitive(PrimitiveType.Cube, "Rail", Fence, folder);
         rail.transform.position   = pos + Vector3.up * 0.9f;
         rail.transform.localScale = new Vector3(2f, 0.1f, 0.1f);
     }
@@ -277,208 +317,76 @@ public static class RPGSceneBuilder
     // =============================================================
     //  Chests & interactables
     // =============================================================
-    static void BuildChests(GameObject root)
+    private static void BuildChests(GameObject root)
     {
         var folder = Folder("Chests", root);
 
         var chestPositions = new Vector3[]
         {
-            new Vector3(8, 0, 8), new Vector3(-8, 0, 9), new Vector3(2, 0, -8),
+            new Vector3(6, 0, 12), new Vector3(-7, 0, 12), new Vector3(2, 0, -8),
         };
 
         int i = 0;
         foreach (var pos in chestPositions)
         {
-            var chest = MakePrimitive(PrimitiveType.Cube, $"Chest_{i++}", COL_CHEST, folder);
+            var chest = MakePrimitive(PrimitiveType.Cube, $"Chest_{i++}", Chest, folder);
             chest.transform.position   = pos + Vector3.up * 0.3f;
             chest.transform.localScale = new Vector3(0.7f, 0.6f, 0.5f);
-            // Tag it so your runtime scripts can find it
-            chest.tag = "Untagged"; // Replace with "Interactable" if you have that tag
         }
-    }
-
-    // =============================================================
-    //  Player
-    // =============================================================
-    static void BuildPlayer(GameObject root)
-    {
-        var folder = Folder("Characters", root);
-        var player = Folder("Player", folder);
-
-        // Body
-        var body = MakePrimitive(PrimitiveType.Capsule, "Body", COL_PLAYER, player);
-        body.transform.position   = new Vector3(0, 1, 0);
-        body.transform.localScale = new Vector3(0.6f, 0.6f, 0.6f);
-
-        // Direction indicator (small cube in front so you know which way they face)
-        //TODO indicator exist to identify direction of capsule
-        var dir = MakePrimitive(PrimitiveType.Cube, "FacingIndicator", Color.white, player);
-        dir.transform.position   = new Vector3(0, 1.15f, 0.4f);
-        dir.transform.localScale = new Vector3(0.15f, 0.15f, 0.15f);
-
-        player.AddComponent<SceneBuilderNote>().Note =
-            "PLAYER – Replace with your PlayerController. Capsule collider already attached.";
-    }
-
-    // =============================================================
-    //  Enemies
-    // =============================================================
-    static void BuildEnemies(GameObject root)
-    {
-        var folder = GameObject.Find("_RPGScene/Characters") ??
-                     Folder("Characters", root);
-
-        var enemyPositions = new Vector3[]
-        {
-            new Vector3( 6, 0,  6),
-            new Vector3(-6, 0,  7),
-            new Vector3( 7, 0, -6),
-            new Vector3(-7, 0, -7),
-        };
-
-        int i = 0;
-        foreach (var pos in enemyPositions)
-        {
-            var enemy = Folder($"Enemy_{i}", folder);
-            var body  = MakePrimitive(PrimitiveType.Capsule, "Body", COL_ENEMY, enemy);
-            body.transform.position   = pos + Vector3.up * 0.6f;
-            body.transform.localScale = new Vector3(0.55f, 0.55f, 0.55f);
-
-            var dir = MakePrimitive(PrimitiveType.Cube, "FacingIndicator", Color.white, enemy);
-            dir.transform.position   = pos + new Vector3(0, 1.1f, 0.35f);
-            dir.transform.localScale = new Vector3(0.12f, 0.12f, 0.12f);
-
-            enemy.AddComponent<SceneBuilderNote>().Note = $"ENEMY_{i} – Attach your EnemyAI here.";
-            i++;
-        }
-    }
-
-    // =============================================================
-    //  NPCs
-    // =============================================================
-    static void BuildNPCs(GameObject root)
-    {
-        var folder = GameObject.Find("_RPGScene/Characters") ??
-                     Folder("Characters", root);
-
-        var npcs = new (Vector3 pos, string npcName)[]
-        {
-            (new Vector3( 9,  0, 9),  "Innkeeper"),
-            (new Vector3(-9,  0, 9),  "Blacksmith"),
-            (new Vector3( 9,  0, -9), "Merchant"),
-        };
-
-        foreach (var (pos, npcName) in npcs)
-        {
-            var npc  = Folder(npcName, folder);
-            var body = MakePrimitive(PrimitiveType.Capsule, "Body", COL_NPC, npc);
-            body.transform.position   = pos + Vector3.up * 0.6f;
-            body.transform.localScale = new Vector3(0.55f, 0.55f, 0.55f);
-
-            npc.AddComponent<SceneBuilderNote>().Note = $"NPC: {npcName} – Attach dialogue component here.";
-        }
-    }
-
-    // =============================================================
-    //  Camera
-    // =============================================================
-    static void SetupCamera()
-    {
-        var camGO = GameObject.Find("Main Camera");
-        if (camGO == null)
-        {
-            camGO = new GameObject("Main Camera");
-            camGO.AddComponent<Camera>();
-            camGO.AddComponent<AudioListener>();
-            camGO.tag = "MainCamera";
-        }
-
-        var cam = camGO.GetComponent<Camera>();
-        // Top-down perspective, looking straight down at ~45° angle
-        camGO.transform.position = new Vector3(0, 22, -14);
-        camGO.transform.rotation = Quaternion.Euler(58, 0, 0);
-        cam.fieldOfView          = 50f;
-        cam.nearClipPlane        = 0.1f;
-        cam.farClipPlane         = 200f;
-
-        camGO.AddComponent<SceneBuilderNote>().Note =
-            "Top-down RPG camera. Attach your CameraController script here for follow behaviour.";
-    }
-
-    // =============================================================
-    //  Lighting
-    // =============================================================
-    static void SetupLighting()
-    {
-        // Directional light (sun)
-        var lightGO = GameObject.Find("Directional Light");
-        if (lightGO == null)
-        {
-            lightGO = new GameObject("Directional Light");
-            var l = lightGO.AddComponent<Light>();
-            l.type = LightType.Directional;
-        }
-
-        var light = lightGO.GetComponent<Light>();
-        light.intensity             = 1.1f;
-        light.color                 = new Color(1f, 0.96f, 0.84f);
-        lightGO.transform.rotation  = Quaternion.Euler(55, -30, 0);
-
-        // Ambient
-        RenderSettings.ambientMode      = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight     = new Color(0.3f, 0.35f, 0.42f);
-        RenderSettings.skybox           = null;
-        RenderSettings.fogColor         = new Color(0.7f, 0.8f, 0.7f);
     }
 
     // =============================================================
     //  Helpers
     // =============================================================
 
-    static GameObject GetOrCreateRoot()
+    private static GameObject Folder(string name, GameObject parent)
     {
-        var existing = GameObject.Find("_RPGScene");
-        if (existing != null) return existing;
-        var r = new GameObject("_RPGScene");
-        Undo.RegisterCreatedObjectUndo(r, "Create RPG Scene Root");
-        return r;
-    }
-
-    static GameObject Folder(string name, GameObject parent)
-    {
-        var go = new GameObject(name);
+        GameObject go = new GameObject(name);
         go.transform.SetParent(parent.transform, false);
         return go;
     }
 
-    static GameObject MakePrimitive(PrimitiveType type, string name,
-                                    Color color, GameObject parent)
+    private static GameObject MakePrimitive(PrimitiveType type, string name, Paint paint, GameObject parent)
     {
-        var go  = GameObject.CreatePrimitive(type);
+        GameObject go = GameObject.CreatePrimitive(type);
         go.name = name;
         go.transform.SetParent(parent.transform, false);
-
-        // Apply shared material
-        var renderer = go.GetComponent<Renderer>();
-        if (renderer != null)
-            renderer.sharedMaterial = GetOrCreateMaterial(color);
-
-        // Remove colliders from pure-visual children (keep them on characters & walls)
-        // Colliders are fine for now – remove the ones you don't need at runtime.
-        Undo.RegisterCreatedObjectUndo(go, "Create " + name);
+        go.GetComponent<Renderer>().sharedMaterial = GetMaterial(paint);
         return go;
     }
 
-    static Material GetOrCreateMaterial(Color color)
+    // Flat decoration lying on the ground: the player walks on the ground itself.
+    private static void RemoveCollider(GameObject go)
     {
-        if (_matCache.TryGetValue(color, out var cached)) return cached;
+        Object.DestroyImmediate(go.GetComponent<Collider>());
+    }
 
-        var mat = new Material(Shader.Find("Standard"));
-        mat.color = color;
-        // Slightly rougher look
-        mat.SetFloat("_Glossiness", 0.15f);
-        mat.SetFloat("_Metallic",   0.0f);
-        _matCache[color] = mat;
+    // The asset, made on first use. An existing one is never changed.
+    private static Material GetMaterial(Paint paint)
+    {
+        string path = MaterialFolder + "/" + paint.name + ".mat";
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (mat != null) return mat;
+
+        if (!AssetDatabase.IsValidFolder(MaterialFolder)) AssetDatabase.CreateFolder("Assets/Materials", "Village");
+        mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        mat.SetColor("_BaseColor", paint.colour);
+        mat.SetFloat("_Smoothness", 0.15f);
+        if (paint.colour.a < 1f) MakeTransparent(mat);
+        AssetDatabase.CreateAsset(mat, path);
         return mat;
+    }
+
+    // What the "Surface Type: Transparent" dropdown of URP/Lit sets.
+    private static void MakeTransparent(Material mat)
+    {
+        mat.SetFloat("_Surface", 1f);
+        mat.SetFloat("_Blend", 0f);
+        mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        mat.SetFloat("_ZWrite", 0f);
+        mat.SetOverrideTag("RenderType", "Transparent");
+        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
     }
 }

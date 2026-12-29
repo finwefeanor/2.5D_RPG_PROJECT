@@ -5,7 +5,7 @@ using UnityEditor;
 
 public static class SaveMenu
 {
-    [MenuItem("RPG Scene Builder/Clear Save Data")]
+    [MenuItem("RPG Scene Builder/Clear Save Data", false, 60)]
     public static void ClearSave()
     {
         SaveSystem.ClearSave();

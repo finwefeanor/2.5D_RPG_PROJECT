@@ -75,8 +75,10 @@ and attacks (21.4).
 `ControlsHelpSeen`), and any time from Pause -> Controls. Right-click the component -> *Reset Seen Flag*
 to see it on the next start again.
 
-**Building an empty scene from scratch**: `RPG Scene Builder -> Build MVP Scene` spawns all core
-prefabs. The ground needs a `NavMeshSurface` and a baked NavMesh for enemies to move.
+**Building a scene from scratch**: `RPG Scene Builder -> Build MVP Scene` (flat field, 4 enemies, light to run) or
+`Build Village Scene` (greybox village, 7 enemies). Both ask whether to make a new scene file or add to the open one,
+and leave a scene that is ready for Play: core prefabs, light, camera, bloom, ground and a baked NavMesh. To use the new
+scene in a build, add it in File -> Build Profiles.
 
 ---
 
@@ -1264,21 +1266,18 @@ Impact values (hit stop, shake, knockback, stun, AoE): table in 21.3.
 
 | Menu | Script | What it does |
 |---|---|---|
-| `RPG Scene Builder -> Build MVP Scene` | `MvpSceneBuilder` | Spawns every core prefab into the open scene. Only spawns - never wires (rule 1). The boss variant is not in the list yet |
-| `RPG Scene Builder -> Build Shop UI` / `Clear Shop UI` | `ShopUIBuilder` | One-time generator for a fresh ShopCanvas. **Destroys** the existing one - re-create the prefab afterwards |
-| `RPG Scene Builder -> Make Shop + Inventory Scrollable` | `ScrollablePanelLayout` | **Obsolete** - for the old list panels. Don't run it on the grid panels |
-| `RPG Scene Builder -> Build Inventory + Shop Grid` | `InventoryGridBuilder` | Rebuilds `ShopCanvas/InventoryPanel` and `ShopCanvas/ShopPanel` in the same D2-style grid layout (9.3, 9.4) and sets the ShopCanvas scaler to 1920x1080 / 0.5. Safe to run again. Run it again after `Build Shop UI`. On 4:3 tablets the 1800-wide panels are a bit wider than the screen |
+| `RPG Scene Builder -> Build MVP Scene` | `MvpSceneBuilder` | Smallest playable scene: 60 m grass field with baked NavMesh, core prefabs, skeleton + runner + zombie + knight. New scene file or the open scene; adds only what is missing. Only spawns - never wires (rule 1) |
+| `RPG Scene Builder -> Build Village Scene` | `RPGSceneBuilder` | Greybox village from primitives (`_RPGScene`, materials in `Materials/Village`, made on first use) with the same core prefabs, 7 enemies and a baked NavMesh |
+| `RPG Scene Builder -> Rebuild / Clear Village (scenery only)` | `RPGSceneBuilder` | Rebuilds (+ bakes) or deletes `_RPGScene`. Characters and UI stay |
+| `RPG Scene Builder -> Build Inventory + Shop Grid` | `InventoryGridBuilder` | Rebuilds `ShopCanvas/InventoryPanel` and `ShopCanvas/ShopPanel` in the same D2-style grid layout (9.3, 9.4) and sets the ShopCanvas scaler to 1920x1080 / 0.5. Safe to run again. On 4:3 tablets the 1800-wide panels are a bit wider than the screen |
 | `RPG Scene Builder -> Generate Item Icons` | `ItemIconGenerator` | Renders a 256 px icon for every `ItemData` into `Assets/Icons/Items` and assigns `ItemData.icon`. Weapons / shields: the `equipPrefab`, face-on. Head / chest pieces: the piece on the first allowed class's visual. A non-white `outfitColor` tints the icon. Transparent background (rendered on black and on white, alpha from the difference). Safe to run again - re-run after adding or changing items |
 | `RPG Scene Builder -> Set Up Dash Animations` | `DashAnimationSetup` | Makes `Rig_Medium_MovementAdvanced.fbx` Humanoid (avatar copied from CombatMelee), bakes Dodge_* root motion, adds `Dash` / `DashSpeed` + the `Dash` state (Dodge_Forward, `PlayerDashState`, Any State -> Dash -> Locomotion) to `MageAnimationController`, and a 7.5 m/s Running_A row to the locomotion blend trees. Safe to run again |
-| `RPG Scene Builder -> Build Combat VFX` | `VfxBuilder` | Builds the particle prefabs of the VFX pass (`Prefabs/VFX`, `Materials/VFX`, textures in `Textures/VFX`), adds trails to the fireball / iceball and assigns everything to the ability, dash and hit-feedback assets (21.5). Safe to run again, but it rebuilds its prefabs: tweak the look in the script, or duplicate a prefab first |
-| `RPG Scene Builder -> Build Shadow Step VFX` | `VfxBuilder` | Only `VFX_ShadowTrail` + `VFX_Slash_Shadow`, assigned to `Skill_ShadowStep` |
-| `RPG Scene Builder -> Refresh Item Database` | `ItemDatabaseAutoFill` | Fills `ItemDatabase.allItems` with every `ItemData` asset in the project |
+| `RPG Scene Builder -> Refresh Item Database` | `ItemDatabaseAutoFill` | Adds every new `ItemData` and class to the `ItemDatabase` on the **Player prefab** and drops old copies of the lists from the open scene's Player. The scene builders run it too |
 | `RPG Scene Builder -> Clear Save Data` | `SaveMenu` | Deletes the PlayerPrefs save |
-| `RPG Scene Builder -> Build / Clear / Rebuild Scene` | `RPGSceneBuilder` | Old greybox village generator (primitives) |
 | `Tools -> RPG -> Attack Events` | `AttackEventTool` | Pick an FBX + clip, type the contact frame; writes `PlayAttackSound` + `DealAttackDamage` events at that normalized time into the FBX import settings |
 | `Tools -> RPG -> Clip Muscle Edit` | `ClipMuscleEditWindow` + `ClipMusclePreset` | Pick a preset = a **recipe** (source clip, muscle edits, output name, loop mode, attack events + contact time). Previews live on a skeleton in the Scene view (AnimationMode, nothing saved in the scene, root re-based on where the character stands), saves a standalone `.anim` (overwrite keeps the GUID). Loop / root-motion settings come from the source FBX's import settings; `Loop` can force loop on/off. Muscle edits: `value * scale + offset` per frame, "Both sides" = left + right; **Reset to defaults** / **Zero all**. Refuses to save over its own source. Recipes: `Animators/Zombie/ZombieMuscles_*` |
-| `RPG Scene Builder -> Build Zombie Variant + Enemy Colours` | `EnemyVariantBuilder` | Gives each enemy prefab its tinted material (`Materials/Enemies`) and creates / updates `Enemy_2_Zombie` (variant of Enemy_0: sword + cloak off, ZombieAnimationController, starting stats). Safe to run again - but it re-applies its stats over hand-tuned zombie values |
-| `RPG Scene Builder -> Encounter Builder` | `EncounterBuilderWindow` | Enemy mix (prefab + count, default: base / runner / zombie / knight / boss), formation (Cluster / Circle / Line), radius, min spacing, facing, seed. **Place at Scene View centre** = one `Encounter_N` group snapped to the ground and onto the NavMesh (logs how many missed it). Cyan preview circle in the Scene view. Ctrl+Z removes the group. No walls - players can roam / escape |
+| `RPG Scene Builder -> Build Zombie Variant + Enemy Colours` | `EnemyVariantBuilder` | Gives each enemy prefab its tinted material (`Materials/Enemies`), knights included. Creates `Enemy_2_Zombie` only if it is missing; an existing one keeps its tuned stats |
+| `RPG Scene Builder -> Encounter Builder` | `EncounterBuilderWindow` | Enemy mix (prefab + count, default: base / runner / zombie / knight / strong knight / boss), formation (Cluster / Circle / Line), radius, min spacing, facing, seed. **Place at Scene View centre** = one `Encounter_N` group snapped to the ground and onto the NavMesh (logs how many missed it). Cyan preview circle in the Scene view. Ctrl+Z removes the group. No walls - players can roam / escape |
 
 ---
 
@@ -1426,7 +1425,7 @@ Claude reviews by cloning the branch - it never pushes to the repo.
 | `AttackStateLogger.cs` | Debug behaviour, replaced by `EnemyAttackState`. Not on any animator |
 | `UsesRootMotion.cs` + `CharacterMotor.cs` | Root-motion experiment. `UsesRootMotion` is on no state, so `CharacterMotor` never activates. Attacks use Bake Into Pose instead |
 | `Prefabs/Enemy_0.prefab`, `Enemy_0_backup.prefab`, `SampleScene_backup.unity` | Old copies |
-| Assets/README.md | Old note for the greybox RPGSceneBuilder. Not this guide |
+| Assets/README.md | Only points to this guide |
 
 **Known issues:**
 
@@ -1611,6 +1610,7 @@ Progression / later (20.6)
 | `SandStamper` | Player / enemy / summon root | Registers as something that leaves a sand trail (radius, strength) |
 | `SandTrailPainter` | sand ground object | Draws stampers' movement into the trail map (`_SandTrailMap` / `_SandTrailArea` globals) |
 | `SaveSystem` | static | PlayerPrefs save / load / clear |
+| `SceneSetup` | editor | Shared by both scene builders: new / open scene, light, camera, volume, core prefabs, enemies, NavMesh bake |
 | `SceneBuilderNote` | various | Inspector note text |
 | `Summon` | summon root | Summoned skeleton: awaken, follow, target enemies, attack, health, despawn |
 | `SummonAwakenState` | SummonAnimationController | Tells `Summon` the rise clip ended |
@@ -1966,6 +1966,9 @@ picks this swing's aim, combo steps included:
 - **Phone**: tap an enemy = walk and attack. ATTACK keeps its auto-aim.
 
 ### 21.5 VFX and animation pass
+
+The effect prefabs in `Prefabs/VFX` are edited directly. The script that first built them is gone (it would have
+overwritten later changes).
 
 **Where an effect is set** (visual only, nothing decides hits):
 
