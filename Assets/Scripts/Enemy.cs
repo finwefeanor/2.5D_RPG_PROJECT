@@ -27,7 +27,25 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     [Header("Combat")]
     public int attackDamage = 1;
     public float attackRange = 2f;
+    [Tooltip("The attack to play when attackMoves is empty.")]
     public int attackIndex = 0;
+
+    [Tooltip("Several attacks: every swing picks one at random, never the same twice in a row. " +
+             "Empty = always attackIndex.")]
+    public AttackMove[] attackMoves;
+
+    [Serializable]
+    public class AttackMove
+    {
+        [Tooltip("AttackIndex in this enemy's Animator Controller.")]
+        public int index = 0;
+        [Tooltip("How often it is picked compared to the others. 0 = never.")]
+        [Min(0f)] public float weight = 1f;
+        [Tooltip("Multiplies attackDamage.")]
+        public float damage = 1f;
+        [Tooltip("Hit arc of this attack in degrees (a stab is narrow). 0 = the enemy's hitAngle.")]
+        [Range(0f, 360f)] public float hitAngle = 0f;
+    }
 
     [Tooltip("After flinching, further hits still deal damage but don't restart Hit_A " +
              "for this long. Gives the enemy a window to fight back. 0 = flinch on every hit.")]
@@ -87,6 +105,10 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
              "Running_A ~3.3). The move clip then plays at agent speed / this, so the feet match " +
              "the ground. 0 = off: the clip always plays at speed 1.")]
     public float moveClipSpeed = 0f;
+
+    [Tooltip("Takes an own spot around the target when several enemies fight it, the rest wait in a second " +
+             "ring (SurroundSpots). Off = walks straight at the target, for ranged enemies.")]
+    public bool surround = true;
 
     [Header("Moving while attacking")]
     [Tooltip("Speed during a swing as a fraction of moveSpeed, when the target steps out of attack range. " +
@@ -201,6 +223,12 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     private float bodyRadius;     // own capsule radius in world units - grows with scale
     private float bodyHeight;     // own capsule height in world units (damage numbers sit above it)
     private HitReaction hitReaction;
+    private EnemyBlock block;            // optional shield (Knight)
+    private AttackMove move;             // the attack of the current swing, null = attackIndex
+    private int lastMove = -1;
+    private bool waiting;                // stands in the waiting ring
+    private float staggeredUntil;
+    private bool staggered;
     private float nextAttackTime = 0f;
     private bool isAttacking = false;    // set by EnemyAttackState, not by us
     private float swingPendingUntil;     // swing requested, its state hasn't started yet (blend from walking)
@@ -216,6 +244,11 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     public bool IsStunned => Time.time < stunnedUntil;
     public bool IsFrozen => !isDead && Time.time < FrozenUntil;   // solid ice: CombatFeedback / FrozenLook show it
     public float FrozenUntil { get; private set; }
+
+    // Read by SurroundSpots: whom it fights, and whether it is already close enough to hit.
+    public Transform TargetRoot => target != null && (target as UnityEngine.Object) != null ? target.Root : null;
+    public bool InContact => TargetRoot != null && (Swinging || EdgeDistanceToTarget() <= attackRange);
+
     private bool thawing;            // the ice is not off yet: Hit_A when it breaks
     private DamageType lastDamageType = DamageType.Physical;   // picks the hurt sound (Hit_A event)
 
@@ -232,6 +265,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     private static readonly int AttackHash      = Animator.StringToHash("Attack");
     private static readonly int AttackIndexHash = Animator.StringToHash("AttackIndex");
     private static readonly int HitHash         = Animator.StringToHash("Hit");
+    private static readonly int StaggeredHash   = Animator.StringToHash("Staggered");
     private static readonly int DeathHash       = Animator.StringToHash("Death");
     private static readonly int isDeadHash      = Animator.StringToHash("isDead");
 
@@ -245,6 +279,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         bodyRadius = WorldRadius(this);
         bodyHeight = WorldHeight(this);
         hitReaction = GetComponent<HitReaction>();
+        block = GetComponent<EnemyBlock>();
         if (animator != null) legsLayer = animator.GetLayerIndex("LegsWhileAttacking");
 
         navMeshAgent = GetComponent<NavMeshAgent>();
@@ -255,11 +290,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
             navMeshAgent.angularSpeed = turnSpeed;
             navMeshAgent.autoBraking  = true;
 
-            // The agent measures centre-to-centre, our attackRange is edge-to-edge.
-            // SetTarget adds the target's own radius once there is a target (the player
-            // and a summon have different radii). Mathf.Max keeps a gap even if
-            // attackRange is 0 or negative.
-            navMeshAgent.stoppingDistance = Mathf.Max(attackRange, 0.05f) + bodyRadius;
+            navMeshAgent.stoppingDistance = SpotStop;   // WalkTo sets it for every goal
         }
 
 
@@ -271,6 +302,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         UpdateKnockback();   // before the dead check: a killing blow slides the corpse too
         UpdateIdlePose();
         UpdateLegsLayer();
+        UpdateStagger();
 
         if (isDead || playerDead)
         {
@@ -282,6 +314,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         // a never-flinch enemy's swing plays on but DealAttackDamage misses.)
         if (IsStunned)
         {
+            if (block != null) block.Drop();
             StopMoving();
             return;
         }
@@ -309,6 +342,15 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         if (target == null)
         {
             StopMoving();
+            return;
+        }
+
+        // Behind the shield: no walking, no swing, it only turns with the target.
+        if (block != null && block.Tick(EdgeDistanceToTarget()))
+        {
+            if (animator != null) animator.ResetTrigger(AttackHash);
+            StopMoving();
+            FaceTarget(block.turnSpeed);
             return;
         }
 
@@ -381,13 +423,11 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         SetTarget(best);
     }
 
-    // One place that changes the target. Each target has its own radius, so the agent's
-    // stop point (edge to edge = attackRange) is recalculated here.
+    // One place that changes the target.
     private void SetTarget(ICombatTarget t)
     {
         target = t;
-        if (target != null && navMeshAgent != null)
-            navMeshAgent.stoppingDistance = Mathf.Max(attackRange, 0.05f) + bodyRadius + target.Radius;
+        waiting = false;
     }
 
     // Keep the current target until it dies, is destroyed, or walks well out of range.
@@ -428,8 +468,10 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
     private void TickAttack()
     {
+        waiting = false;
+        SetAvoidance(PriorityFighting);   // the others walk around it, not through it
         StopMoving();
-        FaceTarget();   // keep turning toward the player while in range (not mid-swing:
+        FaceTarget(turnSpeed);   // keep turning toward the player while in range (not mid-swing:
                         // Update() returns early while isAttacking, so swings stay committed)
 
         if (Time.time < nextAttackTime || animator == null) return;
@@ -441,10 +483,34 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         if (Vector3.Angle(transform.forward, dirToPlayer) > attackAngle / 2f) return;
 
         animator.SetFloat(AttackSpeedHash, attackAnimSpeed);
-        animator.SetInteger(AttackIndexHash, attackIndex);
+        PickMove();
+        animator.SetInteger(AttackIndexHash, move != null ? move.index : attackIndex);
         animator.SetTrigger(AttackHash);
         swingPendingUntil = Time.time + SwingStartTimeout;
         // NO damage, NO sound, NO timer here — the animation handles all three.
+    }
+
+    // By weight, but not the last one again while there is another choice.
+    private void PickMove()
+    {
+        move = null;
+        if (attackMoves == null || attackMoves.Length == 0) return;
+
+        float total = 0f;
+        for (int i = 0; i < attackMoves.Length; i++)
+            if (i != lastMove) total += attackMoves[i].weight;
+
+        int picked = Mathf.Clamp(lastMove, 0, attackMoves.Length - 1);   // only one usable attack: again
+        float roll = UnityEngine.Random.value * total;
+        for (int i = 0; i < attackMoves.Length; i++)
+        {
+            if (i == lastMove || attackMoves[i].weight <= 0f) continue;
+            picked = i;
+            roll -= attackMoves[i].weight;
+            if (roll <= 0f) break;
+        }
+        lastMove = picked;
+        move = attackMoves[picked];
     }
 
     // During a swing: stand while the target is in range, else follow it at attackMoveFactor.
@@ -459,9 +525,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
             return;
         }
 
-        navMeshAgent.isStopped = false;
-        navMeshAgent.angularSpeed = attackTurnSpeed;
-        navMeshAgent.SetDestination(target.Root.position);
+        WalkTo(target.Root.position, DirectStop, attackTurnSpeed);
 
         // Next corner of the path; no path yet = straight to the target.
         Vector3 way = navMeshAgent.steeringTarget - transform.position;
@@ -513,10 +577,25 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
         if (navMeshAgent == null || !navMeshAgent.isOnNavMesh) return;
 
-        navMeshAgent.isStopped = false;
-        navMeshAgent.angularSpeed = turnSpeed;   // a swing lowers it
+        // An own spot around the target, or a place in the waiting ring (SurroundSpots).
+        Vector3 goal = target.Root.position;
+        float stop = DirectStop;
+        bool waits = false;
+        if (surround && SurroundSpots.TryGetGoal(this, target, out goal, out waits)) stop = SpotStop;
 
-        navMeshAgent.SetDestination(target.Root.position);
+        // Arrived in the waiting ring: stand and watch until the spot has moved well away.
+        Vector3 left = goal - transform.position;
+        left.y = 0f;
+        waiting = waits && left.magnitude < (waiting ? 1f : 0.3f);
+        SetAvoidance(waits ? PriorityWaiting : PriorityChasing);
+        if (waiting)
+        {
+            StopMoving();
+            FaceTarget(turnSpeed);
+            return;
+        }
+
+        WalkTo(goal, stop, turnSpeed);
 
         // Turning: slow down until the body faces the path, so it doesn't drift sideways
         // with the walk clip playing forward. 1 = facing the path, 0.3 = facing away.
@@ -529,6 +608,29 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
         // Walk animation only while the body really moves (not when blocked by another agent).
         SetMoving(ForwardSpeed() > 0.15f);
+    }
+
+    private const float SpotStop = 0.1f;       // an own spot: walk right onto it
+    private const int PriorityFighting = 40;   // lower = the others make way for it
+    private const int PriorityChasing = 50;
+    private const int PriorityWaiting = 60;
+
+    // Straight at the target. The agent measures centre-to-centre, our attackRange is
+    // edge-to-edge. Mathf.Max keeps a gap even if attackRange is 0 or negative.
+    private float DirectStop => Mathf.Max(attackRange, 0.05f) + bodyRadius + target.Radius;
+
+    private void WalkTo(Vector3 goal, float stop, float turn)
+    {
+        navMeshAgent.isStopped = false;
+        navMeshAgent.stoppingDistance = stop;
+        navMeshAgent.angularSpeed = turn;   // a swing lowers it
+        navMeshAgent.SetDestination(goal);
+    }
+
+    private void SetAvoidance(int priority)
+    {
+        if (navMeshAgent != null && navMeshAgent.avoidancePriority != priority)
+            navMeshAgent.avoidancePriority = priority;
     }
 
     // Halts the agent in place and tells the Animator we're idle.
@@ -563,6 +665,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     {
         isAttacking = false;
         nextAttackTime = Time.time + attackRecovery; // clock starts when the swing ENDS
+        if (block != null && !isDead) block.OnSwingEnded();
     }
 
     // ---------------------------------------------------------------------
@@ -581,10 +684,12 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         // Player sidestepped / got behind the swing — also a miss. 360 = hits all around.
         Vector3 dirToPlayer = target.Root.position - transform.position;
         dirToPlayer.y = 0;
-        if (Vector3.Angle(transform.forward, dirToPlayer) > hitAngle / 2f) return;
+        float arc = move != null && move.hitAngle > 0f ? move.hitAngle : hitAngle;
+        if (Vector3.Angle(transform.forward, dirToPlayer) > arc / 2f) return;
 
         // A dodge (dash window) avoids the hit too - then there is no impact to hear.
-        if (target.TakeDamage(attackDamage)) PlayAttackHitSound();
+        int damage = move != null ? Mathf.RoundToInt(attackDamage * move.damage) : attackDamage;
+        if (target.TakeDamage(damage)) PlayAttackHitSound();
     }
 
     // Gap between the two bodies' edges, not their centres.
@@ -594,14 +699,14 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         return centres - bodyRadius - target.Radius;
     }
 
-    private void FaceTarget()
+    private void FaceTarget(float speed)
     {
         Vector3 dir = target.Root.position - transform.position;
         dir.y = 0;
         if (dir.sqrMagnitude < 0.0001f) return;
 
         transform.rotation = Quaternion.RotateTowards(
-            transform.rotation, Quaternion.LookRotation(dir), turnSpeed * Time.deltaTime);
+            transform.rotation, Quaternion.LookRotation(dir), speed * Time.deltaTime);
     }
 
     private static float WorldHeight(Component c)
@@ -660,17 +765,25 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     // ---------------------------------------------------------------------
 
     // Old callers / tests: a physical hit from nobody in particular.
-    public void TakeDamage(int damage) => TakeDamage(damage, DamageType.Physical, null);
+    public bool TakeDamage(int damage) => TakeDamage(damage, DamageType.Physical, null);
 
     // Summons and other callers without an ability: no freeze / push / stun.
-    public void TakeDamage(int damage, DamageType type, ICombatTarget attacker) =>
+    public bool TakeDamage(int damage, DamageType type, ICombatTarget attacker) =>
         TakeDamage(damage, type, attacker, HitImpact.None);
 
     // type picks the hurt sound; attacker (player or summon, may be null) gets the aggro and
     // decides the push direction; impact = freeze / knockback / stun from the ability.
-    public void TakeDamage(int damage, DamageType type, ICombatTarget attacker, HitImpact impact)
+    // True = it hit the body (the weapon's hit sound fits), false = the shield caught it.
+    public bool TakeDamage(int damage, DamageType type, ICombatTarget attacker, HitImpact impact)
     {
-        if (isDead) return; // already dead, ignore further damage entirely
+        if (isDead) return false; // already dead, ignore further damage entirely
+
+        bool blocked = block != null && block.Catches(attacker, impact);
+        if (blocked)
+        {
+            damage = block.Reduce(damage);
+            impact = block.Soften(impact);
+        }
 
         lastDamageType = type;
         health -= damage;
@@ -678,18 +791,45 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
         Vector3 push = PushDirectionFrom(attacker);
         bool killed = health <= 0;
-        Report(damage, type, impact, push, attacker, killed);
+        Report(damage, type, impact, push, attacker, killed, blocked);
 
         if (killed)
         {
             if (hitReaction != null) hitReaction.Flash(type);
             StartKnockback(push, impact);   // the corpse slides with the blow
             Die();
-            return;
+            return !blocked;
         }
 
         Aggro(attacker);
+        if (blocked)
+        {
+            StartKnockback(push, impact);
+            block.OnBlocked();
+            return false;
+        }
+
         React(push, impact);
+        if (block != null) block.OnHitTaken(attacker);
+        return true;
+    }
+
+    // The opening after a block (EnemyBlock): helpless for a while. stagger = it also reels,
+    // otherwise only the shield is down.
+    public void OpenUp(float seconds, bool stagger)
+    {
+        stunnedUntil = Mathf.Max(stunnedUntil, Time.time + seconds);
+        if (!stagger || animator == null) return;
+        staggeredUntil = Time.time + seconds;
+        staggered = true;
+        animator.SetBool(StaggeredHash, true);
+    }
+
+    private void UpdateStagger()
+    {
+        if (!staggered || (!isDead && Time.time < staggeredUntil)) return;
+        staggered = false;
+        animator.SetBool(StaggeredHash, false);
     }
 
     // Barbarian charge: no damage, just knocked aside (and stunned) like a heavy hit.
@@ -702,13 +842,13 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         push.Normalize();
 
         lastDamageType = DamageType.Physical;
-        Report(0, DamageType.Physical, impact, push, attacker, false);
+        Report(0, DamageType.Physical, impact, push, attacker, false, false);
         Aggro(attacker);
         React(push, impact);
     }
 
     private void Report(int damage, DamageType type, HitImpact impact, Vector3 push,
-                        ICombatTarget attacker, bool killed)
+                        ICombatTarget attacker, bool killed, bool blocked)
     {
         GameEvents.EnemyDamaged(new EnemyDamageReport
         {
@@ -718,7 +858,9 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
             impact = impact,
             pushDirection = push,
             byPlayer = attacker is PlayerHealth,
-            killed = killed
+            killed = killed,
+            blocked = blocked,
+            stagger = blocked && !killed ? block.StaggerTime : 0f
         });
     }
 

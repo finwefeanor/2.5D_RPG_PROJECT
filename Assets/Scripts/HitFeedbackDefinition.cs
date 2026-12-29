@@ -23,6 +23,9 @@ public class HitFeedbackDefinition : ScriptableObject
     [Tooltip("Safety: the spark is removed after this many seconds (the prefab normally removes itself).")]
     public float sparkLifetime = 1.5f;
 
+    [Tooltip("Spark when a shield catches the hit. Empty = the normal spark of the damage type.")]
+    public GameObject blockSpark;
+
     [Header("Stun")]
     [Tooltip("Looping effect over a stunned enemy's head, removed when the stun ends.")]
     public GameObject stunVfx;
@@ -52,6 +55,8 @@ public class HitFeedbackDefinition : ScriptableObject
     public Color fireColor = new Color(1f, 0.55f, 0.15f, 1f);
     public Color iceColor = new Color(0.5f, 0.85f, 1f, 1f);
     public Color poisonColor = new Color(0.55f, 1f, 0.35f, 1f);
+    [Tooltip("A blocked hit: the word Block, or the damage that still got through.")]
+    public Color blockColor = new Color(0.62f, 0.72f, 0.85f, 1f);
 
     [Tooltip("Seconds a number stays on screen.")]
     public float numberLifetime = 0.8f;

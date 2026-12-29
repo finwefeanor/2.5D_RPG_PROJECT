@@ -144,6 +144,7 @@ GameObject:
   - component: {fileID: -4888533999364571989}
   - component: {fileID: 6593170357832929403}
   - component: {fileID: 3971558246190276631}
+  - component: {fileID: 2110713012232207999}
   m_Layer: 7
   m_Name: Enemy_3_Knight
   m_TagString: Enemy
@@ -199,6 +200,23 @@ MonoBehaviour:
   attackDamage: 4
   attackRange: 0.4
   attackIndex: 0
+  attackMoves:
+  - index: 0
+    weight: 1
+    damage: 1
+    hitAngle: 0
+  - index: 1
+    weight: 1
+    damage: 1.25
+    hitAngle: 60
+  - index: 2
+    weight: 1
+    damage: 1
+    hitAngle: 0
+  - index: 3
+    weight: 0.7
+    damage: 1.5
+    hitAngle: 70
   flinchImmunity: 2
   neverFlinch: 0
   knockbackResist: 0.3
@@ -212,6 +230,7 @@ MonoBehaviour:
   detectRange: 7
   moveSpeed: 3.4
   moveClipSpeed: 3.4
+  surround: 1
   attackMoveFactor: 0.6
   attackTurnSpeed: 90
   playerLayer:
@@ -244,6 +263,33 @@ MonoBehaviour:
   dieClips:
   - {fileID: 8300000, guid: 168ee64487f99124aa7525b87d6d84f4, type: 3}
   diePitchVariation: 0.08
+--- !u!114 &2110713012232207999
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2110713012232207252}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e71b1fbfe0b64052f54efd5bf1e7406, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyBlock
+  damageReduction: 0.5
+  frontAngle: 140
+  opening: 1
+  openingTime: 0.5
+  chance: 0.5
+  guardTime: 1.2
+  cooldown: 4
+  guardDistance: 2
+  raiseTime: 0.2
+  turnSpeed: 150
+  blockClips:
+  - {fileID: 8300000, guid: b1105d05f57bbb1b068e046c061646ad, type: 3}
+  - {fileID: 8300000, guid: f71dcce11d7f35304b887c383275e9b9, type: 3}
+  - {fileID: 8300000, guid: ac5e55d4ad29c5cd2d67c4b740b4ae11, type: 3}
+  blockVolume: 0.8
 --- !u!136 &2110713012232207240
 CapsuleCollider:
   m_ObjectHideFlags: 0

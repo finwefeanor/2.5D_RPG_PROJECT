@@ -454,6 +454,7 @@ every skeleton sharing the KayKit material.
 | `contactVfxYaw` / `contactVfxScale` / `projectileScale` | Turn / size of the contact VFX, size of the projectile |
 | `description` | Skill only: text on the skill screen (21.7) |
 | `freezeDuration` | Seconds the hit enemies are frozen solid (21.8). Use this or `stunDuration` |
+| `ignoresBlock` | A raised shield doesn't stop it (21.9): Frost Nova, Smoke Bomb |
 | `groundIce` | Prefab with `GroundIce`: ice over the ground, as big as `aoeRadius`, for `freezeDuration` (21.8) |
 | `delivery` | What the contact-frame event does. `Melee` = hit sphere + front arc (`PlayerAttack.meleeHitAngle`). `Projectile` = spawns `projectilePrefab` at `FirePoint`. `Summon` = `PlayerSummons.Spawn` (7.7) |
 | `summonPrefab` | Summon only: prefab with a `Summon` component |
@@ -900,7 +901,8 @@ event, not `GameEvents`) and billboards toward the camera in `LateUpdate`.
 | `Enemy_0_with_sword_Boss_Variant` | variant | Walking_B | 150 | 2.6 | recovery 0.7, dmg 4, hitAngle 270 | scale 2, neverFlinch, knockbackResist 0.8 |
 | `Enemy_1_Runner` | variant | **Running_A** (`moveClipSpeed` 3.3) | 20 | 4.2 | `attackAnimSpeed` 1.3, recovery 0.15 | detectRange 7, flinchImmunity 0.8, gold 8 |
 | `Enemy_2_Zombie` | variant | **Zombie_Walk** (`moveClipSpeed` 0.7) | 60 | 0.9 | Zombie_Attack (double claw), dmg 3, recovery 0.9 | no sword, no cloak, turnSpeed 200, detectRange 5, gold 6 |
-| `Enemy_3_Knight` | own prefab | **Running_A** (`moveClipSpeed` 3.4) | 120 | 3.4 | Slice, dmg 4, recovery 0.6 | detectRange 7, flinchImmunity 2, knockbackResist 0.3, gold 15, XP 25 |
+| `Enemy_3_Knight` | own prefab | **Running_A** (`moveClipSpeed` 3.4) | 120 | 3.4 | 4 attacks (list), dmg 4, recovery 0.6 | Blocks with the shield (21.9). detectRange 7, flinchImmunity 2, knockbackResist 0.3, gold 15, XP 25 |
+| `Enemy_4_Knight_Strong` | variant of the Knight | Running_A | 220 | 3.1 | dmg 6 | scale 1.25, blocks everything from the front, staggers 1.6 s after it (21.9), gold 30, XP 60 |
 
 The runner is a Prefab Variant (inherits every fix to the base) whose Animator uses
 **`EnemyRunnerAnimationController`** - an *Animator Override Controller* of EnemyAnimationController
@@ -916,11 +918,10 @@ recipes in `Animators/Zombie` (13). Bone sounds for now.
 
 **Knight** (first human enemy, a test for "humans are the enemies"): `Enemy_3_Knight` is a standalone prefab
 (the model child differs, so it can't be a variant: changes to the base prefab don't reach it). KayKit
-`Knight.fbx` (now imported as Humanoid) with `sword_1handed` and `shield_badge_color` in the hand slots; the
-shield is only for looks. No glowing orb, no facing cube, health bar a bit higher (helmet).
+`Knight.fbx` (now imported as Humanoid) with `sword_1handed` and `shield_badge_color` in the hand slots. No glowing orb, no facing cube, health bar a bit higher (helmet).
 - **`KnightAnimationController`** started as a copy of EnemyAnimationController and is its own asset, so new
   attacks here never touch the skeletons. Moves with Running_A. All attacks have `EnemyAttackState` and use
-  `AttackSpeed`; pick one with `Enemy.attackIndex`:
+  `AttackSpeed`; which ones it uses is the list `Enemy.attackMoves` (21.9):
 
   | attackIndex | Clip | Contact |
   |---|---|---|
@@ -929,7 +930,6 @@ shield is only for looks. No glowing orb, no facing cube, health bar a bit highe
   | 2 | Slice_Diagonal | 0.43 |
   | 3 | Chop (overhead, slow) | 0.59 |
 
-  `Enemy` still uses one fixed `attackIndex`; switching between attacks (boss patterns) is not built.
   Unused states of the original were left out. New attack: 14, "Add a new enemy type".
 - **Visor**: the FBX visor is skinned to the head bone, so moving its Transform does nothing. The prefab hides it
   and shows the same mesh as a normal object, `Visor (rotate X)`, a child of the head bone with its pivot on the
@@ -1554,6 +1554,8 @@ Progression / later (20.6)
 | `DashButtonUI` | HUDCanvas/DashButton | DASH button: press -> `GameEvents.DashPressed`, charge dots, refill overlay |
 | `DashDefinition` | asset | One class's dash: mode (Dash / Blink), distance, clip window, invulnerability, charges, VFX, sounds |
 | `EncounterBuilderWindow` | editor | RPG Scene Builder -> Encounter Builder: place enemy groups |
+| `EnemyBlock` | enemy root (Knight) | Shield: when it is up, what it stops, the opening after a block (21.9) |
+| `SurroundSpots` | static | Gives every melee enemy an own spot around its target, the rest wait outside (21.9) |
 | `EnemyVariantBuilder` | editor | RPG Scene Builder -> Build Zombie Variant + Enemy Colours |
 | `EquipmentManager` | Player | Equipped items, current attack, class restrictions |
 | `GameEvents` | static | Global event hub |
@@ -2072,12 +2074,41 @@ Look: `Materials/Vfx/Ice_FrostCoat`, `Ice_Ground`, `Ice_Crystal` (colours, opaci
 values under "Set by..." are written by the scripts. Spikes: `spikes` / `spikeLength` on VFX_GroundIce.
 The coat covers meshes with one material (all KayKit characters); on a mesh with several parts only the last is coated.
 
-### 21.9 Next / todo and brainstorm
-- Own spots around the player for ALL melee enemies (a second ring waits). NavMesh stays, only the destination changes.
-- Ranged enemy: keeps its distance; its shots pass through other enemies, only walls stop them.
+### 21.9 Knight: block, stagger, sword attacks; surround spots
+
+**Block** (`EnemyBlock`, optional component next to `Enemy`). After its own swing, or after a hit from the front, the
+enemy may raise the shield (`chance`, `cooldown`) for `guardTime` seconds. It stands and turns slowly (`turnSpeed`).
+A hit from the front is caught: `damageReduction` 1 = nothing gets through, no stun, no freeze, less push. Then comes the
+opening:
+
+| `opening` | What happens |
+|---|---|
+| None | Shield stays up |
+| Flinch | Short: the shield is knocked down for `openingTime` |
+| Stagger | Long: Hit_B, then head down (Skeletons_Inactive_Standing_Pose) with stun stars for `openingTime` |
+
+Flinch / stagger / stun: a **flinch** (Hit_A) is only an animation, the enemy acts again at once. A **stun** comes from the
+player's ability. A **stagger** is the enemy's own price for blocking; `Enemy.OpenUp` can be used for other things too.
+
+- Only its front (`frontAngle`), only itself. From behind, Barbarian charge and abilities with `ignoresBlock` get through.
+- The Animator needs `Guard`, `BlockHit`, `Staggered` and the five block / stagger states (KnightAnimationController).
+- A blocked hit shows "Block" or the smaller damage in `blockColor`, and plays Shield_Block_01-03 instead of the
+  weapon's hit sound (`Enemy.TakeDamage` returns false).
+- Weak = `Enemy_3_Knight` (0.5, flinch 0.5 s), strong = `Enemy_4_Knight_Strong` (1, stagger 1.6 s).
+
+**Attack list** (`Enemy.attackMoves`): index, weight, damage factor, own hit arc. One at random per swing, never the same
+twice in a row. Empty = `attackIndex` as before. The Knight uses all four.
+
+**Surround spots** (`SurroundSpots`, `Enemy.surround`, all melee enemies): 8 spots around the target in reach, waiting rings
+2.3 m further out, a lane between them to walk around. Handed out 4 times a second: who fights chooses first, then the
+closest; a big body takes two spots; spots behind a wall are left out. Only the NavMesh destination changes. Ranged
+enemies: `surround` off.
+
+### 21.10 Next / todo and brainstorm
+- Ranged enemy: keeps its distance (`surround` off). Per attack "hits other enemies: yes / no": some shots pass through,
+  some hurt other enemies, so the player can kite them into each other.
 - Decide `holdAttack` (21.4); the same for holding ATTACK on the phone.
-- Next patch: Knight shield block + changing sword attacks.
-- Knight: several sword attacks / a boss pattern, a real block with the shield (8.5).
+- Knight as a boss: fixed attack patterns, shield bash (Melee_Block_Attack).
 - **Hero models** from KayKit Adventurers (Barbarian, Mage, Rogue) instead of the skeletons - undecided.
 - **Skeleton crossbow enemy**: aims, shoots, reloads (`Ranged_2H_Reload`) - the reload is the player's opening.
 - **Rogue melee attack** with short blades / daggers. Few weapon models now: may need another KayKit pack.

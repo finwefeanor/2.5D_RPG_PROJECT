@@ -1023,6 +1023,7 @@ public class PlayerAttack : MonoBehaviour
         float arc = activeAttack.hitAngle > 0f ? activeAttack.hitAngle : meleeHitAngle;
 
         bool hitSomething = false;
+        bool hitBody = false;   // not only shields: they have their own sound
 
         foreach (Collider enemy in hitEnemies)
         {
@@ -1037,7 +1038,7 @@ public class PlayerAttack : MonoBehaviour
             Enemy enemyComponent = enemy.GetComponent<Enemy>();
             if (enemyComponent != null && !enemyComponent.IsDead)
             {
-                enemyComponent.TakeDamage(totalDamage, activeAttack.damageType, CombatSelf, impact);
+                if (enemyComponent.TakeDamage(totalDamage, activeAttack.damageType, CombatSelf, impact)) hitBody = true;
                 hitSomething = true;
             }
         }
@@ -1045,7 +1046,7 @@ public class PlayerAttack : MonoBehaviour
         // Once per swing, not once per enemy - a cleave through 3 skeletons is one impact.
         if (hitSomething)
         {
-            PlayHitSound(activeAttack);
+            if (hitBody) PlayHitSound(activeAttack);
             GameEvents.HitStop(animator, activeAttack.hitStop);   // the attacker's side of the hit stop
         }
         if (activeAttack.shake > 0f && (hitSomething || area))
@@ -1129,9 +1130,10 @@ public class PlayerAttack : MonoBehaviour
     // Called by ArrowProjectile on an enemy hit. The arrow may land after the next swing
     // started, so it passes its own ability instead of us reading activeAttack.
     // (No hit stop for the shooter: the bolt lands long after the cast.)
-    public void OnProjectileHit(AbilityDefinition ability)
+    // hitBody false = a shield caught it, which has its own sound.
+    public void OnProjectileHit(AbilityDefinition ability, bool hitBody)
     {
-        PlayHitSound(ability);
+        if (hitBody) PlayHitSound(ability);
         if (ability != null && ability.shake > 0f) GameEvents.CameraShake(ability.shake);
     }
 

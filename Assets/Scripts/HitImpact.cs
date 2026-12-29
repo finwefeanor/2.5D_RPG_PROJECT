@@ -30,6 +30,9 @@ public struct HitImpact
     [Tooltip("Seconds the victim is frozen solid (ice): a stun that also holds the pose.")]
     public float freeze;
 
+    [Tooltip("A raised shield doesn't help against it (EnemyBlock).")]
+    public bool ignoresBlock;
+
     public static HitImpact None => default;
 
     // Pushes, stuns or freezes: shown bigger; a push / stun plays Hit_A even inside the flinch immunity.
@@ -43,7 +46,8 @@ public struct HitImpact
             hitStop = a.hitStop,
             knockback = a.knockback,
             stun = a.stunDuration,
-            freeze = a.freezeDuration
+            freeze = a.freezeDuration,
+            ignoresBlock = a.ignoresBlock
         };
     }
 }
@@ -58,4 +62,6 @@ public struct EnemyDamageReport
     public Vector3 pushDirection;   // flat, unit length, away from the attacker
     public bool byPlayer;           // false = a summon / unknown source (smaller number)
     public bool killed;
+    public bool blocked;            // caught by a shield; damage = what still got through
+    public float stagger;           // seconds it staggers because of the block, 0 = not at all
 }

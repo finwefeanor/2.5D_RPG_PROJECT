@@ -1,0 +1,177 @@
+// ============================================================
+//  EnemyBlock.cs  -  Assets/Scripts/
+//  Optional, on the enemy root next to Enemy (Enemy_3_Knight).
+//
+//  The enemy raises its shield for a moment and blocks hits from
+//  the front. A blocked hit costs it an OPENING: the shield is
+//  down, it can't move, attack or block - time to punish it.
+//    Weak knight   - takes part of the damage, short flinch.
+//    Strong / boss - takes none, but staggers for longer.
+//
+//  This decides WHEN the shield is up and what a block does to a
+//  hit. Enemy asks it (TakeDamage, Update) and stays the owner of
+//  health, stun and movement.
+//
+//  The Animator needs: Guard (bool), BlockHit (trigger) and
+//  Staggered (bool) - KnightAnimationController has them.
+// ============================================================
+using UnityEngine;
+
+public class EnemyBlock : MonoBehaviour
+{
+    public enum Opening
+    {
+        None,      // keeps the shield up
+        Flinch,    // short: shield knocked down, back in the fight at once
+        Stagger    // long: reels, head down, stars
+    }
+
+    [Header("What a block does")]
+    [Tooltip("1 = the shield stops the whole hit, 0.5 = half the damage still gets through.")]
+    [Range(0f, 1f)]
+    public float damageReduction = 0.5f;
+
+    [Tooltip("Width of the protected side in front, in degrees. Hits from outside it land normally.")]
+    [Range(0f, 360f)]
+    public float frontAngle = 140f;
+
+    [Header("Opening after a block (punish time)")]
+    public Opening opening = Opening.Flinch;
+    [Tooltip("Seconds it can't move, attack or block after a blocked hit.")]
+    public float openingTime = 0.5f;
+
+    [Header("When it blocks")]
+    [Tooltip("Chance to raise the shield after each of its own swings, and after each hit it takes from the front.")]
+    [Range(0f, 1f)]
+    public float chance = 0.5f;
+    [Tooltip("Seconds the shield stays up when nobody hits it.")]
+    public float guardTime = 1.2f;
+    [Tooltip("Seconds between two guards.")]
+    public float cooldown = 4f;
+    [Tooltip("After its own swing it only guards with the target this close (metres, edge to edge).")]
+    public float guardDistance = 2f;
+    [Tooltip("Seconds until the raised shield really protects (the arm has to come up first).")]
+    public float raiseTime = 0.2f;
+    [Tooltip("Degrees per second it turns behind the shield. Low = you can run around it.")]
+    public float turnSpeed = 150f;
+
+    [Header("Sound")]
+    [Tooltip("Shield hit, one at random, through Enemy's get-hit AudioSource.")]
+    public AudioClip[] blockClips;
+    [Range(0f, 1f)]
+    public float blockVolume = 0.8f;
+
+    private static readonly int GuardHash = Animator.StringToHash("Guard");
+    private static readonly int BlockHitHash = Animator.StringToHash("BlockHit");
+
+    private const float WishTime = 1f;   // a wish to guard is forgotten after this long
+    private static int lastClip = -1;    // shared: a row of knights doesn't sound like one sample
+
+    private Enemy enemy;
+    private bool guarding;
+    private float raisedAt;       // from here on the shield protects
+    private float guardUntil;
+    private float readyAt;        // cooldown over
+    private float wishUntil;      // > Time.time = wants to guard as soon as it can
+    private bool wishFromHit;     // then the distance doesn't matter (arrows, spells)
+
+    void Awake()
+    {
+        enemy = GetComponent<Enemy>();
+    }
+
+    // --- Asked by Enemy ----------------------------------------------------
+
+    // Every frame it is free to act. True = behind the shield: stand still and face the target.
+    public bool Tick(float distanceToTarget)
+    {
+        if (guarding)
+        {
+            if (Time.time >= guardUntil) Lower(0f);
+            return guarding;
+        }
+
+        if (Time.time < wishUntil && Time.time >= readyAt && (wishFromHit || distanceToTarget <= guardDistance))
+            Raise();
+        return guarding;
+    }
+
+    // Does the shield catch this hit?
+    public bool Catches(ICombatTarget attacker, HitImpact impact)
+    {
+        return guarding && Time.time >= raisedAt && !impact.ignoresBlock && !enemy.IsStunned && InFront(attacker);
+    }
+
+    public int Reduce(int damage) => Mathf.RoundToInt(damage * (1f - damageReduction));
+
+    // No stun and no ice through the shield; the push gets weaker like the damage.
+    public HitImpact Soften(HitImpact impact)
+    {
+        impact.stun = 0f;
+        impact.freeze = 0f;
+        impact.knockback *= 1f - damageReduction;
+        return impact;
+    }
+
+    // Seconds of stagger this block will cost it (0 = no stagger), for the hit report.
+    public float StaggerTime => opening == Opening.Stagger ? openingTime : 0f;
+
+    // The shield caught a hit and the enemy lives: recoil, clank, then the opening.
+    public void OnBlocked()
+    {
+        if (enemy.animator != null) enemy.animator.SetTrigger(BlockHitHash);
+        lastClip = RandomSound.Layer(enemy.enemyGetHitSound, blockClips, blockVolume, lastClip);
+
+        if (opening == Opening.None) return;
+        Lower(openingTime);
+        enemy.OpenUp(openingTime, opening == Opening.Stagger);
+    }
+
+    // A swing ended / a hit got through: maybe the shield comes up next.
+    public void OnSwingEnded() => Wish(false);
+
+    public void OnHitTaken(ICombatTarget attacker)
+    {
+        if (InFront(attacker)) Wish(true);
+    }
+
+    // Stunned, frozen, shoved, dead: the shield is down, whatever it was doing.
+    public void Drop()
+    {
+        wishUntil = 0f;
+        if (guarding) Lower(0f);
+    }
+
+    // -----------------------------------------------------------------------
+
+    private void Wish(bool fromHit)
+    {
+        if (guarding || Time.time < readyAt || Random.value >= chance) return;
+        wishUntil = Time.time + WishTime;
+        wishFromHit = fromHit;
+    }
+
+    private void Raise()
+    {
+        guarding = true;
+        wishUntil = 0f;
+        raisedAt = Time.time + raiseTime;
+        guardUntil = Time.time + guardTime;
+        if (enemy.animator != null) enemy.animator.SetBool(GuardHash, true);
+    }
+
+    private void Lower(float extraWait)
+    {
+        guarding = false;
+        readyAt = Time.time + extraWait + cooldown;
+        if (enemy.animator != null) enemy.animator.SetBool(GuardHash, false);
+    }
+
+    private bool InFront(ICombatTarget attacker)
+    {
+        if (attacker == null || (attacker as Object) == null || attacker.Root == null) return false;
+        Vector3 to = attacker.Root.position - transform.position;
+        to.y = 0f;
+        return to.sqrMagnitude < 0.0001f || Vector3.Angle(transform.forward, to) <= frontAngle / 2f;
+    }
+}

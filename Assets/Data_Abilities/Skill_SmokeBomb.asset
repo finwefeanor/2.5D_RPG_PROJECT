@@ -31,6 +31,7 @@ MonoBehaviour:
   shake: 0.1
   knockback: 0
   stunDuration: 2
+  ignoresBlock: 1
   aoeRadius: 3.5
   contactVfx: {fileID: 7583110667154324538, guid: d2169c92fa8c2ed4083572fca964276d, type: 3}
   contactVfxHeight: 0.3

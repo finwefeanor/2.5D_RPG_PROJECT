@@ -82,8 +82,8 @@ public class ArrowProjectile : MonoBehaviour
         if (enemy != null)
         {
             ICombatTarget shooter = owner != null ? owner.CombatSelf : null;
-            enemy.TakeDamage(damage, ability.damageType, shooter, HitImpact.From(ability));   // shooter = who it aggros on
-            if (owner != null) owner.OnProjectileHit(ability);
+            bool hitBody = enemy.TakeDamage(damage, ability.damageType, shooter, HitImpact.From(ability));   // shooter = who it aggros on
+            if (owner != null) owner.OnProjectileHit(ability, hitBody);
         }
 
         // An enemy hit gets its typed spark from CombatFeedback; walls / ground get this one.

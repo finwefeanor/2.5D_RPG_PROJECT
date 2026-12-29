@@ -37,6 +37,9 @@ MonoBehaviour:
   stunDuration: 0
   freezeDuration: 4
   aoeRadius: 20
+  freezeDuration: 2.5
+  ignoresBlock: 1
+  aoeRadius: 4
   contactVfx: {fileID: 1462356372853568286, guid: 794ddcd4156e8be4caa0006cc405da08, type: 3}
   contactVfxHeight: 0.4
   contactVfxRoll: 0

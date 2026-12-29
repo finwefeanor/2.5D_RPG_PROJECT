@@ -116,6 +116,9 @@ public class AbilityDefinition : ScriptableObject
              "of ice. Use this OR stunDuration. Less on enemies with knockbackResist. 0 = none.")]
     public float freezeDuration = 0f;
 
+    [Tooltip("An enemy's raised shield doesn't stop it: ice from the ground, gas... (EnemyBlock).")]
+    public bool ignoresBlock = false;
+
     [Tooltip("Melee only: > 0 = hits every enemy within this radius around the PLAYER, in all " +
              "directions (leap landing), instead of the hit sphere in front. 0 = normal hit.")]
     public float aoeRadius = 0f;
