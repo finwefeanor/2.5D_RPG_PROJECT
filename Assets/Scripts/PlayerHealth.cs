@@ -129,6 +129,18 @@ public class PlayerHealth : MonoBehaviour, ICombatTarget
         return true;
     }
 
+    // False = nothing to heal (full or dead): a potion stays where it is.
+    public bool Heal(int amount)
+    {
+        if (isDead || amount <= 0 || health >= maxHealth) return false;
+
+        int before = health;
+        health = Mathf.Min(maxHealth, health + amount);
+        GameEvents.PlayerHealthChanged(health, maxHealth);
+        GameEvents.PlayerHealed(this, health - before);
+        return true;
+    }
+
     // Hit_A clip, flinch frame (through PlayerAnimationEventRelay). Also called by
     // TakeDamage for hits that don't flinch.
     public void PlayHitSound()

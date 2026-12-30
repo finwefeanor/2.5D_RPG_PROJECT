@@ -222,6 +222,8 @@ MonoBehaviour:
   goldReward: 8
   xpReward: 15
   goldPickupPrefab: {fileID: 5936751999796041709, guid: af18841a7bbe8534895cbf5fca60f1a0, type: 3}
+  potionPrefab: {fileID: 518257298145907819, guid: b021c6b66ed157cff4a7ffc2100ebef9, type: 3}
+  potionChance: 0.15
   animator: {fileID: 6890284235173722031}
   enemyGetHitSound: {fileID: 5534839771477710333}
   enemyAttackSound: {fileID: 3808736605849714670}

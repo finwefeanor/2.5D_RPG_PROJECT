@@ -954,6 +954,9 @@ recipes in `Animators/Zombie` (13). Bone sounds for now.
 - As a boss: scale it up like the Boss variant, `neverFlinch`, `knockbackResist` 0.8, more HP.
 - In the ORIGINAL controller the Stab state has no `EnemyAttackState`: add it before a skeleton uses `attackIndex` 1.
 
+**Drops**: gold always, a health potion sometimes: `Potion Prefab` + `Potion Chance` on `Enemy`. Now: runner 0.1,
+skeleton 0.15, zombie 0.2, Knight 0.35, strong Knight 0.6, boss 1 (21.11).
+
 **Colours**: every enemy type has its own tinted body material (`Materials/Enemies`): base white,
 runner pale yellow, boss dark red, zombie green. Set by the same builder; change the colour on the
 material, not on the prefab.
@@ -1107,6 +1110,7 @@ Builder -> Build Inventory + Shop Grid`** (13); its refs live in `InventoryGridR
 | `HUDCanvas` | `VirtualJoystick`, `AttackButtonRelay`, `InteractButtonRelay`, `DashButtonUI`, `SkillButtonUI`, `HUDMenuButtons`, `HudLayout` | Touch controls, or the small keyboard look (21.10). `HUDMenuButtons` builds II (pause), BAG (inventory) and SKILLS top-right in code, using the ATTACK button's sprite |
 | (built in code) `ClassSelectCanvas` | `ClassSelectMenu` on GameManager | Class picker (sorting order 50) |
 | (built in code) `ControlsHelpCanvas` | `ControlsHelpMenu` on GameManager and MainMenu | How to play: "What is what" + "Controls" (sorting order 60). Columns side by side in landscape, stacked in portrait; text shrinks to fit |
+| (built in code) `GoalCanvas` | `GoalGuide` on GameManager | Goal text, gold arrow, short messages (sorting order -1, under the HUD), 21.11 |
 | (built in code) `SettingsCanvas` | `SettingsMenu` on GameManager and MainMenu | Graphics, touch controls, volume (sorting order 60) |
 | (built in code) `MainMenuCanvas` | `MainMenu` on MainMenu | Picture, title, buttons |
 
@@ -1143,6 +1147,8 @@ Resume can't un-freeze the game under the picker.
 | `OnGoldChanged(gold)` | `InventoryManager` | `PlayerStatsHUD`, `ShopManager` |
 | `OnInventoryChanged()` | `InventoryManager` | `InventoryUIController` |
 | `OnPlayerClassChanged(class)` | `PlayerClass` | `PlayerStatsHUD`, `ShopManager`, `InventoryUIController` |
+| `OnPlayerHealed(player, amount)` | `PlayerHealth.Heal` | `CombatFeedback` (green number) |
+| `OnNotice(text)` | `TreasureChest` | `GoalGuide` (short message on the screen) |
 | `OnPlayerDied()` | `PlayerHealth` | `Enemy` |
 | `OnAttackPressed()` | `AttackButtonRelay` (UI button) | `PlayerAttack` |
 | `OnInteractPressed()` | `InteractButtonRelay` (UI button) | `ShopKeeperInteraction` |
@@ -1565,7 +1571,7 @@ Progression / later (20.6)
 | `ControlsHelpMenu` | GameManager, MainMenu | How to play screen built in code; first start + main menu + pause menu |
 | `DamageType` | - | Enum Physical / Fire / Ice / Poison, set on `AbilityDefinition` |
 | `DebugInventoryTester` | - | Legacy test keys |
-| `Enemy` | enemy root | AI: find the nearest `ICombatTarget`, chase (NavMesh), attack, flinch, knockback / stun, die, drop gold |
+| `Enemy` | enemy root | AI: find the nearest `ICombatTarget`, chase (NavMesh), attack, flinch, knockback / stun, die, drop gold / potion |
 | `EnemyAttackState` | enemy / summon Animator | Reports attack start / end to the `ICombatAnimationReceiver` |
 | `EnemyHealthBar` | enemy child canvas | World-space HP bar |
 | `DashButtonUI` | HUDCanvas/DashButton | DASH button: press -> `GameEvents.DashPressed`, charge dots, refill overlay |
@@ -1579,7 +1585,10 @@ Progression / later (20.6)
 | `FootSync` | static | Agent speed and clip speed that fit the legs (enemies, summons) |
 | `GameSettings` | static | The options (touch controls, graphics, volume): stores, applies at start |
 | `GameManager` | GameManager | Singleton; holds `Player` (`PlayerRefs`) |
+| `GoalGuide` | GameManager | Shows the current goal: text, arrow, distance; short messages |
+| `GoalMarker` | TreasureChest, Portal | "I am a goal": order, text |
 | `GoldPickup` | CubeCollectible | Spinning gold, adds gold on touch |
+| `HealthPotion` | HealthPotion | Red flask: gives back part of the health on touch |
 | `HitFeedbackDefinition` | asset | How hits look: spark + number colour per damage type, number size / motion, hit stop cap |
 | `FrozenLook` | added to a frozen enemy | Ice coat (extra material), spikes at the feet, burst at the end (21.8) |
 | `GroundIce` | VFX_GroundIce | Frost Nova's ice on the ground: disc on the real ground + spikes (21.8) |
@@ -1646,6 +1655,9 @@ Progression / later (20.6)
 | `ShopUIController` | Merchant | Shows / hides the shop panel |
 | `ShopUIRefs` | ShopCanvas | Refs inside the shop + inventory canvas |
 | `TopDownCameraController` | Main Camera | Dead-zone follow of the player, camera shake |
+| `TorchLight` | TreasureRuin, LanternPost, TreasureChest | Flickering light, with or without a flame |
+| `TreasureChest` | TreasureChest | Opens when the enemies around it are dead, gives an item and gold |
+| `UiSound` | static | Plays one sound at the same loudness everywhere (pickups, chest) |
 | `UsesRootMotion` | - | Legacy root-motion behaviour |
 | `VirtualJoystick` | HUDCanvas | On-screen joystick |
 
@@ -2192,10 +2204,32 @@ Target Scene, tick that scene in Build Profiles. The pillars carve the NavMesh, 
 the scene's Player position, not at the portal there. Continue in the main menu opens the
 scene of the save: the open scene for the pause menu, the target for a portal. Older saves: the menu's Game Scene.
 
-**Level 1** (`Scene_Level1`): 22 enemies in camps with gold behind them, easy near the start, knights and the boss at the far
-end, where the portal is. One round = about 370 gold (155 lies around, group `Gold`) and 440 XP.
+**Level 1** (`Scene_Level1`): 25 enemies in camps with gold behind them, easy near the start, knights and the boss at the far
+end, where the portal is. The treasure ruin (21.11) is to the right of the start.
 
-### 21.11 Next / todo and brainstorm
+### 21.11 Potions, treasure chest, guidance
+
+**Health potion** (`Prefabs/HealthPotion`): walk over it -> `PlayerHealth.Heal` gives back `Share` (0.3) of the maximum
+health, rounded up. At full health it stays on the ground. Dropped by enemies (8.5) or dragged into a scene. The flask is
+`bottle_C_green` of the dungeon pack with `T_Potion_Red`: the same atlas with green turned to red.
+
+**Treasure chest** (`Prefabs/TreasureChest`): works alone, in any scene, front = local +Z (yaw 180 = to the camera).
+- Guards = every enemy within `Guard Radius` (8 m, red circle when selected) when the level starts. Nothing to wire.
+- When they are dead it glows; the player opens it by coming within `Open Distance` (2.4 m).
+- Gives the first item of `Rewards` that fits the class and level and isn't owned, plus `Gold` (60). No item left = double
+  gold. An item with an empty `Only For` is for every class. New items also need to be in the `ItemDatabase` (saves).
+- Not saved: after loading the scene again the chest and its guards are back, like all enemies.
+
+**Treasure ruin** (`Prefabs/TreasureRuin`): only scenery, dungeon + Halloween pack, two materials (`Dungeon_Props`,
+`Halloween_Props`). Walls, barrels, graves and trees have colliders and carve the NavMesh, so no new bake. The floor has no
+collider and sticks out 2 cm. `Prefabs/LanternPost`: marks a way at any place. `TorchLight` = the fire of all of them.
+
+**Guidance** (`GoalMarker` + `GoalGuide`): a `GoalMarker` on anything the player should find. The one with the lowest
+`Order` is shown: text at the top, gold arrow at the edge of the screen, or above the goal once it is in view. Now: chest 10,
+portal 100, so the portal comes last. No marker in a scene = nothing is shown. A new goal: add `GoalMarker`, set order and
+text, and call `Complete()` from the script that knows when it is done.
+
+### 21.12 Next / todo and brainstorm
 - Ranged enemy: keeps its distance (`surround` off). Per attack "hits other enemies: yes / no": some shots pass through,
   some hurt other enemies, so the player can kite them into each other.
 - Decide `holdAttack` (21.4); the same for holding ATTACK on the phone.

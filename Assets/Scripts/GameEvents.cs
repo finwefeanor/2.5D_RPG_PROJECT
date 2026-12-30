@@ -54,6 +54,11 @@ public static class GameEvents
     public static void PlayerHealthChanged(int current, int max) => OnPlayerHealthChanged?.Invoke(current, max);
     public static void InventoryChanged() => OnInventoryChanged?.Invoke();
 
+    public static event Action<PlayerHealth, int> OnPlayerHealed;    // potion: health points given back
+    public static void PlayerHealed(PlayerHealth player, int amount) => OnPlayerHealed?.Invoke(player, amount);
+    public static event Action<string> OnNotice;                    // short message on the screen (GoalGuide)
+    public static void Notice(string message) => OnNotice?.Invoke(message);
+
     // -- Progression (Phase B) -------------------------------------------------
     // An enemy died (by anyone: the player, a summon, later a co-op partner). Every
     // PlayerProgression listens and takes the XP, so XP is shared by design. The enemy is

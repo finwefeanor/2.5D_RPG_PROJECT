@@ -37,6 +37,7 @@ public class ControlsHelpMenu : MonoBehaviour
         { "Big bar, top left", "Your health. Empty = the level starts again" },
         { "Thin yellow bar", "Experience. Full = next level, and you are healed" },
         { "Gold",         "Dropped by enemies. Spend it at the merchant" },
+        { "Gold arrow",   "The way to your next goal. The text at the top says what it is" },
         { "Skill circle", "Your class skill. Dark = still recharging" },
         { "Dash circle",  "Each dot is one dash you have left" },
         { "BAG",          "Your weapons and armour. Click one to wear it" },
@@ -47,6 +48,8 @@ public class ControlsHelpMenu : MonoBehaviour
     {
         { "Merchant",        "Go close and press E (or USE) to open his shop" },
         { "Bar on an enemy", "Its health. No bar left = gold and experience for you" },
+        { "Red flask",       "Walk over it to heal. Some enemies drop one" },
+        { "Treasure chest",  "Opens when its guards are dead" },
         { "Shield raised",   "This enemy blocks hits from the front. Attack from behind, or right after the block" },
         { "Stars",           "This enemy can't move or hit for a moment" },
         { "Ice",             "Frozen solid. Hit it while it can't fight back" },

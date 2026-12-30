@@ -153,6 +153,10 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     [Tooltip("XP every player gets when this enemy dies (whoever killed it). Phase B.")]
     public int xpReward = 10;
     public GameObject goldPickupPrefab;
+    [Tooltip("Health potion it may leave behind. Empty = never.")]
+    public GameObject potionPrefab;
+    [Range(0f, 1f)]
+    public float potionChance = 0f;
 
     [Header("Refs")]
     public Animator animator;
@@ -1024,6 +1028,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         StopMoving();
 
         DropGold();
+        DropPotion();
         GameEvents.EnemyKilled(this, xpReward);   // PlayerProgression takes the XP
 
         lastDieClip = RandomSound.Play(enemyDieSound, dieClips, diePitchVariation, lastDieClip);
@@ -1044,6 +1049,13 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         GameObject pickup = Instantiate(goldPickupPrefab, transform.position, Quaternion.identity);
         GoldPickup gp = pickup.GetComponent<GoldPickup>();
         if (gp != null) gp.amount = goldReward;
+    }
+
+    // A step beside the gold, so both can be seen.
+    private void DropPotion()
+    {
+        if (potionPrefab == null || UnityEngine.Random.value >= potionChance) return;
+        Instantiate(potionPrefab, transform.position + transform.right * 0.7f, Quaternion.identity);
     }
 
     private IEnumerator HandleEnemyDeath()

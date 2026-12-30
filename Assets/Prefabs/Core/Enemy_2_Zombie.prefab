@@ -8,6 +8,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 2110713012232207241, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: potionChance
+      value: 0.2
+      objectReference: {fileID: 0}
     - target: {fileID: 379667321448942075, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 

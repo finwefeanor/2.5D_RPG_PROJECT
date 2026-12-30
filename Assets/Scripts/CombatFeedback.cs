@@ -3,7 +3,7 @@
 //  Attach to the GameManager prefab (one per scene).
 //
 //  The ONE place that shows hits on screen (C3):
-//    - damage numbers  (GameEvents.OnEnemyDamaged)
+//    - damage numbers  (GameEvents.OnEnemyDamaged), healing in green (OnPlayerHealed)
 //    - hit sparks by damage type
 //    - hit stop: freezes an Animator for a moment (the victim on
 //      every hit; the melee attacker through GameEvents.OnHitStop).
@@ -64,12 +64,14 @@ public class CombatFeedback : MonoBehaviour
     {
         GameEvents.OnEnemyDamaged += HandleEnemyDamaged;
         GameEvents.OnHitStop += FreezeAnimator;
+        GameEvents.OnPlayerHealed += HandleHealed;
     }
 
     void OnDisable()
     {
         GameEvents.OnEnemyDamaged -= HandleEnemyDamaged;
         GameEvents.OnHitStop -= FreezeAnimator;
+        GameEvents.OnPlayerHealed -= HandleHealed;
         ReleaseAll();
     }
 
@@ -236,6 +238,24 @@ public class CombatFeedback : MonoBehaviour
 
     private void SpawnNumber(Vector3 world, EnemyDamageReport r)
     {
+        float scale = r.byPlayer ? 1f : definition.otherSourceScale;
+        ShowNumber(world,
+                   r.blocked && r.damage <= 0 ? "Block" : r.damage.ToString(),
+                   (r.impact.IsHeavy ? definition.heavyNumberSize : definition.numberSize) * scale,
+                   r.blocked ? definition.blockColor : definition.ColorFor(r.type),
+                   r.byPlayer ? 1f : Mathf.Lerp(0.6f, 1f, definition.otherSourceScale));
+    }
+
+    private void HandleHealed(PlayerHealth player, int amount)
+    {
+        if (definition == null) return;
+        ShowNumber(player.transform.position + Vector3.up * 2.3f, "+" + amount, definition.heavyNumberSize, HealColor, 1f);
+    }
+
+    private static readonly Color HealColor = new Color(0.45f, 1f, 0.45f);
+
+    private void ShowNumber(Vector3 world, string content, float size, Color color, float alpha)
+    {
         if (numbers == null) return;
 
         // A free one, else the oldest.
@@ -251,11 +271,10 @@ public class CombatFeedback : MonoBehaviour
         n.age = 0f;
         n.active = true;
 
-        float scale = r.byPlayer ? 1f : definition.otherSourceScale;
-        n.alpha = r.byPlayer ? 1f : Mathf.Lerp(0.6f, 1f, definition.otherSourceScale);
-        n.text.text = r.blocked && r.damage <= 0 ? "Block" : r.damage.ToString();
-        n.text.fontSize = (r.impact.IsHeavy ? definition.heavyNumberSize : definition.numberSize) * scale;
-        n.text.color = r.blocked ? definition.blockColor : definition.ColorFor(r.type);
+        n.alpha = alpha;
+        n.text.text = content;
+        n.text.fontSize = size;
+        n.text.color = color;
         n.text.alpha = n.alpha;
         n.rect.gameObject.SetActive(true);
         n.rect.SetAsLastSibling();   // newest on top
