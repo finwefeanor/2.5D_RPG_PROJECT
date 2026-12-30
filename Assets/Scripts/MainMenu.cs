@@ -44,10 +44,10 @@ public class MainMenu : MonoBehaviour
 
     private void NewGame()
     {
-        if (SaveSystem.HasProgress())
+        if (SaveSystem.HasProgress() && !askedAgain)
         {
-            //askedAgain = true;
-            newGameLabel.text = "Delete old save?";
+            askedAgain = true;
+            //newGameLabel.text = "Delete old save?";
             return;
         }
         SaveSystem.ClearSave();
