@@ -26,6 +26,10 @@ public static class SaveSystem
     // A save made since Phase B (it knows the class). Used to skip the class picker.
     public static bool HasProgress() => PlayerPrefs.HasKey(ClassKey);
 
+    // One line for the main menu, e.g. "Barbarian, level 3".
+    public static string Summary() =>
+        PlayerPrefs.GetString(ClassKey, "").Replace("Class_", "") + ", level " + PlayerPrefs.GetInt(LevelKey, 1);
+
     public static void Save(PlayerRefs player)
     {
         if (player == null || player.Inventory == null || player.Equipment == null)

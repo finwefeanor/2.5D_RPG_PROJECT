@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -7,6 +8,7 @@ using UnityEngine.UI;
 // Esc / Tab / K: II = pause menu, BAG = inventory, SKILLS = skill tree. They only fire GameEvents
 // (rule 1); PauseMenu, InventoryUIController and SkillMenu listen. Built in code and styled like the other round
 // HUD buttons (it borrows the ATTACK button's sprite).
+// With touch controls off HudLayout asks for the keyboard look: smaller, with the key on it.
 public class HUDMenuButtons : MonoBehaviour
 {
     [Tooltip("Button size in canvas units (HUD reference resolution 1920 x 1080).")]
@@ -18,7 +20,22 @@ public class HUDMenuButtons : MonoBehaviour
     [Tooltip("Space between the buttons.")]
     [SerializeField] private float gap = 40f;
 
-    void Start()
+    [Tooltip("Size with touch controls off, 1 = as big as on the phone.")]
+    [SerializeField] private float keyboardScale = 0.55f;
+
+    private class MenuButton
+    {
+        public RectTransform rect;
+        public TextMeshProUGUI text;
+        public string label;
+        public string key;
+        public int slot;
+    }
+
+    private readonly List<MenuButton> buttons = new List<MenuButton>();
+
+    // Awake: HudLayout uses the buttons in its Start.
+    void Awake()
     {
         Sprite sprite = null;
         var attackButton = GetComponentInChildren<AttackButtonRelay>(true);
@@ -28,12 +45,24 @@ public class HUDMenuButtons : MonoBehaviour
             if (image != null) sprite = image.sprite;
         }
 
-        MakeButton("PauseButton", "II", sprite, 0, GameEvents.PausePressed);
-        MakeButton("BagButton", "BAG", sprite, 1, GameEvents.InventoryPressed);
-        MakeButton("SkillsButton", "SKILLS", sprite, 2, GameEvents.SkillMenuPressed);
+        MakeButton("PauseButton", "II", sprite, "Esc", 0, GameEvents.PausePressed);
+        MakeButton("BagButton", "BAG", sprite, "Tab", 1, GameEvents.InventoryPressed);
+        MakeButton("SkillsButton", "SKILLS", sprite, "K", 2, GameEvents.SkillMenuPressed);
+        SetKeyboardLook(false);
     }
 
-    private void MakeButton(string name, string label, Sprite sprite, int slot, UnityAction onClick)
+    public void SetKeyboardLook(bool keyboard)
+    {
+        float scale = keyboard ? keyboardScale : 1f;
+        foreach (MenuButton b in buttons)
+        {
+            b.rect.localScale = Vector3.one * scale;
+            b.rect.anchoredPosition = new Vector2(-margin.x - b.slot * (size + gap), -margin.y) * scale;
+            b.text.text = keyboard ? $"{b.label}\n<size=30><color=#FFE680>{b.key}</color></size>" : b.label;
+        }
+    }
+
+    private void MakeButton(string name, string label, Sprite sprite, string key, int slot, UnityAction onClick)
     {
         var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
         go.transform.SetParent(transform, false);
@@ -43,7 +72,6 @@ public class HUDMenuButtons : MonoBehaviour
         rt.anchorMax = new Vector2(1f, 1f);
         rt.pivot = new Vector2(0.5f, 0.5f);
         rt.sizeDelta = new Vector2(size, size);
-        rt.anchoredPosition = new Vector2(-margin.x - slot * (size + gap), -margin.y);
 
         var image = go.GetComponent<Image>();
         image.sprite = sprite;
@@ -66,5 +94,7 @@ public class HUDMenuButtons : MonoBehaviour
         text.alignment = TextAlignmentOptions.Center;
         text.color = Color.white;
         text.raycastTarget = false;   // the click goes to the Button
+
+        buttons.Add(new MenuButton { rect = rt, text = text, label = label, key = key, slot = slot });
     }
 }

@@ -41,6 +41,10 @@ public static class GameEvents
     // Controls help screen (ControlsHelpMenu).
     public static event Action OnControlsHelpRequested;             // pause menu "Controls" button
     public static void ControlsHelpRequested() => OnControlsHelpRequested?.Invoke();
+    public static event Action OnSettingsRequested;                 // main menu / pause menu "Settings" button
+    public static void SettingsRequested() => OnSettingsRequested?.Invoke();
+    public static event Action OnSettingsChanged;                   // an option in GameSettings has a new value
+    public static void SettingsChanged() => OnSettingsChanged?.Invoke();
     public static event Action OnClassSelectClosed;                 // a class was picked
     public static void ClassSelectClosed() => OnClassSelectClosed?.Invoke();
 

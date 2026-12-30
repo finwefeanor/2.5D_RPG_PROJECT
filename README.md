@@ -64,21 +64,22 @@ system works. Read sections 1-4 once; after that, use it as a reference.
 | K | Open / close the skill screen (21.7) | `SkillMenu` |
 | F1 / F2 / F3 / F4 | Put row 1 / 2 / 3 / 4 of the skill screen on the skill button, without opening it | `SkillMenu.rowKeys` |
 | Tab | Open / close inventory | `InventoryUIController` |
-| Esc | Pause menu (Save / New Game / Restart / Quit / Controls). Closes the controls screen when it is open | `PauseMenu`, `ControlsHelpMenu` |
+| Esc | Pause menu. Closes the how-to-play, settings or skill screen first when one is open | `PauseMenu` |
 | C | Re-open the class picker (editor + development builds only) | `ClassSelectMenu` |
 
-**Controls (mobile)**: `VirtualJoystick` (move; tilt = speed), ATTACK, SKILL, JUMP and USE buttons, plus
-**II** (pause) and **BAG** (inventory) in the top-right corner - all on `HUDCanvas`. Tapping an enemy walks to it
-and attacks (21.4).
+**Controls (touch)**: `VirtualJoystick` (move; tilt = speed), ATTACK, SKILL, DASH and USE buttons, plus
+**II** (pause), **BAG** (inventory) and **SKILLS** in the top-right corner - all on `HUDCanvas`. Tapping an enemy
+walks to it and attacks (21.4). On by default on phones, off on a PC; Settings -> Touch controls changes it (21.10).
 
-**Controls screen**: shown once, the first time a class is picked (`ControlsHelpMenu`, PlayerPrefs key
-`ControlsHelpSeen`), and any time from Pause -> Controls. Right-click the component -> *Reset Seen Flag*
+**How to play screen**: shown once, the first time a class is picked (`ControlsHelpMenu`, PlayerPrefs key
+`HowToPlaySeen`), and any time from the main menu or the pause menu. Right-click the component -> *Reset Seen Flag*
 to see it on the next start again.
 
 **Building a scene from scratch**: `RPG Scene Builder -> Build MVP Scene` (flat field, 4 enemies, light to run) or
 `Build Village Scene` (greybox village, 7 enemies). Both ask whether to make a new scene file or add to the open one,
 and leave a scene that is ready for Play: core prefabs, light, camera, bloom, ground and a baked NavMesh. To use the new
-scene in a build, add it in File -> Build Profiles.
+scene in a build, add it in File -> Build Profiles. The main menu (scene `MainMenu`, first in the build) starts the scene
+named in **Game Scene** on `MainMenu.prefab`; now `Scene_Level1`. Pressing Play in a game scene skips the menu.
 
 ---
 
@@ -1088,14 +1089,16 @@ Builder -> Build Inventory + Shop Grid`** (13); its refs live in `InventoryGridR
 |---|---|---|
 | `PlayerHealthBarCanvas` | `PlayerHealthUI`, `PlayerStatsHUD`, `PlayerUIRefs` | Health slider, class + gold text under it, death panel |
 | `ShopCanvas` | `ShopUIRefs` | Shop panel, inventory panel |
-| `PauseMenuCanvas` | `PauseMenu`, `PauseUIRefs` | Pause panel with Continue / Save / New Game / Restart / Quit + **Controls** (added in code by `PauseMenu.AddControlsButton`: a copy of the lowest button, its OnClick replaced) |
-| `HUDCanvas` | `VirtualJoystick`, `AttackButtonRelay`, `InteractButtonRelay`, `DashButtonUI`, `SkillButtonUI`, `HUDMenuButtons` | Mobile controls. `HUDMenuButtons` builds II (pause) and BAG (inventory) top-right in code, using the ATTACK button's sprite |
+| `PauseMenuCanvas` | `PauseMenu`, `PauseUIRefs` | Pause panel. The prefab has Continue / Save / New Game / Restart / Quit; `PauseMenu.AddButtons` adds How to play / Settings / Save + Main menu as copies and puts all in the order of `ButtonOrder` |
+| `HUDCanvas` | `VirtualJoystick`, `AttackButtonRelay`, `InteractButtonRelay`, `DashButtonUI`, `SkillButtonUI`, `HUDMenuButtons`, `HudLayout` | Touch controls, or the small keyboard look (21.10). `HUDMenuButtons` builds II (pause), BAG (inventory) and SKILLS top-right in code, using the ATTACK button's sprite |
 | (built in code) `ClassSelectCanvas` | `ClassSelectMenu` on GameManager | Class picker (sorting order 50) |
-| (built in code) `ControlsHelpCanvas` | `ControlsHelpMenu` on GameManager | Keyboard + touch controls (sorting order 60). Columns side by side in landscape, stacked in portrait; text shrinks to fit |
+| (built in code) `ControlsHelpCanvas` | `ControlsHelpMenu` on GameManager and MainMenu | How to play: "What is what" + "Controls" (sorting order 60). Columns side by side in landscape, stacked in portrait; text shrinks to fit |
+| (built in code) `SettingsCanvas` | `SettingsMenu` on GameManager and MainMenu | Graphics, touch controls, volume (sorting order 60) |
+| (built in code) `MainMenuCanvas` | `MainMenu` on MainMenu | Picture, title, buttons |
 
 **Canvas scaling**: HUD = Scale With Screen Size, reference 1920x1080, match 0.5 (same scale as the old
 1080x1920 - with match 0.5 only the reference AREA matters - but it reads right for a landscape game).
-HUD sizes in canvas units: ATTACK 300 (label 58), SKILL / JUMP / USE 210 (label 44), joystick 340 with
+HUD sizes in canvas units: ATTACK 300 (label 58), SKILL / DASH / USE 210 (label 44), joystick 340 with
 a 140 handle, II / BAG 160 (label 44). On a 2400x1080 phone the canvas scale is ~1.12, so ATTACK is
 ~335 px. Pause buttons: 380x72 (label 34) at 1280x720, ~1.7x on a 1080p phone. `PauseMenuCanvas`
 and `PlayerHealthBarCanvas` = Scale With Screen Size, reference **1280x720**, match 0.5 (before:
@@ -1134,7 +1137,9 @@ Resume can't un-freeze the game under the picker.
 | `OnSkillUsed(cooldown)` | `PlayerAttack` | `SkillButtonUI` |
 | `OnPausePressed()` | `HUDMenuButtons` (II) | `PauseMenu.TogglePause` |
 | `OnInventoryPressed()` | `HUDMenuButtons` (BAG) | `InventoryUIController.TogglePanel` |
-| `OnControlsHelpRequested()` | Pause menu Controls button | `ControlsHelpMenu.Open` |
+| `OnControlsHelpRequested()` | How to play button (pause menu, main menu) | `ControlsHelpMenu.Open` |
+| `OnSettingsRequested()` | Settings button (pause menu, main menu) | `SettingsMenu.Open` |
+| `OnSettingsChanged()` | `GameSettings` | `HudLayout` |
 | `OnClassSelectClosed()` | `ClassSelectMenu.Close` | `ControlsHelpMenu` (first-start popup) |
 | `OnEnemyDamaged(EnemyDamageReport)` | `Enemy.TakeDamage` / `Enemy.Shove` | `CombatFeedback` (numbers, sparks, victim hit stop) |
 | `OnHitStop(Animator, seconds)` | `PlayerAttack` (melee hit) | `CombatFeedback` (freezes that Animator) |
@@ -1544,7 +1549,7 @@ Progression / later (20.6)
 | `ClassSelectMenu` | GameManager | Class picker screen (built in code) |
 | `ClipMuscleEditWindow` | editor | Tools -> RPG -> Clip Muscle Edit: muscle-edited copies of Humanoid clips, live preview |
 | `ClipMusclePreset` | asset (editor) | Recipe for one generated clip: source clip, muscle edits, output name, loop, attack events |
-| `ControlsHelpMenu` | GameManager | Controls screen built in code; first start + Pause -> Controls |
+| `ControlsHelpMenu` | GameManager, MainMenu | How to play screen built in code; first start + main menu + pause menu |
 | `DamageType` | - | Enum Physical / Fire / Ice / Poison, set on `AbilityDefinition` |
 | `DebugInventoryTester` | - | Legacy test keys |
 | `Enemy` | enemy root | AI: find the nearest `ICombatTarget`, chase (NavMesh), attack, flinch, knockback / stun, die, drop gold |
@@ -1558,6 +1563,7 @@ Progression / later (20.6)
 | `EnemyVariantBuilder` | editor | RPG Scene Builder -> Build Zombie Variant + Enemy Colours |
 | `EquipmentManager` | Player | Equipped items, current attack, class restrictions |
 | `GameEvents` | static | Global event hub |
+| `GameSettings` | static | The options (touch controls, graphics, volume): stores, applies at start |
 | `GameManager` | GameManager | Singleton; holds `Player` (`PlayerRefs`) |
 | `GoldPickup` | CubeCollectible | Spinning gold, adds gold on touch |
 | `HitFeedbackDefinition` | asset | How hits look: spark + number colour per damage type, number size / motion, hit stop cap |
@@ -1573,7 +1579,8 @@ Progression / later (20.6)
 | `SlashVfx` | VFX_Slash_* | Draws a blade's arc / thrust streak as a sweeping, fading mesh (21.5) |
 | `SkillMenu` | GameManager | Skill tree screen (K / SKILLS button) and the F1-F4 keys |
 | `SkillButtonUI` | HUDCanvas | Skill button: pointer down -> `GameEvents.SkillPressed`, cooldown overlay, hide when no skill |
-| `HUDMenuButtons` | HUDCanvas | Builds the II (pause) and BAG (inventory) touch buttons |
+| `HudLayout` | HUDCanvas | Touch look / keyboard look of the HUD |
+| `HUDMenuButtons` | HUDCanvas | Builds the II (pause), BAG (inventory) and SKILLS buttons |
 | `Interactions` | - | Legacy 2D-era NPC / shopkeeper |
 | `InventoryManager` | Player | Owned items + gold; loads the save |
 | `InventoryCellView` | inventory / shop cell, slot | One square: icon or swatch, name, price corner (shop), E badge, blocked cover, selection frame |
@@ -1582,10 +1589,12 @@ Progression / later (20.6)
 | `ItemIconGenerator` | editor | RPG Scene Builder -> Generate Item Icons |
 | `ItemData` | asset | One item |
 | `ItemDatabase` | Player | Name -> item / class lookup for saves |
+| `MainMenu` | MainMenu | Main menu: continue, new game, how to play, settings, quit |
+| `MenuUI` | static | Building blocks for the menus made in code (text, button, image) |
 | `MusicManager` | GameManager | Looping 2D background music (`Music_Crypt_Loop`, Streaming) |
 | `ProgressionDefinition` | asset | XP curve, level cap, level-up VFX + sound |
 | `LevelUpFeedback` | Player | Level-up VFX + sound for its own player |
-| `PauseMenu` | PauseMenuCanvas | Pause (Esc / II button), save, new game, restart, quit; adds the Controls button |
+| `PauseMenu` | PauseMenuCanvas | Pause (Esc / II button), save, new game, restart, main menu, quit; adds the extra buttons |
 | `PauseUIRefs` | PauseMenuCanvas | Pause panel ref |
 | `PlayerAnimationEventRelay` | player visuals | Forwards Animation Events to `PlayerAttack` / `PlayerHealth` |
 | `PlayerApproach` | Player | Path to a clicked enemy out of reach: NavMesh corners, sidestep, give up |
@@ -1614,6 +1623,7 @@ Progression / later (20.6)
 | `SceneBuilderNote` | various | Inspector note text |
 | `Summon` | summon root | Summoned skeleton: awaken, follow, target enemies, attack, health, despawn |
 | `SummonAwakenState` | SummonAnimationController | Tells `Summon` the rise clip ended |
+| `SettingsMenu` | GameManager, MainMenu | Settings screen; the values are in `GameSettings` |
 | `ShopKeeperInteraction` | Merchant | Range trigger, opens / closes the shop |
 | `ShopManager` | Merchant | Shop grid (same layout as the inventory), buying |
 | `ShopUIController` | Merchant | Shows / hides the shop panel |
@@ -2107,11 +2117,46 @@ twice in a row. Empty = `attackIndex` as before. The Knight uses all four.
 closest; a big body takes two spots; spots behind a wall are left out. Only the NavMesh destination changes. Ranged
 enemies: `surround` off.
 
-### 21.10 Next / todo and brainstorm
+### 21.10 Main menu, settings, how to play, touch on / off
+
+**Main menu**: `Assets/Scenes/MainMenu.unity` holds only `MainMenu.prefab` (camera, EventSystem, music, `MainMenu`,
+`SettingsMenu`, `ControlsHelpMenu`). Fields on the prefab: **Game Scene** (must be in File -> Build Profiles), **Title**,
+**Background** (`Art/UI/MainMenu_Background.jpg`, rendered from the KayKit models, CC0). Continue shows only with a save.
+New Game with a save asks once more, then deletes it. The class picker still opens in the game scene.
+
+**Settings** (`GameSettings` = values, `SettingsMenu` = screen). They work at once and survive New Game.
+
+| Option | PlayerPrefs key | Default |
+|---|---|---|
+| Graphics: Low / Medium / High | `OptGraphics` | the platform's default in Project Settings -> Quality: Android Medium, PC High |
+| Touch controls: Off / On | `OptTouchControls` | On on phones (`Application.isMobilePlatform`), Off on PC and in the editor |
+| Volume 0-100 % | `OptVolume` | 100 % |
+
+**Graphics levels** are the levels of Project Settings -> Quality, each with its own URP asset:
+
+| Level | URP asset | Render scale | Shadow map / distance | Other |
+|---|---|---|---|---|
+| Low | `URP_Low` | 0.7 | 1024 / 25 | no HDR, no post-processing (bloom) |
+| Medium | `URP_Medium` | 0.85 | 1024 / 40 | |
+| High | `New Universal Render Pipeline Asset` | 1 | 2048 / 50 | unchanged |
+
+To tune one, change its URP asset. A new level in the Quality list shows up in the settings screen by itself. In the
+editor the level goes back when Play stops. Phones aim at 60 FPS (Unity's default there is 30).
+
+**HUD** (`HudLayout`): touch = the layout of the prefab. Keyboard = no joystick, ATTACK and USE; skill and dash are small
+circles at the bottom with their key; II / BAG / SKILLS are smaller and show their key. `Bar Size`, `Bar Height`, `Bar Gap`
+on HUDCanvas, `Keyboard Scale` on its `HUDMenuButtons`. Joystick transparency = the alpha of the Image colour on
+`JoystickBackground` (0.22) and `JoystickHandle` (0.45).
+
+**How to play** texts: the lists at the top of `ControlsHelpMenu`.
+
+### 21.11 Next / todo and brainstorm
 - Ranged enemy: keeps its distance (`surround` off). Per attack "hits other enemies: yes / no": some shots pass through,
   some hurt other enemies, so the player can kite them into each other.
 - Decide `holdAttack` (21.4); the same for holding ATTACK on the phone.
 - Knight as a boss: fixed attack patterns, shield bash (Melee_Block_Attack).
+- Check the touch layout on real phones (small and long screens).
+- Summon feet and skeleton chase: foot sliding.
 - **Hero models** from KayKit Adventurers (Barbarian, Mage, Rogue) instead of the skeletons - undecided.
 - **Skeleton crossbow enemy**: aims, shoots, reloads (`Ranged_2H_Reload`) - the reload is the player's opening.
 - **Rogue melee attack** with short blades / daggers. Few weapon models now: may need another KayKit pack.

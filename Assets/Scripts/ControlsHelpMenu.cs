@@ -1,23 +1,25 @@
 // ============================================================
 //  ControlsHelpMenu.cs  -  Assets/Scripts/
-//  Sits on the GameManager prefab, next to ClassSelectMenu.
+//  On the GameManager prefab and on the MainMenu prefab.
 //
-//  "Controls" screen: keyboard on one side, touch on the other
-//  (stacked on a portrait screen). Opens by itself the FIRST
-//  time a class is picked (remembered in PlayerPrefs), and from
-//  the pause menu's Controls button. The game is paused while it
-//  is open. Builds its own UI in code, like ClassSelectMenu, so
-//  there is nothing to wire.
+//  "How to play", two pages:
+//    What is what - the things on the screen and in the world
+//    Controls     - keyboard and touch, the scheme in use first
+//  Opens by itself the FIRST time a class is picked (remembered
+//  in PlayerPrefs), and from the main menu and the pause menu.
+//  The game is paused while it is open. Builds its own UI in
+//  code (MenuUI), so there is nothing to wire. To change a text,
+//  change the lists below.
 // ============================================================
 using UnityEngine;
 using UnityEngine.UI;
 
 public class ControlsHelpMenu : MonoBehaviour
 {
-    private const string SeenKey = "ControlsHelpSeen";
+    private const string SeenKey = "HowToPlaySeen";
 
     [Tooltip("Show the screen automatically the first time the game is played (after the class " +
-             "is picked). Right-click the component -> Reset Seen Flag to see it again.")]
+             "is picked). Off on the MainMenu prefab. Right-click the component -> Reset Seen Flag to see it again.")]
     public bool showOnFirstStart = true;
 
     public static bool IsOpen { get; private set; }
@@ -26,6 +28,31 @@ public class ControlsHelpMenu : MonoBehaviour
     // (script order is not fixed: PauseMenu.Update may run after this Update in the same frame).
     public static bool OwnsEscape => IsOpen || closedFrame == Time.frameCount;
     private static int closedFrame = -1;
+
+    private const string Intro = "Fight your way through the enemies, collect gold and better gear, " +
+                                 "level up and learn stronger skills.";
+
+    private static readonly string[,] ScreenThings =
+    {
+        { "Big bar, top left", "Your health. Empty = the level starts again" },
+        { "Thin yellow bar", "Experience. Full = next level, and you are healed" },
+        { "Gold",         "Dropped by enemies. Spend it at the merchant" },
+        { "Skill circle", "Your class skill. Dark = still recharging" },
+        { "Dash circle",  "Each dot is one dash you have left" },
+        { "BAG",          "Your weapons and armour. Click one to wear it" },
+        { "SKILLS",       "Choose the skill. New ones open as you level up" },
+    };
+
+    private static readonly string[,] WorldThings =
+    {
+        { "Merchant",        "Go close and press E (or USE) to open his shop" },
+        { "Bar on an enemy", "Its health. No bar left = gold and experience for you" },
+        { "Shield raised",   "This enemy blocks hits from the front. Attack from behind, or right after the block" },
+        { "Stars",           "This enemy can't move or hit for a moment" },
+        { "Ice",             "Frozen solid. Hit it while it can't fight back" },
+        { "Summons",         "The mage's skeletons fight on your side" },
+        { "Saving",          "Pause menu, then Save" },
+    };
 
     private static readonly string[,] KeyboardControls =
     {
@@ -57,8 +84,14 @@ public class ControlsHelpMenu : MonoBehaviour
     };
 
     private GameObject panel;
+    private GameObject[] pages;
+    private Button[] tabs;
     private RectTransform keyboardColumn;
     private RectTransform touchColumn;
+    private RectTransform screenColumn;
+    private RectTransform worldColumn;
+    private Text nextLabel;
+    private int page;
     private float timeScaleBefore = 1f;
 
     void OnEnable()
@@ -108,6 +141,7 @@ public class ControlsHelpMenu : MonoBehaviour
         Time.timeScale = 0f;
 
         ApplyLayout(Screen.height > Screen.width);
+        ShowPage(0);
         panel.SetActive(true);
         IsOpen = true;
     }
@@ -131,19 +165,38 @@ public class ControlsHelpMenu : MonoBehaviour
         PlayerPrefs.Save();
     }
 
-    // Landscape: keyboard left, touch right. Portrait: keyboard on top, touch below.
+    private void ShowPage(int number)
+    {
+        page = number;
+        for (int i = 0; i < pages.Length; i++)
+        {
+            pages[i].SetActive(i == page);
+            tabs[i].GetComponent<Image>().color = i == page ? MenuUI.ButtonColor : MenuUI.ButtonOff;
+        }
+        nextLabel.text = page < pages.Length - 1 ? "Next" : "Got it";
+    }
+
+    private void Next()
+    {
+        if (page < pages.Length - 1) ShowPage(page + 1);
+        else Close();
+    }
+
+    // Landscape: two columns side by side. Portrait: one above the other.
     private void ApplyLayout(bool portrait)
     {
-        if (portrait)
-        {
-            SetAnchors(keyboardColumn, new Vector2(0.05f, 0.52f), new Vector2(0.95f, 0.86f));
-            SetAnchors(touchColumn,    new Vector2(0.05f, 0.15f), new Vector2(0.95f, 0.49f));
-        }
-        else
-        {
-            SetAnchors(keyboardColumn, new Vector2(0.04f, 0.15f), new Vector2(0.49f, 0.86f));
-            SetAnchors(touchColumn,    new Vector2(0.51f, 0.15f), new Vector2(0.96f, 0.86f));
-        }
+        Vector2 firstMin  = portrait ? new Vector2(0.05f, 0.47f) : new Vector2(0.04f, 0.15f);
+        Vector2 firstMax  = portrait ? new Vector2(0.95f, 0.78f) : new Vector2(0.49f, 0.78f);
+        Vector2 secondMin = portrait ? new Vector2(0.05f, 0.14f) : new Vector2(0.52f, 0.15f);
+        Vector2 secondMax = portrait ? new Vector2(0.95f, 0.45f) : new Vector2(0.97f, 0.78f);
+
+        MenuUI.Anchor(screenColumn, firstMin, firstMax);
+        MenuUI.Anchor(worldColumn, secondMin, secondMax);
+
+        // The controls in use come first.
+        bool touch = GameSettings.TouchControls;
+        MenuUI.Anchor(keyboardColumn, touch ? secondMin : firstMin, touch ? secondMax : firstMax);
+        MenuUI.Anchor(touchColumn, touch ? firstMin : secondMin, touch ? firstMax : secondMax);
     }
 
     // ---------------------------------------------------------
@@ -152,64 +205,50 @@ public class ControlsHelpMenu : MonoBehaviour
 
     private void BuildUI()
     {
-        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        Color gold = new Color(1f, 0.85f, 0.35f);
-
-        var canvasGO = new GameObject("ControlsHelpCanvas",
-            typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-        canvasGO.transform.SetParent(transform, false);
-
-        var canvas = canvasGO.GetComponent<Canvas>();
-        canvas.renderMode   = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 60;   // above the class picker (50), pause menu, shop and HUD
-
-        var scaler = canvasGO.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode         = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-        scaler.matchWidthOrHeight  = 0.5f;
+        Transform canvas = MenuUI.Canvas(transform, "ControlsHelpCanvas", 60);   // above class picker (50), pause menu, shop, HUD
 
         // Full-screen dim background - also blocks clicks on the game behind it.
-        panel = MakeImage(canvasGO.transform, "ControlsHelpPanel", new Color(0f, 0f, 0f, 0.8f));
-        SetAnchors((RectTransform)panel.transform, Vector2.zero, Vector2.one);
+        panel = MenuUI.Image(canvas, "ControlsHelpPanel", MenuUI.Dim, Vector2.zero, Vector2.one).gameObject;
+        Transform box = MenuUI.Image(panel.transform, "Box", MenuUI.Box, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.94f)).transform;
 
-        GameObject box = MakeImage(panel.transform, "Box", new Color(0.13f, 0.12f, 0.11f, 0.97f));
-        SetAnchors((RectTransform)box.transform, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.94f));
+        MenuUI.Text(box, "Title", "How to play", 46, FontStyle.Bold, MenuUI.Gold, TextAnchor.MiddleLeft,
+                    new Vector2(0.04f, 0.87f), new Vector2(0.44f, 0.98f));
+        tabs = new[]
+        {
+            MenuUI.Button(box, "TabWhatIsWhat", "What is what", 28, () => ShowPage(0), new Vector2(0.46f, 0.88f), new Vector2(0.70f, 0.97f)),
+            MenuUI.Button(box, "TabControls", "Controls", 28, () => ShowPage(1), new Vector2(0.72f, 0.88f), new Vector2(0.96f, 0.97f)),
+        };
 
-        Text title = MakeText(box.transform, "Title", "Controls", font, 48, FontStyle.Bold, gold, TextAnchor.MiddleCenter);
-        SetAnchors(title.rectTransform, new Vector2(0f, 0.88f), new Vector2(1f, 0.99f));
+        pages = new[] { MakePage(box, "WhatIsWhat"), MakePage(box, "Controls") };
+        MenuUI.Text(box, "Intro", Intro, 28, FontStyle.Italic, Color.white, TextAnchor.MiddleLeft,
+                    new Vector2(0.04f, 0.80f), new Vector2(0.96f, 0.86f));
+        screenColumn   = MakeColumn(pages[0].transform, "On the screen", ScreenThings);
+        worldColumn    = MakeColumn(pages[0].transform, "In the world", WorldThings);
+        keyboardColumn = MakeColumn(pages[1].transform, "Keyboard and mouse", KeyboardControls);
+        touchColumn    = MakeColumn(pages[1].transform, "Touch screen", TouchControls);
 
-        keyboardColumn = MakeColumn(box.transform, "Keyboard", "Keyboard", KeyboardControls, font, gold);
-        touchColumn    = MakeColumn(box.transform, "Touch", "Touch screen", TouchControls, font, gold);
-
-        // Close button
-        GameObject button = MakeImage(box.transform, "CloseButton", new Color(0.35f, 0.28f, 0.15f, 1f));
-        SetAnchors((RectTransform)button.transform, new Vector2(0.4f, 0.025f), new Vector2(0.6f, 0.115f));
-        var closeButton = button.AddComponent<Button>();
-        var colors = closeButton.colors;
-        colors.highlightedColor = new Color(1f, 0.9f, 0.6f);
-        colors.pressedColor     = new Color(0.8f, 0.7f, 0.4f);
-        closeButton.colors = colors;
-        closeButton.onClick.AddListener(Close);
-
-        Text label = MakeText(button.transform, "Label", "Got it", font, 30, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-        SetAnchors(label.rectTransform, Vector2.zero, Vector2.one);
-        label.resizeTextForBestFit = true;
-        label.resizeTextMinSize = 12;
-        label.resizeTextMaxSize = 30;
+        Button next = MenuUI.Button(box, "NextButton", "Next", 30, Next, new Vector2(0.4f, 0.025f), new Vector2(0.6f, 0.115f));
+        nextLabel = next.GetComponentInChildren<Text>();
     }
 
-    // One column: heading + one line per control ("<key>  -  action"), text shrinks to fit.
-    private static RectTransform MakeColumn(Transform parent, string name, string heading,
-        string[,] rows, Font font, Color keyColor)
+    private static GameObject MakePage(Transform box, string name)
     {
         var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(box, false);
+        MenuUI.Anchor((RectTransform)go.transform, Vector2.zero, Vector2.one);
+        return go;
+    }
+
+    // One column: heading + one line per entry (gold name, white text). The text shrinks to fit.
+    private static RectTransform MakeColumn(Transform parent, string heading, string[,] rows)
+    {
+        var go = new GameObject(heading, typeof(RectTransform));
         go.transform.SetParent(parent, false);
-        var column = (RectTransform)go.transform;
 
-        Text header = MakeText(column, "Heading", heading, font, 34, FontStyle.Bold, keyColor, TextAnchor.MiddleLeft);
-        SetAnchors(header.rectTransform, new Vector2(0f, 0.86f), Vector2.one);
+        MenuUI.Text(go.transform, "Heading", heading, 34, FontStyle.Bold, MenuUI.Gold, TextAnchor.MiddleLeft,
+                    new Vector2(0f, 0.88f), Vector2.one);
 
-        string hex = ColorUtility.ToHtmlStringRGB(keyColor);
+        string hex = ColorUtility.ToHtmlStringRGB(MenuUI.Gold);
         var lines = new System.Text.StringBuilder();
         for (int i = 0; i < rows.GetLength(0); i++)
         {
@@ -217,49 +256,9 @@ public class ControlsHelpMenu : MonoBehaviour
             lines.Append($"<color=#{hex}><b>{rows[i, 0]}</b></color>   {rows[i, 1]}");
         }
 
-        Text body = MakeText(column, "Lines", lines.ToString(), font, 28, FontStyle.Normal, Color.white, TextAnchor.UpperLeft);
-        SetAnchors(body.rectTransform, Vector2.zero, new Vector2(1f, 0.84f));
-        body.supportRichText = true;
+        Text body = MenuUI.Text(go.transform, "Lines", lines.ToString(), 30, FontStyle.Normal, Color.white, TextAnchor.UpperLeft,
+                                Vector2.zero, new Vector2(1f, 0.86f));
         body.lineSpacing = 1.25f;
-        body.resizeTextForBestFit = true;
-        body.resizeTextMinSize = 12;
-        body.resizeTextMaxSize = 30;
-
-        return column;
-    }
-
-    private static void SetAnchors(RectTransform rt, Vector2 min, Vector2 max)
-    {
-        rt.anchorMin = min;
-        rt.anchorMax = max;
-        rt.offsetMin = Vector2.zero;
-        rt.offsetMax = Vector2.zero;
-    }
-
-    private static GameObject MakeImage(Transform parent, string name, Color color)
-    {
-        var go = new GameObject(name, typeof(RectTransform), typeof(Image));
-        go.transform.SetParent(parent, false);
-        go.GetComponent<Image>().color = color;
-        return go;
-    }
-
-    private static Text MakeText(Transform parent, string name, string content, Font font, int size,
-        FontStyle style, Color color, TextAnchor align)
-    {
-        var go = new GameObject(name, typeof(RectTransform), typeof(Text));
-        go.transform.SetParent(parent, false);
-
-        var t = go.GetComponent<Text>();
-        t.font               = font;
-        t.text               = content;
-        t.fontSize           = size;
-        t.fontStyle          = style;
-        t.color              = color;
-        t.alignment          = align;
-        t.horizontalOverflow = HorizontalWrapMode.Wrap;
-        t.verticalOverflow   = VerticalWrapMode.Truncate;   // best fit needs a fixed box
-        t.raycastTarget      = false;
-        return t;
+        return (RectTransform)go.transform;
     }
 }

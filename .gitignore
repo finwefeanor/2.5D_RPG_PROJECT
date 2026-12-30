@@ -48,3 +48,4 @@ UpgradeLog.htm
 Android_Builds/
 *.slnx
 .utmp/
+/ProfilerCaptures/

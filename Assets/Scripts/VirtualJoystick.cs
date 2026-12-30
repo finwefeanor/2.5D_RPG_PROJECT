@@ -53,7 +53,12 @@ public class VirtualJoystick : MonoBehaviour, IDragHandler, IPointerDownHandler,
         handle.anchoredPosition = new Vector2(input.x * radius.x, input.y * radius.y) * handleRange;
     }
 
-    public void OnPointerUp(PointerEventData eventData)
+    // Hidden while a finger is on it (HudLayout): no OnPointerUp comes, the player would run on.
+    void OnDisable() => Release();
+
+    public void OnPointerUp(PointerEventData eventData) => Release();
+
+    private void Release()
     {
         input = Vector2.zero;
         handle.anchoredPosition = Vector2.zero;

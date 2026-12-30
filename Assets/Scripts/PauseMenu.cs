@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -28,7 +29,7 @@ public class PauseMenu : MonoBehaviour
 
         if (pauseMenuCanvas != null)
         {
-            AddControlsButton();
+            AddButtons();
             pauseMenuCanvas.SetActive(false);
         }
     }
@@ -45,8 +46,9 @@ public class PauseMenu : MonoBehaviour
 
     void Update()
     {
-        // While the controls or the skill screen is open, Esc closes that screen instead.
-        if (Input.GetKeyDown(KeyCode.Escape) && !ControlsHelpMenu.OwnsEscape && !SkillMenu.OwnsEscape) TogglePause();
+        // While the controls, settings or skill screen is open, Esc closes that screen instead.
+        if (Input.GetKeyDown(KeyCode.Escape) && !ControlsHelpMenu.OwnsEscape && !SettingsMenu.OwnsEscape &&
+            !SkillMenu.OwnsEscape) TogglePause();
     }
 
     public void TogglePause()
@@ -59,31 +61,52 @@ public class PauseMenu : MonoBehaviour
         Pause();
     }
 
-    // Adds a "Controls" button under the lowest button of the pause panel: a copy of it with
-    // its prefab OnClick removed. Done in code so the prefab layout doesn't have to change.
-    private void AddControlsButton()
+    // Top to bottom. Some are buttons of the prefab, the others are added below.
+    private static readonly string[] ButtonOrder =
     {
-        Button[] buttons = pauseMenuCanvas.GetComponentsInChildren<Button>(true);
-        if (buttons.Length == 0) return;
+        "ContinueButton", "SaveButton", "ControlsButton", "SettingsButton",
+        "RestartButton", "NewGame", "MainMenuButton", "QuitButton"
+    };
+    private const float ButtonStep = 86f;   // canvas units from one button to the next
 
-        Button lowest = buttons[0];
-        foreach (Button b in buttons)
+    // Adds How to play, Settings and Main menu as copies of a prefab button, then puts all
+    // buttons in order. In code, so the prefab layout doesn't have to change.
+    private void AddButtons()
+    {
+        Button template = pauseMenuCanvas.GetComponentInChildren<Button>(true);
+        if (template == null) return;
+
+        AddButton(template, "ControlsButton", "How to play", GameEvents.ControlsHelpRequested);
+        AddButton(template, "SettingsButton", "Settings", GameEvents.SettingsRequested);
+        if (Application.CanStreamedLevelBeLoaded(MainMenu.SceneName))
+            AddButton(template, "MainMenuButton", "Save + Main menu", OnMainMenuButton);
+
+        List<RectTransform> found = new List<RectTransform>();
+        foreach (string buttonName in ButtonOrder)
         {
-            if (((RectTransform)b.transform).anchoredPosition.y < ((RectTransform)lowest.transform).anchoredPosition.y)
-                lowest = b;
+            Transform button = template.transform.parent.Find(buttonName);
+            if (button != null) found.Add((RectTransform)button);
         }
+        for (int i = 0; i < found.Count; i++)
+            found[i].anchoredPosition = new Vector2(0f, ((found.Count - 1) / 2f - i) * ButtonStep);
+    }
 
-        Button controls = Instantiate(lowest, lowest.transform.parent);
-        controls.name = "ControlsButton";
-        var lowestRt = (RectTransform)lowest.transform;
-        ((RectTransform)controls.transform).anchoredPosition =
-            lowestRt.anchoredPosition + new Vector2(0f, -(lowestRt.sizeDelta.y + 8f));
+    private static void AddButton(Button template, string buttonName, string text, UnityAction onClick)
+    {
+        Button button = Instantiate(template, template.transform.parent);
+        button.name = buttonName;
+        button.onClick = new Button.ButtonClickedEvent();   // drops the copied call
+        button.onClick.AddListener(onClick);
 
-        controls.onClick = new Button.ButtonClickedEvent();   // drops the copied Quit / Save call
-        controls.onClick.AddListener(GameEvents.ControlsHelpRequested);
+        TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
+        if (label != null) label.text = text;
+    }
 
-        TMP_Text label = controls.GetComponentInChildren<TMP_Text>(true);
-        if (label != null) label.text = "Controls";
+    private void OnMainMenuButton()
+    {
+        OnSaveButton();
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(MainMenu.SceneName);
     }
 
     public void Pause()
