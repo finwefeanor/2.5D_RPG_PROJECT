@@ -1053,6 +1053,7 @@ GameObject:
   - component: {fileID: 105130524}
   - component: {fileID: 105130523}
   - component: {fileID: 2061220031}
+  - component: {fileID: 2061220032}
   m_Layer: 0
   m_Name: SandGround
   m_TagString: Untagged
@@ -1153,8 +1154,9 @@ MonoBehaviour:
   sandRenderer: {fileID: 0}
   sandCollider: {fileID: 0}
   resolution: 1024
-  rimWidth: 0.2
-  fadePerSecond: 0.01
+  windowSize: 48
+  printRim: 0.08
+  fadeSeconds: 14
   maxStampHeight: 0.25
 --- !u!64 &105130527
 MeshCollider:
@@ -22776,8 +22778,27 @@ MonoBehaviour:
   m_OverrideVoxelSize: 0
   m_VoxelSize: 0.16666667
   m_MinRegionArea: 2
-  m_NavMeshData: {fileID: 0}
+  m_NavMeshData: {fileID: 23800000, guid: 160fcd89895f599408f19d971395a0b6, type: 2}
   m_BuildHeightMesh: 1
+--- !u!114 &2061220032
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 105130522}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 56a1def2fb3bb63a98b843064a5d7346, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SandWind
+  material: {fileID: 2100000, guid: 0af23ae6677650b418f1e660f95b5d0f, type: 2}
+  sandColor: {r: 0.93, g: 0.81, b: 0.62, a: 1}
+  grainsPerSecond: 110
+  dustPerSecond: 4
+  kickPerStep: 3
+  windSpeed: 6
+  gusts: 0.6
 --- !u!1 &2061753015
 GameObject:
   m_ObjectHideFlags: 0

@@ -87,10 +87,12 @@ Shader "RPG/Sand"
             return (positionWS.xz - _SandTrailArea.xy) / max(_SandTrailArea.z, 1e-4);
         }
 
-        // 1 inside the painted square, 0 outside or when there is no painter.
+        // 1 inside the painted square (it follows the player), fading out towards its border.
+        // 0 outside or when there is no painter.
         float TrailInside(float2 uv)
         {
-            float2 inside = step(0.0, uv) * step(uv, 1.0);
+            float2 border = min(uv, 1.0 - uv);
+            float2 inside = saturate(border / 0.08);
             return inside.x * inside.y * step(1e-4, _SandTrailArea.z);
         }
 

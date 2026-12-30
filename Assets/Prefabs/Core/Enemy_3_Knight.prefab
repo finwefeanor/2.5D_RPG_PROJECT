@@ -238,8 +238,8 @@ MonoBehaviour:
     m_Bits: 576
   retargetInterval: 0.3
   loseTargetMargin: 2
-  aggroChaseRange: 12
-  aggroMemory: 4
+  aggroChaseRange: 16
+  aggroMemory: 6
   goldReward: 15
   xpReward: 25
   goldPickupPrefab: {fileID: 5936751999796041709, guid: af18841a7bbe8534895cbf5fca60f1a0, type: 3}
@@ -280,10 +280,12 @@ MonoBehaviour:
   opening: 1
   openingTime: 0.5
   chance: 0.5
-  chanceWhenHit: 0.5
-  chanceProjectile: 0.5
+  chanceWhenHit: 0.6
+  chanceProjectile: 0.7
   guardTime: 1.2
-  cooldown: 4
+  walkFactor: 0.7
+  longestGuard: 5
+  cooldown: 3
   guardDistance: 2
   raiseTime: 0.2
   turnSpeed: 150

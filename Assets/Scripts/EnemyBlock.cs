@@ -7,6 +7,8 @@
 //  down, it can't move, attack or block - time to punish it.
 //    Weak knight   - takes part of the damage, short flinch.
 //    Strong / boss - takes none, but staggers for longer.
+//  Against an archer the shield stays up instead, and the enemy
+//  comes closer behind it: go around it, or let it come and hit it.
 //
 //  This decides WHEN the shield is up and what a block does to a
 //  hit. Enemy asks it (TakeDamage, Update) and stays the owner of
@@ -50,9 +52,15 @@ public class EnemyBlock : MonoBehaviour
     public float chanceWhenHit = 0.5f;
     [Tooltip("Chance to raise it against an arrow or spell that flies at it. Rolled once per shot.")]
     [Range(0f, 1f)]
-    public float chanceProjectile = 0.5f;
+    public float chanceProjectile = 0.7f;
     [Tooltip("Seconds the shield stays up when nobody hits it.")]
     public float guardTime = 1.2f;
+    [Tooltip("Speed while it walks behind the shield towards a target further away than Guard Distance, " +
+             "as a share of moveSpeed. 0 = stands.")]
+    [Range(0f, 1f)]
+    public float walkFactor = 0.7f;
+    [Tooltip("Shots it catches keep the shield up, but never longer than this (seconds).")]
+    public float longestGuard = 5f;
     [Tooltip("Seconds between two guards.")]
     public float cooldown = 4f;
     [Tooltip("After its own swing it only guards with the target this close (metres, edge to edge).")]
@@ -80,6 +88,7 @@ public class EnemyBlock : MonoBehaviour
     private bool guarding;
     private float raisedAt;       // from here on the shield protects
     private float guardUntil;
+    private float lowersAt;       // latest end of this guard
     private float readyAt;        // cooldown over
     private float wishUntil;      // > Time.time = wants to guard as soon as it can
     private bool wishFromHit;     // then the distance doesn't matter (arrows, spells)
@@ -154,14 +163,24 @@ public class EnemyBlock : MonoBehaviour
         return impact;
     }
 
+    public bool WalksBehindShield => walkFactor > 0f && Time.time >= raisedAt;
+
     // Seconds of stagger this block will cost it (0 = no stagger), for the hit report.
-    public float StaggerTime => opening == Opening.Stagger ? openingTime : 0f;
+    public float StaggerTime(ICombatTarget attacker) =>
+        opening == Opening.Stagger && !IsFar(attacker) ? openingTime : 0f;
 
     // The shield caught a hit and the enemy lives: recoil, clank, then the opening.
-    public void OnBlocked()
+    public void OnBlocked(ICombatTarget attacker)
     {
         if (enemy.animator != null) enemy.animator.SetTrigger(BlockHitHash);
         lastClip = RandomSound.Layer(enemy.enemyGetHitSound, blockClips, blockVolume, lastClip);
+
+        // Shot from a distance: nobody is there to use an opening. The shield stays up for the next shot.
+        if (IsFar(attacker))
+        {
+            guardUntil = Mathf.Min(Time.time + guardTime, lowersAt);
+            return;
+        }
 
         if (opening == Opening.None) return;
         Lower(openingTime);
@@ -198,6 +217,7 @@ public class EnemyBlock : MonoBehaviour
         wishUntil = 0f;
         raisedAt = Time.time + raiseTime;
         guardUntil = Time.time + guardTime;
+        lowersAt = Time.time + Mathf.Max(guardTime, longestGuard);
         if (enemy.animator != null) enemy.animator.SetBool(GuardHash, true);
     }
 
@@ -206,6 +226,15 @@ public class EnemyBlock : MonoBehaviour
         guarding = false;
         readyAt = Time.time + extraWait + cooldown;
         if (enemy.animator != null) enemy.animator.SetBool(GuardHash, false);
+    }
+
+    // Shot from a distance, not hit by somebody in front of it.
+    public bool IsFar(ICombatTarget attacker)
+    {
+        if (attacker == null || (attacker as Object) == null || attacker.Root == null) return false;
+        Vector3 to = attacker.Root.position - transform.position;
+        to.y = 0f;
+        return to.magnitude - enemy.BodyRadius - attacker.Radius > guardDistance;
     }
 
     private bool InFront(ICombatTarget attacker)

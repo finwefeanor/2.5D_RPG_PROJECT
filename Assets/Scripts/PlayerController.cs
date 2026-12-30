@@ -15,6 +15,9 @@ using UnityEngine;
 //            (Idle 0 / Walk ~2.2 / Run ~5 / 6 / 7.5). IsGrounded
 //            false (walking or dashing off a ledge) plays Jump_Idle
 //            (falling), landing plays Jump_Land.
+//  Slopes:   on the ground the body follows the surface (FollowGround)
+//            instead of being thrown up by a rise and falling behind a
+//            crest. Long climbs are slower (HillPace).
 //  Paths:    BeginLeap / SetLeapProgress / FinishLeap / CancelLeap
 //            move the body along a straight path whose progress
 //            comes from an animation (leap: PlayerAttack, dash:
@@ -53,6 +56,14 @@ public class PlayerController : MonoBehaviour
     [Tooltip("Walking off an edge only counts as falling after this many seconds (no anim flicker on bumps).")]
     public float coyoteTime = 0.12f;
 
+    [Header("Slopes")]
+    [Tooltip("The feet stay on ground that drops up to this far below them (metres). Deeper = falling.")]
+    public float stickDistance = 0.4f;
+
+    [Tooltip("Steepest rise it walks up like a slope, as height per metre (1.2 = 50 degrees). " +
+             "Steeper, e.g. the edge of a step, is left to the physics.")]
+    public float maxClimb = 1.2f;
+
 
     [Header("Leap (abilities with leapDistance > 0)")]
     [Tooltip("Height above the feet of the obstacle probe. Walls / rocks taller than this stop the leap.")]
@@ -82,6 +93,8 @@ public class PlayerController : MonoBehaviour
     private bool isRunning;
     private bool grounded = true;
     private float lastGroundedTime;
+    private float footRadius = 0.45f;    // a bit thinner than the capsule, so walls beside it don't count
+    private readonly HillPace hill = new HillPace();
 
     // --- leap (driven by PlayerAttack, see BeginLeap) ---
     private bool isLeaping;
@@ -129,6 +142,8 @@ public class PlayerController : MonoBehaviour
         approach = GetComponent<PlayerApproach>();
         joystick = VirtualJoystick.Instance;
         lastGroundedTime = Time.time;
+        CapsuleCollider capsule = GetComponent<CapsuleCollider>();
+        if (capsule != null) footRadius = capsule.radius * transform.lossyScale.x * 0.9f;
     }
 
     void Update()
@@ -173,7 +188,7 @@ public class PlayerController : MonoBehaviour
         }
     }
 
-    private float CurrentSpeed => moveSpeed * (isRunning ? 1f : walkSpeedRatio);
+    private float CurrentSpeed => moveSpeed * (isRunning ? 1f : walkSpeedRatio) * hill.Factor;
 
     // Called at the take-off of a leap (PlayerAttack) or a dash (PlayerDash). Turns to dir,
     // shortens the path for walls and missing ground, and returns the distance that will really
@@ -326,6 +341,7 @@ public class PlayerController : MonoBehaviour
     void FixedUpdate()
     {
         UpdateGrounded();
+        hill.Track(rb.position);
         if (rootMotionActive) return; // let CharacterMotor drive the Rigidbody instead
 
         if (isLeaping)
@@ -339,7 +355,8 @@ public class PlayerController : MonoBehaviour
             Vector3 h = Vector3.ClampMagnitude(toTarget / Time.fixedDeltaTime, leapMaxSpeed);
 
             Vector3 v = rb.linearVelocity;
-            if (!grounded) v.y += Physics.gravity.y * (gravityMultiplier - 1f) * Time.fixedDeltaTime;
+            if (grounded) v.y = FollowGround(h, v.y);
+            else v.y += Physics.gravity.y * (gravityMultiplier - 1f) * Time.fixedDeltaTime;
             rb.linearVelocity = new Vector3(h.x, v.y, h.z);
 
             if (leapFinishing) isLeaping = false;   // that was the step onto the end point
@@ -365,7 +382,10 @@ public class PlayerController : MonoBehaviour
         Vector3 horizontal = new Vector3(vel.x, 0f, vel.z);
 
         if (grounded)
+        {
             horizontal = desired;   // full control on the ground
+            vel.y = FollowGround(horizontal, vel.y);
+        }
         else
         {
             horizontal = Vector3.MoveTowards(horizontal, desired, airControl * Time.fixedDeltaTime);
@@ -380,10 +400,34 @@ public class PlayerController : MonoBehaviour
         bool touching = Physics.CheckSphere(transform.position + Vector3.up * (groundCheckRadius - 0.1f),
                                             groundCheckRadius, groundLayers, QueryTriggerInteraction.Ignore);
         // Still rising = not landed yet, even if the probe brushes a ledge.
-        bool nowGrounded = touching && rb.linearVelocity.y <= 0.5f;
+        bool landed = touching && rb.linearVelocity.y <= 0.5f;
+        // Once on the ground it stays there while the ground is close: walking uphill rises too.
+        bool nowGrounded = landed || (grounded && TryGetFootHeight(rb.position, out _));
 
         if (nowGrounded) lastGroundedTime = Time.time;
         grounded = nowGrounded;
+    }
+
+    // Height the feet rest at here: a ball the size of the capsule's end, lowered onto the ground.
+    private bool TryGetFootHeight(Vector3 at, out float height)
+    {
+        const float above = 0.6f;
+        Vector3 from = at + Vector3.up * (footRadius + above);
+        bool hit = Physics.SphereCast(from, footRadius, Vector3.down, out RaycastHit ground, above + stickDistance,
+                                      groundLayers, QueryTriggerInteraction.Ignore);
+        height = hit ? from.y - ground.distance - footRadius : at.y;
+        return hit;
+    }
+
+    // Vertical speed that puts the feet on the ground after this physics step.
+    private float FollowGround(Vector3 horizontal, float current)
+    {
+        float step = Time.fixedDeltaTime;
+        if (!TryGetFootHeight(rb.position + horizontal * step, out float height)) return current;
+
+        float climb = height - rb.position.y;
+        if (climb > horizontal.magnitude * step * maxClimb + 0.02f) return current;
+        return climb / step - Physics.gravity.y * step;   // the physics takes one step of gravity off again
     }
 
     void OnDrawGizmosSelected()

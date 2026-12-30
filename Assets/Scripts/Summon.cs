@@ -116,6 +116,7 @@ public class Summon : MonoBehaviour, ICombatAnimationReceiver, ICombatTarget
     private PlayerSummons owner;
     private Transform playerTransform;
     private NavMeshAgent agent;
+    private readonly HillPace hill = new HillPace();   // slower uphill
     private int damage;
     private float despawnTime;
     private float bodyRadius;
@@ -199,6 +200,7 @@ public class Summon : MonoBehaviour, ICombatAnimationReceiver, ICombatTarget
         }
 
         UpdateWalkAnimSpeed();
+        hill.Track(transform.position);
 
         // While the swing is playing, the animation is in charge.
         if (isAttacking) return;
@@ -332,7 +334,7 @@ public class Summon : MonoBehaviour, ICombatAnimationReceiver, ICombatTarget
             hasDestination = true;
         }
         // Only as fast as the legs show, like Enemy: slower while turning and while the run blends in.
-        agent.speed = FootSync.Speed(animator, agent, moveSpeed);
+        agent.speed = FootSync.Speed(animator, agent, moveSpeed * hill.Factor);
         SetMoving(FootSync.ForwardSpeed(agent) > 0.15f);
     }
 

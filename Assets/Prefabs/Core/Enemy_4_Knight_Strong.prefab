@@ -50,7 +50,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2110713012232207999, guid: ae95f628f092d9a7a453edbb9a2c6f10, type: 3}
       propertyPath: chanceProjectile
-      value: 0.8
+      value: 0.9
       objectReference: {fileID: 0}
     - target: {fileID: 2110713012232207999, guid: ae95f628f092d9a7a453edbb9a2c6f10, type: 3}
       propertyPath: chance
@@ -62,7 +62,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2110713012232207999, guid: ae95f628f092d9a7a453edbb9a2c6f10, type: 3}
       propertyPath: cooldown
-      value: 3
+      value: 2.5
       objectReference: {fileID: 0}
     - target: {fileID: 2110713012232207243, guid: ae95f628f092d9a7a453edbb9a2c6f10, type: 3}
       propertyPath: m_LocalScale.x

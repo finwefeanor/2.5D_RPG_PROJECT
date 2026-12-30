@@ -1,4 +1,6 @@
+using Unity.AI.Navigation;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.Rendering;
 
 
@@ -45,9 +47,36 @@ public class SandGround : MonoBehaviour
     private Mesh mesh;
     private bool rebuildRequested;
 
+    public float WindAngle => windAngle;   // SandWind blows the same way as the dunes run
+
     void OnEnable()
     {
         Build();
+    }
+
+    void Start()
+    {
+        if (Application.isPlaying) EnsureNavMesh();
+    }
+
+    // Nobody baked this sand: without a NavMesh no enemy can walk here, so it is made now. That costs
+    // a moment at every start - RPG Scene Builder -> Bake Sand NavMesh saves it with the scene.
+    private void EnsureNavMesh()
+    {
+        NavMeshSurface surface = GetComponent<NavMeshSurface>();
+        if (surface == null || surface.navMeshData != null) return;
+
+        surface.BuildNavMesh();
+        Debug.LogWarning($"{name}: the NavMesh was not baked, it was made at start. " +
+                         "To save it: RPG Scene Builder -> Bake Sand NavMesh.", this);
+
+        // Agents that woke up without a NavMesh stay dead until they are switched on again.
+        foreach (NavMeshAgent agent in FindObjectsByType<NavMeshAgent>())
+        {
+            if (!agent.enabled || agent.isOnNavMesh) continue;
+            agent.enabled = false;
+            agent.enabled = true;
+        }
     }
 
     // OnValidate may not touch the MeshCollider, so the rebuild happens in the next Update.

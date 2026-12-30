@@ -133,7 +133,8 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
     [Header("Aggro (getting hit)")]
     [Tooltip("Hit by something it isn't fighting (a summon, an arrow from far away): the enemy " +
-             "turns on the attacker and chases it up to this far, even beyond detectRange.")]
+             "turns on the attacker and chases it up to this far, even beyond detectRange. " +
+             "Shot from further away: as far as the shot came from + 5 m.")]
     public float aggroChaseRange = 12f;
 
     [Tooltip("Seconds the enemy stays locked on its attacker. Each new hit from the same attacker " +
@@ -144,6 +145,8 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     private ICombatTarget target;          // the player OR a summon - the enemy doesn't care which
     private float nextRetargetTime = 0f;
     private float aggroUntil = 0f;         // > Time.time = locked on the current target (it hit us)
+    private float aggroReach;              // how far it follows that attacker, set by the hit
+    private const float AggroSpare = 5f;   // metres further than the shot came from
 
     [Header("Rewards")]
     public int goldReward = 5;
@@ -233,6 +236,9 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     private bool isAttacking = false;    // set by EnemyAttackState, not by us
     private float swingPendingUntil;     // swing requested, its state hasn't started yet (blend from walking)
     private bool Swinging => isAttacking || Time.time < swingPendingUntil;
+    private bool guardWalks;             // comes closer behind its shield
+    private readonly HillPace hill = new HillPace();
+    private float Pace => moveSpeed * hill.Factor;   // slower uphill
     private int legsLayer = -1;          // Animator layer LegsWhileAttacking, -1 = controller without it
 
     private const float SwingStartTimeout = 0.5f;   // safety net if the attack state never starts
@@ -257,6 +263,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     private DamageType lastDamageType = DamageType.Physical;   // picks the hurt sound (Hit_A event)
 
     private bool playerDead = false;
+    private const float HeavyPush = 0.8f;   // metres
 
     // ---------------------------------------------------------------------
     // Animator hashes
@@ -324,6 +331,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         }
 
         if (thawing) BreakOutOfIce();
+        hill.Track(transform.position);
 
         UpdateMoveAnimSpeed();
 
@@ -349,12 +357,12 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
             return;
         }
 
-        // Behind the shield: no walking, no swing, it only turns with the target.
+        // Behind the shield: no swing. It turns with the target and closes in on an archer.
+        guardWalks = false;
         if (block != null && block.Tick(EdgeDistanceToTarget(), target))
         {
             if (animator != null) animator.ResetTrigger(AttackHash);
-            StopMoving();
-            FaceTarget(block.turnSpeed);
+            TickGuard();
             return;
         }
 
@@ -438,7 +446,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         float keep = detectRange + loseTargetMargin;
         // Locked on an attacker: keep chasing it further (an archer kiting from range).
         if (ReferenceEquals(t, target) && Time.time < aggroUntil)
-            keep = Mathf.Max(keep, aggroChaseRange);
+            keep = Mathf.Max(keep, aggroReach);
         return (t.Root.position - transform.position).sqrMagnitude <= keep * keep;
     }
 
@@ -454,6 +462,9 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
         if (!sameTarget) SetTarget(attacker);
         aggroUntil = Time.time + aggroMemory;
+        // An archer shoots further than aggroChaseRange: whoever can hit it is close enough to be chased.
+        float away = Vector3.Distance(transform.position, attacker.Root.position);
+        aggroReach = Mathf.Max(aggroChaseRange, away + AggroSpare);
     }
 
     
@@ -486,6 +497,26 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         animator.SetTrigger(AttackHash);
         swingPendingUntil = Time.time + SwingStartTimeout;
         // NO damage, NO sound, NO timer here — the animation handles all three.
+    }
+
+    private void TickGuard()
+    {
+        if (!block.WalksBehindShield || navMeshAgent == null || !navMeshAgent.isOnNavMesh ||
+            EdgeDistanceToTarget() <= attackRange)
+        {
+            StopMoving();
+            FaceTarget(block.turnSpeed);
+            return;
+        }
+
+        // The legs come from the layer LegsWhileAttacking, the arms keep the shield up.
+        SetMoving(false);
+        WalkTo(target.Root.position, DirectStop, block.turnSpeed);
+        Vector3 way = navMeshAgent.steeringTarget - transform.position;
+        way.y = 0f;
+        float facing = way.sqrMagnitude > 0.01f ? Mathf.Max(0.2f, Vector3.Dot(transform.forward, way.normalized)) : 1f;
+        navMeshAgent.speed = Pace * block.walkFactor * facing;
+        guardWalks = true;
     }
 
     // By weight, but not the last one again while there is another choice.
@@ -531,7 +562,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         if (way.sqrMagnitude < 0.01f) way = target.Root.position - transform.position;
         way.y = 0f;
         float facing = Mathf.Max(0f, Vector3.Dot(transform.forward, way.normalized));
-        navMeshAgent.speed = moveSpeed * attackMoveFactor * facing;
+        navMeshAgent.speed = Pace * attackMoveFactor * facing;
 
         // Not before the attack state runs: isMoving would pull the Animator into the walk first.
         bool walks = isAttacking && ForwardSpeed() > 0.15f;
@@ -559,7 +590,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     private void UpdateLegsLayer()
     {
         if (legsLayer < 0 || IsFrozen) return;   // frozen: the whole pose stays
-        bool legsWalk = !isDead && !IsStunned && Swinging && ForwardSpeed() > 0.1f;
+        bool legsWalk = !isDead && !IsStunned && (Swinging || guardWalks) && ForwardSpeed() > 0.1f;
         float weight = Mathf.MoveTowards(animator.GetLayerWeight(legsLayer), legsWalk ? 1f : 0f,
                                          Time.deltaTime / 0.1f);
         animator.SetLayerWeight(legsLayer, weight);
@@ -584,7 +615,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         }
 
         // During a swing the legs layer shows the whole step; otherwise it may still blend in.
-        float speed = Swinging ? Mathf.Clamp(ForwardSpeed() / clipSpeed, 0.5f, 2.5f)
+        float speed = Swinging || guardWalks ? Mathf.Clamp(ForwardSpeed() / clipSpeed, 0.5f, 2.5f)
                                : FootSync.Playback(animator, ForwardSpeed(), clipSpeed, 0.5f, 2.5f);
         animator.SetFloat(MoveAnimSpeedHash, speed);
     }
@@ -615,7 +646,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         WalkTo(goal, stop, turnSpeed);
 
         // Only as fast as the legs show: slower while turning and while the walk blends in.
-        navMeshAgent.speed = FootSync.Speed(animator, navMeshAgent, moveSpeed);
+        navMeshAgent.speed = FootSync.Speed(animator, navMeshAgent, Pace);
 
         // Walk animation only while the body really moves (not when blocked by another agent).
         SetMoving(ForwardSpeed() > 0.15f);
@@ -817,8 +848,9 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         Aggro(attacker);
         if (blocked)
         {
-            StartKnockback(push, impact);
-            block.OnBlocked();
+            // A push would stun it for a moment and with that drop the shield: not from an arrow.
+            if (!block.IsFar(attacker)) StartKnockback(push, impact);
+            block.OnBlocked(attacker);
             return false;
         }
 
@@ -873,13 +905,14 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
             byPlayer = attacker is PlayerHealth,
             killed = killed,
             blocked = blocked,
-            stagger = blocked && !killed ? block.StaggerTime : 0f
+            stagger = blocked && !killed ? block.StaggerTime(attacker) : 0f
         });
     }
 
-    // Flash + lean always. A heavy hit (push / stun) also slides, stuns and plays Hit_A even
-    // inside the flinch immunity. A normal hit: damage always lands, the FLINCH is
-    // rate-limited, so a combo can't lock the enemy in Hit_A forever.
+    // Flash + lean always. A heavy hit (stun, or a push of HeavyPush and more) also slides, stuns
+    // and plays Hit_A even inside the flinch immunity. A normal hit: damage always lands, the
+    // FLINCH is rate-limited, so a combo can't lock the enemy in Hit_A forever. The small push of
+    // an arrow or a light swing belongs to the flinch: none while the immunity lasts.
     // Hit sound fires via the Hit_A clip's Animation Event, so no flinch = no hurt sound
     // (the player's weapon hitSound still plays from PlayerAttack).
     private void React(Vector3 push, HitImpact impact)
@@ -897,6 +930,9 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         }
 
         if (hitReaction != null) hitReaction.Play(push, 1f + impact.knockback * 0.5f, lastDamageType);
+
+        bool heavy = impact.stun > 0f || impact.knockback >= HeavyPush;
+        if (!heavy && Time.time < nextFlinchTime) return;
 
         if ((impact.knockback > 0f || impact.stun > 0f) && keep > 0f)
         {

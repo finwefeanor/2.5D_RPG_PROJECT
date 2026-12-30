@@ -314,6 +314,11 @@ is the only file that changes.
   `airControl`, plus extra gravity. `MoveFactor` 0 also stops the turning (a rooted swing keeps facing
   its target).
 - `rootMotionActive` makes it skip movement (only used by the legacy `CharacterMotor`).
+- **Slopes**: on the ground the vertical speed comes from the surface (`FollowGround`: a ball the size of the capsule's end is
+  lowered onto the next step's spot), so the body neither flies off a crest nor counts as falling while it climbs. Drops up to
+  `stickDistance` (0.4 m) are followed, deeper ones are a fall. Steeper than `maxClimb` = left to the physics (steps, rocks).
+- **Uphill is slower** (`HillPace`, also enemies and summons): the climb over the last ~1.2 m, from 5 degrees on, down to 60 %
+  at 24 degrees. Small bumps change nothing. The animation follows by itself (it plays by the real speed).
 - **Leap** (7.9): while `isLeaping`, `FixedUpdate` ignores input and moves the body along the leap
   path (`leapStart + leapDir * distance * progress`, progress fed by `PlayerAttack`). `BeginLeap` turns
   to the target and shortens the leap for walls (SphereCast at `leapProbeHeight`) and for missing
@@ -896,7 +901,7 @@ The ground needs a `NavMeshSurface` (AI Navigation package). **Re-bake** it afte
 | `attackAnimSpeed` | Attack clip playback speed (events stay on the right frame - normalized time) |
 | `playerLayer` | What it can attack: **Player + Summon** |
 | `retargetInterval`, `loseTargetMargin` | How often an idle enemy searches; how far beyond `detectRange` a target is dropped |
-| `aggroChaseRange`, `aggroMemory` | After a hit it follows the attacker up to this far, for this many seconds |
+| `aggroChaseRange`, `aggroMemory` | After a hit it follows the attacker up to this far, for this many seconds. Shot from further away: 5 m more than the shot's distance |
 | `goldReward`, `goldPickupPrefab` | Loot |
 
 ### 8.4 `EnemyHealthBar`
@@ -1291,6 +1296,7 @@ Impact values (hit stop, shake, knockback, stun, AoE): table in 21.3.
 | `Tools -> RPG -> Attack Events` | `AttackEventTool` | Pick an FBX + clip, type the contact frame; writes `PlayAttackSound` + `DealAttackDamage` events at that normalized time into the FBX import settings |
 | `Tools -> RPG -> Clip Muscle Edit` | `ClipMuscleEditWindow` + `ClipMusclePreset` | Pick a preset = a **recipe** (source clip, muscle edits, output name, loop mode, attack events + contact time). Previews live on a skeleton in the Scene view (AnimationMode, nothing saved in the scene, root re-based on where the character stands), saves a standalone `.anim` (overwrite keeps the GUID). Loop / root-motion settings come from the source FBX's import settings; `Loop` can force loop on/off. Muscle edits: `value * scale + offset` per frame, "Both sides" = left + right; **Reset to defaults** / **Zero all**. Refuses to save over its own source. Recipes: `Animators/Zombie/ZombieMuscles_*` |
 | `RPG Scene Builder -> Build Zombie Variant + Enemy Colours` | `EnemyVariantBuilder` | Gives each enemy prefab its tinted material (`Materials/Enemies`), knights included. Creates `Enemy_2_Zombie` only if it is missing; an existing one keeps its tuned stats |
+| `RPG Scene Builder -> Bake Sand NavMesh` | `SandNavMeshMenu` | Bakes the NavMesh of every `SandGround` in the open scene and saves the scene |
 | `RPG Scene Builder -> Encounter Builder` | `EncounterBuilderWindow` | Enemy mix (prefab + count, default: base / runner / zombie / knight / strong knight / boss), formation (Cluster / Circle / Line), radius, min spacing, facing, seed. **Place at Scene View centre** = one `Encounter_N` group snapped to the ground and onto the NavMesh (logs how many missed it). Cyan preview circle in the Scene view. Ctrl+Z removes the group. No walls - players can roam / escape |
 
 ---
@@ -1577,6 +1583,7 @@ Progression / later (20.6)
 | `HitFeedbackDefinition` | asset | How hits look: spark + number colour per damage type, number size / motion, hit stop cap |
 | `FrozenLook` | added to a frozen enemy | Ice coat (extra material), spikes at the feet, burst at the end (21.8) |
 | `GroundIce` | VFX_GroundIce | Frost Nova's ice on the ground: disc on the real ground + spikes (21.8) |
+| `HillPace` | plain class | Slower uphill: player, enemies, summons |
 | `IceMesh` | - | Builds ice spikes as one mesh, for the two above |
 | `HitImpact` | - | Struct: hitStop / knockback / stun / freeze travelling with a hit; also `EnemyDamageReport` |
 | `HitReaction` | enemy root | White flash (emission) + procedural lean away from the hit |
@@ -1627,6 +1634,7 @@ Progression / later (20.6)
 | `SandGround` | sand ground object | Generates the sand grid mesh + dunes (edit mode too), never saved into the scene |
 | `SandStamper` | Player / enemy / summon root | Registers as something that leaves a sand trail (radius, strength) |
 | `SandTrailPainter` | sand ground object | Draws stampers' movement into the trail map (`_SandTrailMap` / `_SandTrailArea` globals) |
+| `SandWind` | sand ground object | Wind-blown sand and a puff per step |
 | `SaveSystem` | static | PlayerPrefs save / load / clear |
 | `SceneSetup` | editor | Shared by both scene builders: new / open scene, light, camera, volume, core prefabs, enemies, NavMesh bake |
 | `SceneBuilderNote` | various | Inspector note text |
@@ -1654,9 +1662,10 @@ dunes, sparse wind ripples, and grooves with pushed-up rims wherever something w
 |---|---|---|
 | `SandGround` | the sand ground object | Generates a grid mesh with dunes (`size`, `cellsPerMetre`, `duneHeight`, `duneSpacing`, `crestSharpness`, `windAngle`, `flatBorder`, `seed`). `[ExecuteAlways]`: rebuilt in `OnEnable`, also in edit mode; the mesh is `DontSave`, so nothing goes into the .unity file. Right-click the component -> **Rebuild Mesh** |
 | `SandMat` (`RPG/Sand`) | its MeshRenderer | Hand-written URP shader, fully procedural (no textures) |
-| `SandTrailPainter` | the same object | Owns the trail map (render texture). Each frame: stampers on this sand -> one blit with up to 16 line segments |
-| `M_SandStamp` (`Hidden/RPG/SandStamp`) | painter's `stampMaterial` | Draws the segments: R = groove, G = rim |
-| `SandStamper` | Player, Enemy_0_with_sword (+ variants), Summon_Prefab roots | "I leave a trail": `radius` (m), `strength` (0-1). Registers in a static list |
+| `SandTrailPainter` | the same object | Owns the trail map (render texture), a 48 m window that moves with the player. One footprint per step for every stamper on this sand |
+| `SandWind` | the same object | Specks and faint clouds in the wind, a puff per step. Particle systems built in code, material `Vfx_Smoke_Blend` |
+| `M_SandStamp` (`Hidden/RPG/SandStamp`) | painter's `stampMaterial` | Moves the map with the window, crumbles it, draws the prints: R = groove, G = rim |
+| `SandStamper` | roots of player, enemies, summon | "I leave prints": `radius` (m), `strength` (0-1). Registers in a static list. `InAir` (leap, dash, somersault, fall) = no prints |
 
 The ground is a **separate object** from the normal floor: dunes are real geometry, so the MeshCollider,
 the player capsule and the NavMesh bake follow them. The normal floor stays a flat plane.
@@ -1665,13 +1674,15 @@ the player capsule and the NavMesh bake follow them. The normal floor stays a fl
 
 1. **GameObject -> Create Empty**, name it `SandGround`, position where the area goes (Y = floor height).
 2. Add Component: `SandGround` (adds MeshFilter + MeshRenderer), then `MeshCollider`, then
-   `SandTrailPainter`.
+   `SandTrailPainter`, `SandWind` (material `Vfx_Smoke_Blend`) and `NavMeshSurface` (Collect Objects = Current Object
+   Hierarchy).
 3. MeshRenderer -> Materials -> Element 0 = `SandMat`. Cast Shadows On (dunes shade each other).
 4. `SandTrailPainter.stampMaterial` = `M_SandStamp`. Leave `sandRenderer` / `sandCollider` empty
    (they default to this object).
 5. Do **not** tick *Static* (static batching runs at build time, before the mesh exists). The
    *Navigation Static* flag is not needed either: `NavMeshSurface` collects it as it is.
-6. Re-bake the `NavMeshSurface` after changing the dune values.
+6. **RPG Scene Builder -> Bake Sand NavMesh** now and after changing the dune values. Not baked = `SandGround` makes the
+   NavMesh at every start (a moment of loading, a warning in the Console).
 7. Only one painter may be active at a time (the trail map is a global texture).
 8. Never put a second `NavMeshSurface` with Collect Objects = **All** in the scene: each one bakes
    the WHOLE scene, the NavMeshes overlap and agents path badly everywhere. One surface (on `Ground`)
@@ -1686,27 +1697,27 @@ are not connected: an enemy stays on its own side.
 
 ```
 SandTrailPainter.Update (every frame)
+  window: more than 3 m off the player -> moves by whole pixels, the old map is shifted along
   for each SandStamper.Active:
-     outside the painted square, or more than maxStampHeight above the sand collider (jumping)
-         -> no stamp, the next one starts a new line
-     moved < 2 cm since its last stamp -> skip (standing still costs nothing)
-     segment = last position -> current position (a jump > 2 m starts fresh), in trail-map UV
-     radius / rim width scaled by the object's scale (the boss leaves a wider trail)
-  every 16 segments (and once at the end): Graphics.Blit(old map -> new map, SandStamp), swap
-  fadePerSecond: accumulated, applied in steps of 2/255 (so 8-bit maps fade too)
+     in the air, off the sand, or more than maxStampHeight above it -> nothing
+     back on the sand after that -> both feet at once, 1.4x deeper (landing)
+     every 0.72 m of walking (x scale) -> one print, left and right in turn; place, angle, size vary a little
+     each print also raises SandTrailPainter.Stepped -> SandWind puffs
+  every 16 prints (and once at the end): Graphics.Blit(old map -> new map, SandStamp), swap
+  fadeSeconds (14): grains fade at different speeds, so a print crumbles instead of dimming
 
-Trail map  (RGHalf, ARGB32 fallback; resolution 1024 over the ground's bounds, square)
+Trail map  (RGHalf, ARGB32 fallback; resolution 1024 over windowSize 48 m = 5 cm per pixel)
   R = groove depth 0-1,  G = rim 0-1. A fresh groove erases old rims under it.
 
 RPG/Sand reads  _SandTrailMap + _SandTrailArea (xy = corner, z = size m, w = m per texel)
   height = rim x (1 - groove) x RimHeight - groove x GrooveDepth
   normal = bent by the height slope (5 taps: centre + one texel each side)
   colour = groove tint, rims slightly lighter, ripples wiped where something walked
+  prints fade out towards the border of the window
   optional: Move Vertices (vertex displacement) - only useful on a dense mesh
 ```
 
-Texel size = ground size / resolution: 50 m / 1024 = 5 cm, fine for 0.25-0.3 m radii. A 100 m
-ground needs 2048 for the same sharpness.
+The size of the sand no longer matters, only the window does. Sharper prints: smaller `windowSize` or `resolution` 2048.
 
 ### 19.4 `RPG/Sand` material values
 
@@ -1736,8 +1747,7 @@ sharpness 0.4, wind 35 deg, flat border 5 m.
 
 ### 19.6 Not done yet (17.1)
 
-Sea + shoreline foam, dust puffs, sand footsteps, desert props. The reference video's dust trails are
-particles, not the shader.
+Sea + shoreline foam, footstep sounds on sand, desert props.
 
 ---
 
@@ -1895,8 +1905,9 @@ timeScale, and in co-op one player's hit must not freeze the other. Victim: ever
 **Knockback** = a short slide with `NavMeshAgent.Move` (stays on the NavMesh), starting after the hit
 stop and slowing to a stop over `knockbackTime`. The enemy can't chase or attack while sliding.
 **Stun** = no chasing / attacking for `stunDuration` (x `1 - knockbackResist`); a never-flinch enemy's
-running swing plays on but its contact misses. A push or stun plays **Hit_A even inside the flinch
-immunity** (except `neverFlinch`). A killing blow slides the corpse too.
+running swing plays on but its contact misses. A stun or a push of 0.8 m and more plays **Hit_A even inside the flinch
+immunity** (except `neverFlinch`). Smaller pushes (arrow, light swings) belong to the flinch: none while the immunity
+lasts, or quick shots would hold an enemy in place forever. A killing blow slides the corpse too.
 
 **Flash**: `_EmissionColor` through a MaterialPropertyBlock (enemy materials have emission on), fades
 over 0.12 s real time - visible during the hit stop. **Lean**: Spine + Chest tilt away from the
@@ -2109,7 +2120,11 @@ once per `cooldown`:
 | right after a hit from the front - this catches the 2nd hit of a fast combo | `chanceWhenHit` (0 = never) |
 | an arrow / spell of its target flies at it, 0.45 s before it arrives | `chanceProjectile`, once per shot |
 
-Never in the middle of a flinch: first the arm, then the block. It stands and turns slowly (`turnSpeed`).
+Never in the middle of a flinch: first the arm, then the block.
+
+**Against an archer / caster** (attacker further away than `guardDistance`): no opening - the shield stays up as long as it
+catches shots (at most `longestGuard`), and the enemy walks closer behind it (`walkFactor` x `moveSpeed`, legs from layer
+LegsWhileAttacking). Answers: go around it, let it come, `ignoresBlock` skills. It stands and turns slowly (`turnSpeed`).
 A hit from the front is caught: `damageReduction` 1 = nothing gets through, no stun, no freeze, less push. Then comes the
 opening:
 
@@ -2126,8 +2141,8 @@ player's ability. A **stagger** is the enemy's own price for blocking; `Enemy.Op
 - The Animator needs `Guard`, `BlockHit`, `Staggered` and the five block / stagger states (KnightAnimationController).
 - A blocked hit shows "Block" or the smaller damage in `blockColor`, and plays Shield_Block_01-03 instead of the
   weapon's hit sound (`Enemy.TakeDamage` returns false).
-- Weak = `Enemy_3_Knight` (0.5, flinch 0.5 s; all three chances 0.5), strong = `Enemy_4_Knight_Strong` (1, stagger 1.6 s;
-  0.7 / 0.7 / 0.8).
+- Weak = `Enemy_3_Knight` (0.5, flinch 0.5 s; chances 0.5 / 0.6 / 0.7, cooldown 3), strong = `Enemy_4_Knight_Strong` (1, stagger 1.6 s;
+  0.7 / 0.7 / 0.9, cooldown 2.5).
 
 **Attack list** (`Enemy.attackMoves`): index, weight, damage factor, own hit arc. One at random per swing, never the same
 twice in a row. Empty = `attackIndex` as before. The Knight uses all four.
