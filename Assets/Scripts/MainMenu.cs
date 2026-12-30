@@ -44,12 +44,12 @@ public class MainMenu : MonoBehaviour
 
     private void NewGame()
     {
-        if (SaveSystem.HasProgress() && !askedAgain)
-        {
-            askedAgain = true;
-            //newGameLabel.text = "Delete old save?";
-            return;
-        }
+        //if (SaveSystem.HasProgress() && !askedAgain)
+        //{
+        //    askedAgain = true;
+        //    //newGameLabel.text = "Delete old save?";
+        //    return;
+        //}
         SaveSystem.ClearSave();
         LoadGame();
     }

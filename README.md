@@ -1611,6 +1611,7 @@ Progression / later (20.6)
 | `PlayerProgression` | Player | Level + XP, takes kill XP, level-up -> `PlayerClass.RefreshStats` |
 | `PlayerStatsHUD` | PlayerHealthBarCanvas | XP bar, class + level + gold under the health bar |
 | `PlayerSummons` | Player | Spawns / caps / despawns the Mage's summons |
+| `Portal` | Portal | Walk in: saves and loads Target Scene |
 | `RandomSound` | static | One clip from a set, never twice in a row, random pitch |
 | `PlayerTargeting` | Player | Enemy under the cursor / finger, highlight |
 | `NameTag` | Merchant | Floating title that faces the camera |
@@ -2122,7 +2123,7 @@ enemies: `surround` off.
 **Main menu**: `Assets/Scenes/MainMenu.unity` holds only `MainMenu.prefab` (camera, EventSystem, music, `MainMenu`,
 `SettingsMenu`, `ControlsHelpMenu`). Fields on the prefab: **Game Scene** (must be in File -> Build Profiles), **Title**,
 **Background** (`Art/UI/MainMenu_Background.jpg`, rendered from the KayKit models, CC0). Continue shows only with a save.
-New Game with a save asks once more, then deletes it. The class picker still opens in the game scene.
+New Game with a save needs a second click, which deletes it (no text says so, on purpose). The class picker still opens in the game scene.
 
 **Settings** (`GameSettings` = values, `SettingsMenu` = screen). They work at once and survive New Game.
 
@@ -2149,6 +2150,12 @@ on HUDCanvas, `Keyboard Scale` on its `HUDMenuButtons`. Joystick transparency = 
 `JoystickBackground` (0.22) and `JoystickHandle` (0.45).
 
 **How to play** texts: the lists at the top of `ControlsHelpMenu`.
+
+**Portal** (`Prefabs/Portal.prefab`, primitives + `Materials/Portal_*`): the player walks in -> `SaveSystem.Save`, then
+**Target Scene** loads. The save carries class, level, gold and items over, so a portal is also a checkpoint; health is full
+again and the enemies are back, as after any scene load. Per scene: drag the prefab in, front (local -Z) to the camera, set
+Target Scene, tick that scene in Build Profiles. The pillars carve the NavMesh, no new bake needed. The player appears at
+the scene's Player position, not at the portal there. Continue in the main menu always opens the menu's Game Scene.
 
 ### 21.11 Next / todo and brainstorm
 - Ranged enemy: keeps its distance (`surround` off). Per attack "hits other enemies: yes / no": some shots pass through,
