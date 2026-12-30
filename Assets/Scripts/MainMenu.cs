@@ -102,7 +102,7 @@ public class MainMenu : MonoBehaviour
         AddButton("Settings", GameEvents.SettingsRequested);
         if (Application.platform != RuntimePlatform.WebGLPlayer) AddButton("Quit", Quit);   // a browser tab can't quit
 
-        MenuUI.Text(column, "Credits", "Art: KayKit by Kay Lousberg", 20, FontStyle.Normal, new Color(1f, 1f, 1f, 0.5f),
+        MenuUI.Text(column, "Credits", "v" + Application.version + "  -  Art: KayKit by Kay Lousberg", 20, FontStyle.Normal, new Color(1f, 1f, 1f, 0.5f),
                     TextAnchor.LowerCenter, new Vector2(0.06f, 0.02f), new Vector2(0.94f, 0.07f));
     }
 
