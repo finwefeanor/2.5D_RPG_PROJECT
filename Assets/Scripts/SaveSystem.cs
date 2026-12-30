@@ -2,8 +2,8 @@
 //  SaveSystem.cs  -  Assets/Scripts/
 //  Static, PlayerPrefs. Stores and restores; decides nothing.
 //
-//  Saved: class (asset name), chosen skill, level, XP, gold, owned items,
-//  equipped item per slot.
+//  Saved: scene, class (asset name), chosen skill, level, XP, gold, owned
+//  items, equipped item per slot.
 //  Load order matters: class -> level/XP -> gold/items, because
 //  equipping checks the class and the item's required level.
 //
@@ -12,9 +12,11 @@
 // ============================================================
 using System.Linq;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public static class SaveSystem
 {
+    private const string SceneKey = "SaveScene";
     private const string ClassKey = "SaveClass";
     private const string SkillKey = "SaveSkill";
     private const string LevelKey = "SaveLevel";
@@ -30,7 +32,11 @@ public static class SaveSystem
     public static string Summary() =>
         PlayerPrefs.GetString(ClassKey, "").Replace("Class_", "") + ", level " + PlayerPrefs.GetInt(LevelKey, 1);
 
-    public static void Save(PlayerRefs player)
+    // Where Continue goes. Empty for saves made before the scene was stored.
+    public static string SavedScene => PlayerPrefs.GetString(SceneKey, "");
+
+    // scene = where the game goes on (a portal: the scene behind it). Left out = the open scene.
+    public static void Save(PlayerRefs player, string scene = null)
     {
         if (player == null || player.Inventory == null || player.Equipment == null)
         {
@@ -38,6 +44,7 @@ public static class SaveSystem
             return;
         }
 
+        PlayerPrefs.SetString(SceneKey, string.IsNullOrEmpty(scene) ? SceneManager.GetActiveScene().name : scene);
         if (player.Class != null && player.Class.Definition != null)
         {
             PlayerPrefs.SetString(ClassKey, player.Class.Definition.name);
@@ -134,6 +141,7 @@ public static class SaveSystem
 
     public static void ClearSave()
     {
+        PlayerPrefs.DeleteKey(SceneKey);
         PlayerPrefs.DeleteKey(ClassKey);
         PlayerPrefs.DeleteKey(SkillKey);
         PlayerPrefs.DeleteKey(LevelKey);

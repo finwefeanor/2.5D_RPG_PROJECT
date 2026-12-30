@@ -41,9 +41,16 @@ public class EnemyBlock : MonoBehaviour
     public float openingTime = 0.5f;
 
     [Header("When it blocks")]
-    [Tooltip("Chance to raise the shield after each of its own swings, and after each hit it takes from the front.")]
+    [Tooltip("Chance to raise the shield after each of its own swings.")]
     [Range(0f, 1f)]
     public float chance = 0.5f;
+    [Tooltip("Chance to raise it right after a hit from the front. This is what catches the second hit of a " +
+             "fast combo. 0 = it never reacts to being hit.")]
+    [Range(0f, 1f)]
+    public float chanceWhenHit = 0.5f;
+    [Tooltip("Chance to raise it against an arrow or spell that flies at it. Rolled once per shot.")]
+    [Range(0f, 1f)]
+    public float chanceProjectile = 0.5f;
     [Tooltip("Seconds the shield stays up when nobody hits it.")]
     public float guardTime = 1.2f;
     [Tooltip("Seconds between two guards.")]
@@ -65,6 +72,8 @@ public class EnemyBlock : MonoBehaviour
     private static readonly int BlockHitHash = Animator.StringToHash("BlockHit");
 
     private const float WishTime = 1f;   // a wish to guard is forgotten after this long
+    private const float ReactTime = 0.45f;   // sees a shot this many seconds before it arrives
+    private const float ShotWidth = 0.4f;    // metres a shot may pass beside its body and still count
     private static int lastClip = -1;    // shared: a row of knights doesn't sound like one sample
 
     private Enemy enemy;
@@ -74,6 +83,7 @@ public class EnemyBlock : MonoBehaviour
     private float readyAt;        // cooldown over
     private float wishUntil;      // > Time.time = wants to guard as soon as it can
     private bool wishFromHit;     // then the distance doesn't matter (arrows, spells)
+    private int lastShot;         // Id of the newest shot it has decided about
 
     void Awake()
     {
@@ -83,7 +93,7 @@ public class EnemyBlock : MonoBehaviour
     // --- Asked by Enemy ----------------------------------------------------
 
     // Every frame it is free to act. True = behind the shield: stand still and face the target.
-    public bool Tick(float distanceToTarget)
+    public bool Tick(float distanceToTarget, ICombatTarget target)
     {
         if (guarding)
         {
@@ -91,9 +101,40 @@ public class EnemyBlock : MonoBehaviour
             return guarding;
         }
 
-        if (Time.time < wishUntil && Time.time >= readyAt && (wishFromHit || distanceToTarget <= guardDistance))
-            Raise();
+        // Not out of a flinch: the arm couldn't follow, and an unseen shield would block.
+        if (Time.time < readyAt || !FootSync.IsFree(enemy.animator)) return false;
+
+        if (Time.time < wishUntil && (wishFromHit || distanceToTarget <= guardDistance)) Raise();
+        else if (ShotComing(target) && Random.value < chanceProjectile) Raise();
         return guarding;
+    }
+
+    // An arrow or spell of its target that will hit it from the front in a moment. Every shot
+    // counts once, so the chance isn't rolled again each frame.
+    private bool ShotComing(ICombatTarget target)
+    {
+        bool coming = false;
+        int newest = lastShot;
+        foreach (ArrowProjectile shot in ArrowProjectile.InFlight)
+        {
+            if (shot.Id <= lastShot || !ReferenceEquals(shot.Shooter, target)) continue;
+
+            Vector3 way = transform.position - shot.transform.position;
+            way.y = 0f;
+            Vector3 velocity = shot.Velocity;
+            velocity.y = 0f;
+            float speed = velocity.magnitude;
+            if (speed < 0.1f) continue;
+
+            float ahead = Vector3.Dot(way, velocity / speed);
+            if (ahead <= 0f || ahead - enemy.BodyRadius > speed * ReactTime) continue;   // passed / still far away
+            newest = Mathf.Max(newest, shot.Id);
+
+            float beside = Mathf.Sqrt(Mathf.Max(0f, way.sqrMagnitude - ahead * ahead));
+            if (beside <= enemy.BodyRadius + ShotWidth && InFront(target)) coming = true;
+        }
+        lastShot = newest;
+        return coming;
     }
 
     // Does the shield catch this hit?
@@ -128,11 +169,11 @@ public class EnemyBlock : MonoBehaviour
     }
 
     // A swing ended / a hit got through: maybe the shield comes up next.
-    public void OnSwingEnded() => Wish(false);
+    public void OnSwingEnded() => Wish(false, chance);
 
     public void OnHitTaken(ICombatTarget attacker)
     {
-        if (InFront(attacker)) Wish(true);
+        if (InFront(attacker)) Wish(true, chanceWhenHit);
     }
 
     // Stunned, frozen, shoved, dead: the shield is down, whatever it was doing.
@@ -144,9 +185,9 @@ public class EnemyBlock : MonoBehaviour
 
     // -----------------------------------------------------------------------
 
-    private void Wish(bool fromHit)
+    private void Wish(bool fromHit, float odds)
     {
-        if (guarding || Time.time < readyAt || Random.value >= chance) return;
+        if (guarding || Time.time < readyAt || Random.value >= odds) return;
         wishUntil = Time.time + WishTime;
         wishFromHit = fromHit;
     }

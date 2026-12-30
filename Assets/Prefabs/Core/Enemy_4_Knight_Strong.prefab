@@ -45,6 +45,14 @@ PrefabInstance:
       value: 1.6
       objectReference: {fileID: 0}
     - target: {fileID: 2110713012232207999, guid: ae95f628f092d9a7a453edbb9a2c6f10, type: 3}
+      propertyPath: chanceWhenHit
+      value: 0.7
+      objectReference: {fileID: 0}
+    - target: {fileID: 2110713012232207999, guid: ae95f628f092d9a7a453edbb9a2c6f10, type: 3}
+      propertyPath: chanceProjectile
+      value: 0.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 2110713012232207999, guid: ae95f628f092d9a7a453edbb9a2c6f10, type: 3}
       propertyPath: chance
       value: 0.7
       objectReference: {fileID: 0}

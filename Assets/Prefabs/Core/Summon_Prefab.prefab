@@ -509,9 +509,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Summon
   followDistance: 3
   followRadius: 1.8
-  moveSpeed: 2
-  turnSpeed: 180
-  walkAnimSpeed: 0.7
+  moveSpeed: 3
+  turnSpeed: 300
+  walkAnimSpeed: 3.3
   awakenTimeout: 4
   aggroRange: 8
   leashRange: 12
@@ -521,7 +521,7 @@ MonoBehaviour:
     m_Bits: 128
   attackRange: 0.4
   attackIndex: 1
-  attackRecovery: 0.4
+  attackRecovery: 0.7
   attackAngle: 60
   hitAngle: 120
   dodgeMargin: 0.5

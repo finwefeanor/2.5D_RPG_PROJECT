@@ -237,6 +237,10 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
     private const float SwingStartTimeout = 0.5f;   // safety net if the attack state never starts
     private const float WalkClipSpeed = 1.1f;       // Walking_B, for enemies with moveClipSpeed 0
+    private float contactTime;                      // Time.time of this swing's hit frame, infinity before it
+    private const float WalkOnAfterHit = 0.25f;     // a swing may end in a walk this long after its hit frame ...
+    private const float WalkOnFrom = 0.6f;          // ... and not before this share of the clip
+    private const float WalkOnBlend = 0.25f;        // seconds
     private bool isDead = false;
     public bool IsDead => isDead;        // summons skip corpses (collider lives 2.5 s)
     public float BodyRadius => bodyRadius;   // the player's leap lands this far from the centre
@@ -346,7 +350,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         }
 
         // Behind the shield: no walking, no swing, it only turns with the target.
-        if (block != null && block.Tick(EdgeDistanceToTarget()))
+        if (block != null && block.Tick(EdgeDistanceToTarget(), target))
         {
             if (animator != null) animator.ResetTrigger(AttackHash);
             StopMoving();
@@ -369,13 +373,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         animator.SetFloat(CombatIdleHash, alert ? 1f : 0f, alert ? 0.05f : 0.4f, Time.deltaTime);
     }
 
-    // Real speed along the facing direction. Sideways drift (turning, being pushed by
-    // another agent) and moving backwards don't count as walking.
-    private float ForwardSpeed()
-    {
-        if (navMeshAgent == null || !navMeshAgent.enabled) return 0f;
-        return Mathf.Max(0f, Vector3.Dot(navMeshAgent.velocity, transform.forward));
-    }
+    private float ForwardSpeed() => FootSync.ForwardSpeed(navMeshAgent);
 
     // ---------------------------------------------------------------------
     // Player death: stop attacking the corpse
@@ -536,7 +534,24 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         navMeshAgent.speed = moveSpeed * attackMoveFactor * facing;
 
         // Not before the attack state runs: isMoving would pull the Animator into the walk first.
-        SetMoving(isAttacking && ForwardSpeed() > 0.15f);
+        bool walks = isAttacking && ForwardSpeed() > 0.15f;
+        SetMoving(walks);
+        if (walks) WalkOn();
+    }
+
+    // The hit is done and the target has walked off: the swing blends into the walk instead of
+    // finishing on the spot. The walk starts at the step the legs layer is showing, so the feet
+    // go on where they are. (A clip's recovery drags the feet: Melee_1H_Attack_Stab for 0.9 s.)
+    private void WalkOn()
+    {
+        if (legsLayer < 0 || animator.GetLayerWeight(legsLayer) < 0.99f || animator.IsInTransition(0)) return;
+
+        AnimatorStateInfo swing = animator.GetCurrentAnimatorStateInfo(0);
+        if (Time.time < contactTime + WalkOnAfterHit || swing.normalizedTime < WalkOnFrom) return;
+
+        AnimatorStateInfo legs = animator.GetCurrentAnimatorStateInfo(legsLayer);   // same state name on both layers
+        animator.CrossFade(legs.shortNameHash, WalkOnBlend / Mathf.Max(0.1f, swing.length), 0,
+                           Mathf.Repeat(legs.normalizedTime, 1f));
     }
 
     // Same idea as the player (PlayerController): the upper body plays the swing, the legs walk
@@ -568,8 +583,10 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
             clipSpeed = WalkClipSpeed * Mathf.Max(0.01f, transform.lossyScale.y);   // a bigger body takes bigger steps
         }
 
-        float speed = ForwardSpeed() / clipSpeed;
-        animator.SetFloat(MoveAnimSpeedHash, Mathf.Clamp(speed, 0.5f, 2.5f));
+        // During a swing the legs layer shows the whole step; otherwise it may still blend in.
+        float speed = Swinging ? Mathf.Clamp(ForwardSpeed() / clipSpeed, 0.5f, 2.5f)
+                               : FootSync.Playback(animator, ForwardSpeed(), clipSpeed, 0.5f, 2.5f);
+        animator.SetFloat(MoveAnimSpeedHash, speed);
     }
 
     private void TickChase()
@@ -597,14 +614,8 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
         WalkTo(goal, stop, turnSpeed);
 
-        // Turning: slow down until the body faces the path, so it doesn't drift sideways
-        // with the walk clip playing forward. 1 = facing the path, 0.3 = facing away.
-        Vector3 wanted = navMeshAgent.desiredVelocity;
-        wanted.y = 0f;
-        float facing = wanted.sqrMagnitude > 0.01f
-            ? Mathf.Clamp(Vector3.Dot(transform.forward, wanted.normalized), 0.3f, 1f)
-            : 1f;
-        navMeshAgent.speed = moveSpeed * facing;
+        // Only as fast as the legs show: slower while turning and while the walk blends in.
+        navMeshAgent.speed = FootSync.Speed(animator, navMeshAgent, moveSpeed);
 
         // Walk animation only while the body really moves (not when blocked by another agent).
         SetMoving(ForwardSpeed() > 0.15f);
@@ -659,6 +670,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     {
         isAttacking = true;
         swingPendingUntil = 0f;
+        contactTime = float.PositiveInfinity;
     }
 
     public void OnAttackAnimationEnd()
@@ -675,6 +687,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     /// <summary>Contact frame (frame 8 on Melee_1H_Attack_Slice_Horizontal).</summary>
     public void DealAttackDamage()
     {
+        contactTime = Time.time;
         if (isDead || IsStunned || target == null || !target.IsAlive) return;
 
         // Target stepped back out of the swing - a real miss.

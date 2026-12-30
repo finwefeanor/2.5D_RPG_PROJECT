@@ -195,7 +195,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 26f679457c93b0f4984c5da3d9703cc2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 500
+  maxHealth: 90
   attackDamage: 2
   attackRange: 0.4
   attackIndex: 0
@@ -209,18 +209,18 @@ MonoBehaviour:
   dodgeMargin: 0.5
   turnSpeed: 360
   attackAnimSpeed: 1
-  detectRange: 3.5
+  detectRange: 6
   moveSpeed: 3
-  moveClipSpeed: 0
+  moveClipSpeed: 3.3
   playerLayer:
     serializedVersion: 2
     m_Bits: 576
   retargetInterval: 0.3
-  loseTargetMargin: 2
-  aggroChaseRange: 12
-  aggroMemory: 4
-  goldReward: 5
-  xpReward: 10
+  loseTargetMargin: 6
+  aggroChaseRange: 16
+  aggroMemory: 6
+  goldReward: 8
+  xpReward: 15
   goldPickupPrefab: {fileID: 5936751999796041709, guid: af18841a7bbe8534895cbf5fca60f1a0, type: 3}
   animator: {fileID: 6890284235173722031}
   enemyGetHitSound: {fileID: 5534839771477710333}
@@ -1482,7 +1482,7 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: 0947bbd647ecfde46803655f0dc26404, type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 9100000, guid: 41febb999a89bc64dbaa0c7d5448b813, type: 2}
+      objectReference: {fileID: 22100000, guid: acc2c2e1d2144ab69482ceab500942d1, type: 2}
     - target: {fileID: 5866666021909216657, guid: 0947bbd647ecfde46803655f0dc26404, type: 3}
       propertyPath: m_WarningMessage
       value: "\nBinding warning: Some generic clip(s) animate transforms that are

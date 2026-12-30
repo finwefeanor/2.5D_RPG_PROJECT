@@ -280,6 +280,8 @@ MonoBehaviour:
   opening: 1
   openingTime: 0.5
   chance: 0.5
+  chanceWhenHit: 0.5
+  chanceProjectile: 0.5
   guardTime: 1.2
   cooldown: 4
   guardDistance: 2

@@ -21,6 +21,14 @@ PrefabInstance:
       value: 270
       objectReference: {fileID: 0}
     - target: {fileID: 2110713012232207241, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: moveClipSpeed
+      value: 2.1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6890284235173722031, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: 41febb999a89bc64dbaa0c7d5448b813, type: 2}
+    - target: {fileID: 2110713012232207241, guid: 59c767ce1c031ac4888996f1c57c16cb, type: 3}
       propertyPath: maxHealth
       value: 150
       objectReference: {fileID: 0}

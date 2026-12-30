@@ -44,7 +44,7 @@ public class Portal : MonoBehaviour
         }
 
         isLoading = true;   // the player has more than one collider
-        SaveSystem.Save(GameManager.Instance != null ? GameManager.Instance.Player : null);
+        SaveSystem.Save(GameManager.Instance != null ? GameManager.Instance.Player : null, targetScene);
         SceneManager.LoadScene(targetScene);
     }
 }

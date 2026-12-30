@@ -23,10 +23,10 @@ public class Summon : MonoBehaviour, ICombatAnimationReceiver, ICombatTarget
 
     public float turnSpeed = 360f;
 
-    [Tooltip("Metres per second the walk clip's feet cover at playback speed 1. Measured from " +
-             "Skeletons_Walking: ~0.7. The walk plays faster / slower so the feet match the " +
-             "agent's real speed. Another walk clip = another value.")]
-    public float walkAnimSpeed = 0.7f;
+    [Tooltip("Metres per second the move clip's feet cover at playback speed 1. Running_A: ~3.3, " +
+             "Skeletons_Walking: ~0.7 (it limps, so it slides at any speed). The clip plays faster / " +
+             "slower so the feet match the agent's real speed. Another clip = another value.")]
+    public float walkAnimSpeed = 3.3f;
 
     [Header("Awaken")]
     [Tooltip("Safety net only. The AI waits for the rise clip to end (SummonAwakenState). If the " +
@@ -331,7 +331,9 @@ public class Summon : MonoBehaviour, ICombatAnimationReceiver, ICombatTarget
             lastDestination = destination;
             hasDestination = true;
         }
-        SetMoving(true);
+        // Only as fast as the legs show, like Enemy: slower while turning and while the run blends in.
+        agent.speed = FootSync.Speed(animator, agent, moveSpeed);
+        SetMoving(FootSync.ForwardSpeed(agent) > 0.15f);
     }
 
     private void StopMoving()
@@ -359,8 +361,8 @@ public class Summon : MonoBehaviour, ICombatAnimationReceiver, ICombatTarget
     {
         if (animator == null || agent == null || !agent.enabled) return;
 
-        float speed = agent.velocity.magnitude / Mathf.Max(walkAnimSpeed, 0.01f);
-        animator.SetFloat(WalkSpeedHash, Mathf.Clamp(speed, 0.5f, 3f));
+        animator.SetFloat(WalkSpeedHash,
+                          FootSync.Playback(animator, FootSync.ForwardSpeed(agent), walkAnimSpeed, 0.5f, 3f));
     }
 
     // Called by SummonAwakenState when the rise clip's state is left (normally into Idle;

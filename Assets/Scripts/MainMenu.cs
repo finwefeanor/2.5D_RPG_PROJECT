@@ -19,7 +19,7 @@ public class MainMenu : MonoBehaviour
 {
     public const string SceneName = "MainMenu";   // PauseMenu goes back to it
 
-    [Tooltip("Scene that Continue / New Game loads. It must be in the build (File -> Build Profiles).")]
+    [Tooltip("Scene that New Game loads. Continue goes to the scene of the save. It must be in the build (File -> Build Profiles).")]
     [SerializeField] private string gameScene = "Scene_Level1";
 
     [SerializeField] private string title = "2.5D ARPG";
@@ -40,7 +40,12 @@ public class MainMenu : MonoBehaviour
 
     // -----------------------------------------------------------
 
-    private void Continue() => LoadGame();
+    // Back to the scene of the save; the Game Scene if it is not in this build (any more).
+    private void Continue()
+    {
+        string saved = SaveSystem.SavedScene;
+        LoadGame(saved != "" && Application.CanStreamedLevelBeLoaded(saved) ? saved : gameScene);
+    }
 
     private void NewGame()
     {
@@ -51,18 +56,18 @@ public class MainMenu : MonoBehaviour
         //    return;
         //}
         SaveSystem.ClearSave();
-        LoadGame();
+        LoadGame(gameScene);
     }
 
-    private void LoadGame()
+    private void LoadGame(string scene)
     {
-        if (!Application.CanStreamedLevelBeLoaded(gameScene))
+        if (!Application.CanStreamedLevelBeLoaded(scene))
         {
-            Debug.LogError($"MainMenu: scene '{gameScene}' is not in the build. Add it in File -> Build Profiles, " +
+            Debug.LogError($"MainMenu: scene '{scene}' is not in the build. Add it in File -> Build Profiles, " +
                            "or change Game Scene on the MainMenu prefab.", this);
             return;
         }
-        SceneManager.LoadScene(gameScene);
+        SceneManager.LoadScene(scene);
     }
 
     private void Quit()

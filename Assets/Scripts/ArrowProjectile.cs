@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -24,6 +25,13 @@ public class ArrowProjectile : MonoBehaviour
             "Set their Simulation Space to World so the flames trail behind in flight.")]
     [SerializeField] private ParticleSystem[] particles;
 
+    // In the air right now. EnemyBlock looks here for one that comes at it.
+    public static readonly List<ArrowProjectile> InFlight = new List<ArrowProjectile>();
+    public Vector3 Velocity => rb.linearVelocity;
+    public int Id { get; private set; }      // counts up, later shots have a higher one
+    public ICombatTarget Shooter => owner != null ? owner.CombatSelf : null;
+    private static int lastId;
+
     private float despawnTime;   // out-of-range time, set in Launch
 
     private Rigidbody rb;
@@ -37,7 +45,11 @@ public class ArrowProjectile : MonoBehaviour
         rb = GetComponent<Rigidbody>();
         rb.useGravity = false;
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        Id = ++lastId;
     }
+
+    void OnEnable() => InFlight.Add(this);
+    void OnDisable() => InFlight.Remove(this);
 
     void Update()
     {

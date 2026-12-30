@@ -712,11 +712,12 @@ event calls `PlayerAttack.DealAttackDamage`, whose Summon branch calls
   - Health (`maxHealth` 15), flinch limited by `flinchImmunity`, hurt / death clips through
     `RandomSound`. At 0 HP, or when `summonLifetime` runs out, or pushed out by the cap ->
     `Despawn()`: death clip, collider + agent off, removed after `despawnDelay`.
-  - **Walk speed matches the feet**: Animator float `WalkSpeed` (multiplier on Skeletons_Walking) =
-    agent velocity / `walkAnimSpeed` (0.7 m/s, measured from the clip), clamped 0.5-3.
+  - **Walk speed matches the feet**: Animator float `WalkSpeed` (multiplier on Running_A) =
+    agent velocity / `walkAnimSpeed` (3.3 m/s, measured from the clip), clamped 0.5-3, plus `FootSync` (8.2).
+    Skeletons_Walking limps: its planted foot moves 0.2-1.1 m/s, so it slides at any constant speed.
   - Capsule + agent radius 0.5. `SandStamper` radius 0.25, strength 0.8 (lighter trail, 19).
-- **`SummonAnimationController`**: Skeletons_Awaken_Floor (default) -> Idle_B, Skeletons_Walking
-  (loops, `WalkSpeed`), Slice_Horizontal / Stab (both with `EnemyAttackState`), Hit_A, Death_A.
+- **`SummonAnimationController`**: Skeletons_Awaken_Floor (default) -> Idle_B, Move (Running_A,
+  loops, `WalkSpeed`), Slice_Horizontal / Stab (both with `EnemyAttackState`), Hit_A, Death_A.
 - **Layer `Summon` (9)**: the player walks through own summons (Summon / Player off in the collision
   matrix), fireballs and arrows pass through them (projectile Rigidbody `Exclude Layers` = Summon),
   enemies find them through `playerLayer` (8.2).
@@ -864,7 +865,13 @@ otherwise                             -> TickChase()
   destroys itself after 2.5 s.
 - **Move clip speed**: with `moveClipSpeed` > 0 the move state plays at `ForwardSpeed()` /
   `moveClipSpeed` (Animator float `MoveAnimSpeed`, clamped 0.5-2.5), so the feet match the ground.
-  0 = off (the normal skeleton walks Walking_B at speed 1 while moving 3 m/s - it slides 2.7x, see 16).
+  0 = off, the clip always plays at speed 1 (then the feet slide).
+- **Feet and speed** (`FootSync`, enemies and summons): the agent is never faster than the legs show. While idle blends
+  into the run (0.25 s) the speed grows with the blend, in a flinch the body stands. Controllers need the state tags
+  **Move** (walk / run state, base layer) and **Flinch** (Hit_A); without Move the enemy only creeps at 0.35 m/s.
+- **Swing into walk** (`Enemy.WalkOn`): when the target has walked off and the hit is done, the rest of the swing blends
+  into the walk, at the same step the legs layer shows. The stab now also leaves its clip at 68 %: from there on
+  Melee_1H_Attack_Stab drags the planted foot back over the floor.
 - **Player death**: listens to `GameEvents.OnPlayerDied` and stops attacking the corpse.
 
 The ground needs a `NavMeshSurface` (AI Navigation package). **Re-bake** it after moving obstacles.
@@ -889,6 +896,7 @@ The ground needs a `NavMeshSurface` (AI Navigation package). **Re-bake** it afte
 | `attackAnimSpeed` | Attack clip playback speed (events stay on the right frame - normalized time) |
 | `playerLayer` | What it can attack: **Player + Summon** |
 | `retargetInterval`, `loseTargetMargin` | How often an idle enemy searches; how far beyond `detectRange` a target is dropped |
+| `aggroChaseRange`, `aggroMemory` | After a hit it follows the attacker up to this far, for this many seconds |
 | `goldReward`, `goldPickupPrefab` | Loot |
 
 ### 8.4 `EnemyHealthBar`
@@ -900,14 +908,14 @@ event, not `GameEvents`) and billboards toward the camera in `LateUpdate`.
 
 | Prefab | Base | Move clip | HP | Move speed | Attack | Notes |
 |---|---|---|---|---|---|---|
-| `Enemy_0_with_sword` | - | Walking_B (speed 1) | 500 (prefab, testing value) | 3 | Slice, dmg 2, recovery 0.4 | detectRange 3.5, gold 5 |
-| `Enemy_0_with_sword_Boss_Variant` | variant | Walking_B | 150 | 2.6 | recovery 0.7, dmg 4, hitAngle 270 | scale 2, neverFlinch, knockbackResist 0.8 |
+| `Enemy_0_with_sword` | - | **Running_A** (`moveClipSpeed` 3.3) | 90 | 3 | Slice, dmg 2, recovery 0.4 | detectRange 6, gives up at 12, chases an attacker up to 16; gold 8, XP 15 |
+| `Enemy_0_with_sword_Boss_Variant` | variant | Walking_B (`moveClipSpeed` 2.1) | 150 | 2.6 | recovery 0.7, dmg 4, hitAngle 270 | scale 2, neverFlinch, knockbackResist 0.8 |
 | `Enemy_1_Runner` | variant | **Running_A** (`moveClipSpeed` 3.3) | 20 | 4.2 | `attackAnimSpeed` 1.3, recovery 0.15 | detectRange 7, flinchImmunity 0.8, gold 8 |
 | `Enemy_2_Zombie` | variant | **Zombie_Walk** (`moveClipSpeed` 0.7) | 60 | 0.9 | Zombie_Attack (double claw), dmg 3, recovery 0.9 | no sword, no cloak, turnSpeed 200, detectRange 5, gold 6 |
 | `Enemy_3_Knight` | own prefab | **Running_A** (`moveClipSpeed` 3.4) | 120 | 3.4 | 4 attacks (list), dmg 4, recovery 0.6 | Blocks with the shield (21.9). detectRange 7, flinchImmunity 2, knockbackResist 0.3, gold 15, XP 25 |
 | `Enemy_4_Knight_Strong` | variant of the Knight | Running_A | 220 | 3.1 | dmg 6 | scale 1.25, blocks everything from the front, staggers 1.6 s after it (21.9), gold 30, XP 60 |
 
-The runner is a Prefab Variant (inherits every fix to the base) whose Animator uses
+The base skeleton and the runner share the same run. The runner is a Prefab Variant (inherits every fix to the base) whose Animator uses
 **`EnemyRunnerAnimationController`** - an *Animator Override Controller* of EnemyAnimationController
 that swaps only Walking_B -> Running_A. States, parameters and `EnemyAttackState` stay shared.
 `moveSpeed` 4.2 is just under the slowest class (Barbarian 4.6), so the player can still outrun it.
@@ -1065,13 +1073,14 @@ Builder -> Build Inventory + Shop Grid`** (13); its refs live in `InventoryGridR
 
 | Key | Value |
 |---|---|
+| `SaveScene` | scene name, where Continue goes. A portal saves the scene behind it |
 | `SaveClass` | class asset name (`Class_Barbarian`) |
 | `SaveLevel`, `SaveXp` | int, int (XP inside the level) |
 | `SaveGold` | int |
 | `SaveOwnedItems` | comma-separated `itemName`s |
 | `SaveEquipped_<Slot>` | `itemName` or empty, one per slot |
 
-- **Save**: the pause menu's Save button (`SaveSystem.Save(PlayerRefs)`). No auto-save yet.
+- **Save**: the pause menu's Save button (`SaveSystem.Save(PlayerRefs)`). Portals save too (21.10).
 - **Load**: `InventoryManager.Start` -> `SaveSystem.Load(PlayerRefs, ItemDatabase)`. Order: **class ->
   level / XP -> gold / items**, because equipping checks the class and `requiredLevel`.
 - A save with a class skips the class picker (`SaveSystem.HasProgress`, `ClassSelectMenu.OpensOnStart`).
@@ -1448,14 +1457,13 @@ Claude reviews by cloning the branch - it never pushes to the repo.
 - The class is not saved; the picker appears on every start.
 - A dying enemy keeps its collider for 2.5 s, so bolts stop on corpses (fixed in the VFX step).
 - **Foot sliding**: fixed for the player (real-velocity `MoveSpeed`, per-row blend tree speeds,
-  legs layer - 5.3 / 7.2), the runner (`moveClipSpeed`), summons (`walkAnimSpeed`) and all enemies during a swing (8.2). **Still open: the
-  base enemy** walks Walking_B at speed 1 while moving 3 m/s (slides 2.7x). Options: `moveClipSpeed`
-  1.1 (fast tiny steps), Running_A at ~3 m/s, or a slower `moveSpeed` (17.1).
+  legs layer - 5.3 / 7.2), the runner (`moveClipSpeed`), summons (`walkAnimSpeed`) and all enemies during a swing (8.2). The base
+  skeleton runs (Running_A) since the walk clip can't go 3 m/s, and `FootSync` covers starting, turning and flinching (8.2).
 - `PlayerController` sets the legs layer weight by **index 1**. Adding a layer above
   `LegsWhileAttacking` breaks it silently (cache `GetLayerIndex("LegsWhileAttacking")` when the
   animator is bound if layers are ever added).
 - `Ranged_Magic_Summon.cooldown` is 0 for testing; base `Enemy_0_with_sword` has 500 HP (testing).
-- **Sand test island** (19.2): `Ground (1)`, a flat copy of `Ground`, still lies under `SandGround`.
+- **Sand test island** (19.2): `Ground (1)`, a flat copy of `Ground`, lies under `SandGround`, switched off - can be deleted.
   Its NavMesh asset was deleted (two NavMeshSurfaces collecting *All* baked two overlapping NavMeshes
   over the main area too - enemies chased badly until one was removed). Delete the `Ground (1)` object
   and re-bake `Ground`'s surface when the island is worked on again.
@@ -1507,8 +1515,7 @@ Gameplay
 - [x] Leap distance scaling through progression: `Skill_Leap_2` (9 m, x2.2) at level 3 (20.3).
 - [ ] Game-view indicators (leap reach / target), sword trails.
 - [ ] Per-class hurt voices (`hurtClips` on `CharacterClassDefinition`) once there are recordings.
-- [ ] Base enemy walk: slow skeleton (`moveSpeed` ~1.6 + `moveClipSpeed` 1.1), Running_A, or a
-      walk/run blend (16).
+- [x] Base enemy feet: Running_A + `FootSync` (8.2).
 - [ ] Re-check `cancelFrom` vs `moveCancelFrom` when balancing (12).
 - [x] Player foot sliding (5.3, 7.2). `attackMovement` = `Free` (7.8). Dodge / evade: not needed now.
 
@@ -1563,6 +1570,7 @@ Progression / later (20.6)
 | `EnemyVariantBuilder` | editor | RPG Scene Builder -> Build Zombie Variant + Enemy Colours |
 | `EquipmentManager` | Player | Equipped items, current attack, class restrictions |
 | `GameEvents` | static | Global event hub |
+| `FootSync` | static | Agent speed and clip speed that fit the legs (enemies, summons) |
 | `GameSettings` | static | The options (touch controls, graphics, volume): stores, applies at start |
 | `GameManager` | GameManager | Singleton; holds `Player` (`PlayerRefs`) |
 | `GoldPickup` | CubeCollectible | Spinning gold, adds gold on touch |
@@ -1669,8 +1677,10 @@ the player capsule and the NavMesh bake follow them. The normal floor stays a fl
    the WHOLE scene, the NavMeshes overlap and agents path badly everywhere. One surface (on `Ground`)
    covers every area, or use Collect Objects = Children / Volume per area.
 
-**Current test island** (`newTestingScene`): `SandGround` 150 x 150 m at X -186 with copies of
-enemies and a merchant. `Ground (1)` under it is to be deleted (16).
+**Current test island** (`newTestingScene`): `SandGround` 150 x 150 m with copies of enemies and a merchant. It has its
+own `NavMeshSurface` (Collect Objects = Current Object Hierarchy, Build Height Mesh on), so agents stand on the dunes. Before, only the
+flat `Ground (1)` below was baked and every enemy sank to it, however high it was placed. The NavMeshes of grass and sand
+are not connected: an enemy stays on its own side.
 
 ### 19.3 How the trails work
 
@@ -2090,8 +2100,16 @@ The coat covers meshes with one material (all KayKit characters); on a mesh with
 
 ### 21.9 Knight: block, stagger, sword attacks; surround spots
 
-**Block** (`EnemyBlock`, optional component next to `Enemy`). After its own swing, or after a hit from the front, the
-enemy may raise the shield (`chance`, `cooldown`) for `guardTime` seconds. It stands and turns slowly (`turnSpeed`).
+**Block** (`EnemyBlock`, optional component next to `Enemy`). It may raise the shield for `guardTime` seconds, at most
+once per `cooldown`:
+
+| When | Chance |
+|---|---|
+| after its own swing | `chance` |
+| right after a hit from the front - this catches the 2nd hit of a fast combo | `chanceWhenHit` (0 = never) |
+| an arrow / spell of its target flies at it, 0.45 s before it arrives | `chanceProjectile`, once per shot |
+
+Never in the middle of a flinch: first the arm, then the block. It stands and turns slowly (`turnSpeed`).
 A hit from the front is caught: `damageReduction` 1 = nothing gets through, no stun, no freeze, less push. Then comes the
 opening:
 
@@ -2108,7 +2126,8 @@ player's ability. A **stagger** is the enemy's own price for blocking; `Enemy.Op
 - The Animator needs `Guard`, `BlockHit`, `Staggered` and the five block / stagger states (KnightAnimationController).
 - A blocked hit shows "Block" or the smaller damage in `blockColor`, and plays Shield_Block_01-03 instead of the
   weapon's hit sound (`Enemy.TakeDamage` returns false).
-- Weak = `Enemy_3_Knight` (0.5, flinch 0.5 s), strong = `Enemy_4_Knight_Strong` (1, stagger 1.6 s).
+- Weak = `Enemy_3_Knight` (0.5, flinch 0.5 s; all three chances 0.5), strong = `Enemy_4_Knight_Strong` (1, stagger 1.6 s;
+  0.7 / 0.7 / 0.8).
 
 **Attack list** (`Enemy.attackMoves`): index, weight, damage factor, own hit arc. One at random per swing, never the same
 twice in a row. Empty = `attackIndex` as before. The Knight uses all four.
@@ -2123,7 +2142,7 @@ enemies: `surround` off.
 **Main menu**: `Assets/Scenes/MainMenu.unity` holds only `MainMenu.prefab` (camera, EventSystem, music, `MainMenu`,
 `SettingsMenu`, `ControlsHelpMenu`). Fields on the prefab: **Game Scene** (must be in File -> Build Profiles), **Title**,
 **Background** (`Art/UI/MainMenu_Background.jpg`, rendered from the KayKit models, CC0). Continue shows only with a save.
-New Game with a save needs a second click, which deletes it (no text says so, on purpose). The class picker still opens in the game scene.
+New Game deletes the save at once, without asking (on purpose). The class picker still opens in the game scene.
 
 **Settings** (`GameSettings` = values, `SettingsMenu` = screen). They work at once and survive New Game.
 
@@ -2155,7 +2174,11 @@ on HUDCanvas, `Keyboard Scale` on its `HUDMenuButtons`. Joystick transparency = 
 **Target Scene** loads. The save carries class, level, gold and items over, so a portal is also a checkpoint; health is full
 again and the enemies are back, as after any scene load. Per scene: drag the prefab in, front (local -Z) to the camera, set
 Target Scene, tick that scene in Build Profiles. The pillars carve the NavMesh, no new bake needed. The player appears at
-the scene's Player position, not at the portal there. Continue in the main menu always opens the menu's Game Scene.
+the scene's Player position, not at the portal there. Continue in the main menu opens the
+scene of the save: the open scene for the pause menu, the target for a portal. Older saves: the menu's Game Scene.
+
+**Level 1** (`Scene_Level1`): 22 enemies in camps with gold behind them, easy near the start, knights and the boss at the far
+end, where the portal is. One round = about 370 gold (155 lies around, group `Gold`) and 440 XP.
 
 ### 21.11 Next / todo and brainstorm
 - Ranged enemy: keeps its distance (`surround` off). Per attack "hits other enemies: yes / no": some shots pass through,
@@ -2163,7 +2186,6 @@ the scene's Player position, not at the portal there. Continue in the main menu 
 - Decide `holdAttack` (21.4); the same for holding ATTACK on the phone.
 - Knight as a boss: fixed attack patterns, shield bash (Melee_Block_Attack).
 - Check the touch layout on real phones (small and long screens).
-- Summon feet and skeleton chase: foot sliding.
 - **Hero models** from KayKit Adventurers (Barbarian, Mage, Rogue) instead of the skeletons - undecided.
 - **Skeleton crossbow enemy**: aims, shoots, reloads (`Ranged_2H_Reload`) - the reload is the player's opening.
 - **Rogue melee attack** with short blades / daggers. Few weapon models now: may need another KayKit pack.
