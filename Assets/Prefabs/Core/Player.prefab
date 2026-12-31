@@ -32,6 +32,7 @@ GameObject:
   - component: {fileID: 4657553681325659647}
   - component: {fileID: 7302214958813046611}
   - component: {fileID: 7302214958813046612}
+  - component: {fileID: 742964862666474680}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -1189,3 +1190,18 @@ MonoBehaviour:
   maxTime: 6
   sidestepDistance: 1.2
   sidestepAngle: 55
+--- !u!114 &742964862666474680
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 102258945551000686}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dece46b1188d60a14c539d9f89ec4bba, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponSwitcher
+  lastWeaponKey: 120
+  sound: {fileID: 8300000, guid: e75d47a6ddcd8c13591110fb8d5d04bf, type: 3}
+  volume: 0.4

@@ -599,6 +599,7 @@ GameObject:
   - component: {fileID: 8028030253743509332}
   - component: {fileID: 2093358869990749928}
   - component: {fileID: 2093358869990749929}
+  - component: {fileID: 71897822928218682}
   m_Layer: 5
   m_Name: HUDCanvas
   m_TagString: Untagged
@@ -1497,3 +1498,20 @@ MonoBehaviour:
   barSize: 115
   barHeight: 105
   barGap: 30
+--- !u!114 &71897822928218682
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7150245477996285179}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2775b95e2a84e6b03e15b614b2ab23a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponBarUI
+  gap: 12
+  touchSize: 105
+  touchPlace: {x: -110, y: 80}
+  keyboardSize: 80
+  keyboardPlace: {x: -175, y: 105}

@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 1028817612403588685}
   - component: {fileID: 463848478278341379}
   - component: {fileID: 61172510636043435}
+  - component: {fileID: 245744642937256711}
   m_Layer: 0
   m_Name: Portal
   m_TagString: Untagged
@@ -2221,3 +2222,18 @@ MonoBehaviour:
   order: 100
   text: Go to the portal
   height: 4.2
+--- !u!114 &245744642937256711
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 144148643732407965}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f68c181eea2a9eda208d0fef0368f067, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MapIcon
+  color: {r: 0.45, g: 0.75, b: 1, a: 1}
+  size: 24
+  place: 1

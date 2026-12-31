@@ -16,6 +16,7 @@ GameObject:
   - component: {fileID: 5404406143711829978}
   - component: {fileID: 1272667879802200688}
   - component: {fileID: 1272667879802200701}
+  - component: {fileID: 1062114871132897142}
   m_Layer: 0
   m_Name: Merchant
   m_TagString: Untagged
@@ -381,3 +382,18 @@ MonoBehaviour:
   color: {r: 1, g: 0.85, b: 0.35, a: 1}
   fontSize: 5
   gap: 0.35
+--- !u!114 &1062114871132897142
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 351996720073605871}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f68c181eea2a9eda208d0fef0368f067, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MapIcon
+  color: {r: 0.45, g: 1, b: 0.45, a: 1}
+  size: 24
+  place: 1

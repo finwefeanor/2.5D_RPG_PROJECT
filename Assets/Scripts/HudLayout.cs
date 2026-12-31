@@ -33,6 +33,7 @@ public class HudLayout : MonoBehaviour
     private Slot skill;
     private Slot dash;
     private HUDMenuButtons menuButtons;
+    private WeaponBarUI weaponBar;
     private GameObject[] touchOnly;
 
     void OnEnable() => GameEvents.OnSettingsChanged += Apply;
@@ -44,6 +45,7 @@ public class HudLayout : MonoBehaviour
         skill = MakeSlot(GetComponentInChildren<SkillButtonUI>(true), "Right mouse");
         dash = MakeSlot(GetComponentInChildren<DashButtonUI>(true), "Space");
         menuButtons = GetComponent<HUDMenuButtons>();
+        weaponBar = GetComponent<WeaponBarUI>();
         touchOnly = new[]
         {
             ObjectOf(GetComponentInChildren<VirtualJoystick>(true)),
@@ -64,6 +66,7 @@ public class HudLayout : MonoBehaviour
         Place(skill, touch, -1);
         Place(dash, touch, 1);
         if (menuButtons != null) menuButtons.SetKeyboardLook(!touch);
+        if (weaponBar != null) weaponBar.SetKeyboardLook(!touch);
     }
 
     // side -1 = left of the middle, 1 = right of it.

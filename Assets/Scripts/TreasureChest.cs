@@ -97,6 +97,8 @@ public class TreasureChest : MonoBehaviour
         opened = true;
         UiSound.Play(openSound, volume);
         if (goal != null) goal.Complete();
+        MapIcon icon = GetComponent<MapIcon>();
+        if (icon != null) icon.enabled = false;   // nothing to find here any more
 
         ItemData item = PickItem(player);
         int coins = item != null ? gold : gold * 2;

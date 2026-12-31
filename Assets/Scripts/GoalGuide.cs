@@ -5,7 +5,9 @@
 //    - a gold arrow: at the edge of the screen towards the goal, or
 //      above it once it is in view, with the distance
 //    - short messages (GameEvents.Notice): "The chest is open"
-//  No goals in a scene = nothing is shown. Builds its own UI.
+//  Text and arrow are an option, off by default (GameSettings.GoalArrow);
+//  the messages always come. No goals in a scene = nothing is shown.
+//  Builds its own UI.
 // ============================================================
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,6 +23,7 @@ public class GoalGuide : MonoBehaviour
     // Free space to the edge of the screen for the arrow, canvas units (1920 x 1080):
     // the buttons and the goal text are there.
     private const float SideEdge = 110f;
+    private const float MapEdge = 310f;    // right side with the map under the small buttons
     private const float TopEdge = 190f;
     private const float BottomEdge = 210f;
 
@@ -32,11 +35,34 @@ public class GoalGuide : MonoBehaviour
     private Text notice;
     private float noticeUntil;
     private string shownGoal;
+    private bool on;
+    private float rightEdge;
 
     void Awake() => BuildUI();
 
-    void OnEnable() => GameEvents.OnNotice += ShowNotice;
-    void OnDisable() => GameEvents.OnNotice -= ShowNotice;
+    void OnEnable()
+    {
+        GameEvents.OnNotice += ShowNotice;
+        GameEvents.OnSettingsChanged += Apply;
+    }
+
+    void OnDisable()
+    {
+        GameEvents.OnNotice -= ShowNotice;
+        GameEvents.OnSettingsChanged -= Apply;
+    }
+
+    void Start() => Apply();
+
+    // Makes room for the map: with touch controls it is at the top, else on the right.
+    private void Apply()
+    {
+        on = GameSettings.GoalArrow;
+        bool mapOnTop = GameSettings.Map && GameSettings.TouchControls;
+        rightEdge = GameSettings.Map && !GameSettings.TouchControls ? MapEdge : SideEdge;
+        MenuUI.Anchor((RectTransform)goalBox.transform, new Vector2(mapOnTop ? 0.20f : 0.33f, 0.925f),
+                                                        new Vector2(mapOnTop ? 0.52f : 0.67f, 0.98f));
+    }
 
     private void ShowNotice(string message)
     {
@@ -55,7 +81,7 @@ public class GoalGuide : MonoBehaviour
         GoalMarker goal = GoalMarker.Current;
         PlayerRefs player = GameManager.Instance != null ? GameManager.Instance.Player : null;
         Camera cam = Camera.main;
-        bool shown = goal != null && player != null && cam != null;
+        bool shown = on && goal != null && player != null && cam != null;
         goalBox.SetActive(shown);
         if (!shown)
         {
@@ -81,7 +107,7 @@ public class GoalGuide : MonoBehaviour
 
         // The free area is not symmetrical: its own middle is where the arrow points from.
         Vector2 min = new Vector2(-size.x * 0.5f + SideEdge, -size.y * 0.5f + BottomEdge);
-        Vector2 max = new Vector2(size.x * 0.5f - SideEdge, size.y * 0.5f - TopEdge);
+        Vector2 max = new Vector2(size.x * 0.5f - rightEdge, size.y * 0.5f - TopEdge);
         bool inView = screen.z > 0f && at.x > min.x && at.x < max.x && at.y > min.y && at.y < max.y;
 
         float bob = Mathf.Sin(Time.unscaledTime * 4f) * 8f;
@@ -130,7 +156,7 @@ public class GoalGuide : MonoBehaviour
         arrow.sizeDelta = Vector2.zero;
 
         Image picture = MenuUI.Image(arrow, "Picture", MenuUI.Gold, centre, centre);
-        picture.sprite = ArrowSprite();
+        picture.sprite = UiShapes.Arrow;
         picture.raycastTarget = false;
         ((RectTransform)picture.transform).sizeDelta = new Vector2(64f, 64f);
 
@@ -140,29 +166,5 @@ public class GoalGuide : MonoBehaviour
         distanceText.gameObject.AddComponent<Shadow>();
         arrow.gameObject.SetActive(false);
         goalBox.SetActive(false);
-    }
-
-    // An arrowhead pointing up with a dark rim, drawn here so there is no picture to import.
-    private static Sprite ArrowSprite()
-    {
-        const int size = 64;
-        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-        var pixels = new Color32[size * size];
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float side = Mathf.Abs(x - 31.5f);
-                float edge = (58f - y) * 0.5f - side;                   // distance to the slanted sides
-                float notch = y - (6f + (27f - side) * 0.5f);           // the back is cut in like a >
-                float inside = Mathf.Min(edge, notch);
-                byte alpha = (byte)(Mathf.Clamp01(inside + 0.5f) * 255f);
-                byte light = (byte)(Mathf.Clamp01((inside - 2.5f) * 0.5f) * 215f + 40f);
-                pixels[y * size + x] = new Color32(light, light, light, alpha);
-            }
-        }
-        texture.SetPixels32(pixels);
-        texture.Apply();
-        return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
     }
 }

@@ -21,6 +21,10 @@ public static class GameEvents
     public static void DashPressed() => OnDashPressed?.Invoke();
     public static event Action<PlayerDash> OnDashChanged;           // charges used / refilled, for the HUD
     public static void DashChanged(PlayerDash d) => OnDashChanged?.Invoke(d);
+    public static event Action<WeaponSwitcher> OnWeaponsChanged;    // other weapons to choose from, or another one chosen
+    public static void WeaponsChanged(WeaponSwitcher w) => OnWeaponsChanged?.Invoke(w);
+    public static event Action<int> OnWeaponPressed;                // weapon button on the HUD, 0 = the first
+    public static void WeaponPressed(int index) => OnWeaponPressed?.Invoke(index);
     public static event Action OnPlayerTeleported;                  // blink: the camera snaps instead of gliding
     public static void PlayerTeleported() => OnPlayerTeleported?.Invoke();
     public static event Action OnSkillPressed;                      // SKILL button (HUD)

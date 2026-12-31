@@ -97,6 +97,9 @@ public class PlayerAttack : MonoBehaviour
     private int attackStatesActive = 0;
     public bool IsAttacking => attackStatesActive > 0;   // read by PlayerHealth (no flinch mid-swing)
 
+    // Read by WeaponSwitcher: the weapon in the hand stays until the running swing or shot is out.
+    public bool CanSwitchWeapon => !IsAttacking || abortedByDash || (contactDone && !chainPending);
+
     // The player as a combat target (PlayerHealth). Passed with every hit so the enemy knows
     // who to turn on (aggro) - for melee AND for projectiles fired by this player.
     public ICombatTarget CombatSelf { get; private set; }
@@ -414,7 +417,9 @@ public class PlayerAttack : MonoBehaviour
         {
             // Attack with a combo: the press may chain (QueueComboInput's rules).
             // Attack without one (crossbow): remember it for when the swing is over.
-            if (activeAttack != null && activeAttack.nextInCombo != null) return QueueComboInput();
+            // Another weapon since then: the combo is over, remember it for the new weapon.
+            bool sameWeapon = equipmentManager == null || equipmentManager.CurrentAttack == comboRoot;
+            if (sameWeapon && activeAttack != null && activeAttack.nextInCombo != null) return QueueComboInput();
             bufferedPressTime = Time.time;
             bufferedSkillTime = -1f;   // newest press wins
             return true;

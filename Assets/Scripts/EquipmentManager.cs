@@ -25,6 +25,9 @@ public class EquipmentManager : MonoBehaviour
 
     private PlayerClass _playerClass;
 
+    // The shield a two-handed weapon pushed out of the hand. Comes back with the next one-handed weapon.
+    private ItemData putAside;
+
     void Awake()
     {
         _playerClass = GetComponent<PlayerClass>();
@@ -91,7 +94,18 @@ public class EquipmentManager : MonoBehaviour
 
         // A two-handed weapon and a LeftHand item can't be worn together: the newer one wins
         // (the other stays owned).
-        if (item.twoHanded) _equipped.Remove(EquipSlot.LeftHand);
+        if (item.twoHanded)
+        {
+            if (IsSlotFilled(EquipSlot.LeftHand)) putAside = GetEquipped(EquipSlot.LeftHand);
+            _equipped.Remove(EquipSlot.LeftHand);
+        }
+        else if (item.slot == EquipSlot.RightHand || item.slot == EquipSlot.LeftHand)
+        {
+            if (item.slot == EquipSlot.RightHand && !IsSlotFilled(EquipSlot.LeftHand) && CanUse(putAside))
+                _equipped[EquipSlot.LeftHand] = putAside;
+            putAside = null;
+        }
+
         ItemData rightHand = GetEquipped(EquipSlot.RightHand);
         if (item.slot == EquipSlot.LeftHand && rightHand != null && rightHand.twoHanded)
             _equipped.Remove(EquipSlot.RightHand);

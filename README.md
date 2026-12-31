@@ -63,11 +63,14 @@ system works. Read sections 1-4 once; after that, use it as a reference.
 | E | Open / close shop (near the merchant) | `ShopKeeperInteraction` |
 | K | Open / close the skill screen (21.7) | `SkillMenu` |
 | F1 / F2 / F3 / F4 | Put row 1 / 2 / 3 / 4 of the skill screen on the skill button, without opening it | `SkillMenu.rowKeys` |
+| 1 - 6 | Switch to that weapon (21.12) | `WeaponSwitcher` |
+| X | Back to the last weapon | `WeaponSwitcher` |
 | Tab | Open / close inventory | `InventoryUIController` |
+| M | Map on / off | `MiniMap` |
 | Esc | Pause menu. Closes the how-to-play, settings or skill screen first when one is open | `PauseMenu` |
 | C | Re-open the class picker (editor + development builds only) | `ClassSelectMenu` |
 
-**Controls (touch)**: `VirtualJoystick` (move; tilt = speed), ATTACK, SKILL, DASH and USE buttons, plus
+**Controls (touch)**: `VirtualJoystick` (move; tilt = speed), ATTACK, SKILL, DASH and USE buttons, weapon circles, plus
 **II** (pause), **BAG** (inventory) and **SKILLS** in the top-right corner - all on `HUDCanvas`. Tapping an enemy
 walks to it and attacks (21.4). On by default on phones, off on a PC; Settings -> Touch controls changes it (21.10).
 
@@ -1107,10 +1110,11 @@ Builder -> Build Inventory + Shop Grid`** (13); its refs live in `InventoryGridR
 | `PlayerHealthBarCanvas` | `PlayerHealthUI`, `PlayerStatsHUD`, `PlayerUIRefs` | Health slider, class + gold text under it, death panel |
 | `ShopCanvas` | `ShopUIRefs` | Shop panel, inventory panel |
 | `PauseMenuCanvas` | `PauseMenu`, `PauseUIRefs` | Pause panel. The prefab has Continue / Save / New Game / Restart / Quit; `PauseMenu.AddButtons` adds How to play / Settings / Save + Main menu as copies and puts all in the order of `ButtonOrder` |
-| `HUDCanvas` | `VirtualJoystick`, `AttackButtonRelay`, `InteractButtonRelay`, `DashButtonUI`, `SkillButtonUI`, `HUDMenuButtons`, `HudLayout` | Touch controls, or the small keyboard look (21.10). `HUDMenuButtons` builds II (pause), BAG (inventory) and SKILLS top-right in code, using the ATTACK button's sprite |
+| `HUDCanvas` | `VirtualJoystick`, `AttackButtonRelay`, `InteractButtonRelay`, `DashButtonUI`, `SkillButtonUI`, `HUDMenuButtons`, `WeaponBarUI`, `HudLayout` | Touch controls, or the small keyboard look (21.10). `HUDMenuButtons` builds II (pause), BAG (inventory) and SKILLS top-right in code, using the ATTACK button's sprite |
 | (built in code) `ClassSelectCanvas` | `ClassSelectMenu` on GameManager | Class picker (sorting order 50) |
 | (built in code) `ControlsHelpCanvas` | `ControlsHelpMenu` on GameManager and MainMenu | How to play: "What is what" + "Controls" (sorting order 60). Columns side by side in landscape, stacked in portrait; text shrinks to fit |
-| (built in code) `GoalCanvas` | `GoalGuide` on GameManager | Goal text, gold arrow, short messages (sorting order -1, under the HUD), 21.11 |
+| (built in code) `GoalCanvas` | `GoalGuide` on GameManager | Short messages; goal text and gold arrow if the option is on (sorting order -1, under the HUD), 21.11 |
+| (built in code) `MapCanvas` | `MiniMap` on GameManager | Round see-through map (sorting order -1), 21.12 |
 | (built in code) `SettingsCanvas` | `SettingsMenu` on GameManager and MainMenu | Graphics, touch controls, volume (sorting order 60) |
 | (built in code) `MainMenuCanvas` | `MainMenu` on MainMenu | Picture, title, buttons |
 
@@ -1154,12 +1158,14 @@ Resume can't un-freeze the game under the picker.
 | `OnInteractPressed()` | `InteractButtonRelay` (UI button) | `ShopKeeperInteraction` |
 | `OnDashPressed()` / `OnSkillPressed()` | `DashButtonUI` / `SkillButtonUI` | `PlayerDash` / `PlayerAttack` |
 | `OnDashChanged(PlayerDash)` | `PlayerDash` | `DashButtonUI` |
+| `OnWeaponPressed(index)` | `WeaponBarUI` | `WeaponSwitcher` |
+| `OnWeaponsChanged(WeaponSwitcher)` | `WeaponSwitcher` | `WeaponBarUI` |
 | `OnSkillUsed(cooldown)` | `PlayerAttack` | `SkillButtonUI` |
 | `OnPausePressed()` | `HUDMenuButtons` (II) | `PauseMenu.TogglePause` |
 | `OnInventoryPressed()` | `HUDMenuButtons` (BAG) | `InventoryUIController.TogglePanel` |
 | `OnControlsHelpRequested()` | How to play button (pause menu, main menu) | `ControlsHelpMenu.Open` |
 | `OnSettingsRequested()` | Settings button (pause menu, main menu) | `SettingsMenu.Open` |
-| `OnSettingsChanged()` | `GameSettings` | `HudLayout` |
+| `OnSettingsChanged()` | `GameSettings` | `HudLayout`, `MiniMap`, `GoalGuide` |
 | `OnClassSelectClosed()` | `ClassSelectMenu.Close` | `ControlsHelpMenu` (first-start popup) |
 | `OnEnemyDamaged(EnemyDamageReport)` | `Enemy.TakeDamage` / `Enemy.Shove` | `CombatFeedback` (numbers, sparks, victim hit stop) |
 | `OnHitStop(Animator, seconds)` | `PlayerAttack` (melee hit) | `CombatFeedback` (freezes that Animator) |
@@ -1614,6 +1620,8 @@ Progression / later (20.6)
 | `ItemData` | asset | One item |
 | `ItemDatabase` | Player | Name -> item / class lookup for saves |
 | `MainMenu` | MainMenu | Main menu: continue, new game, how to play, settings, quit |
+| `MapIcon` | enemies, Merchant, Portal, TreasureChest | How this thing looks on the map |
+| `MiniMap` | GameManager | Small map: walkable ground, walls, icons |
 | `MenuUI` | static | Building blocks for the menus made in code (text, button, image) |
 | `MusicManager` | GameManager | Looping 2D background music (`Music_Crypt_Loop`, Streaming) |
 | `ProgressionDefinition` | asset | XP curve, level cap, level-up VFX + sound |
@@ -1657,9 +1665,12 @@ Progression / later (20.6)
 | `TopDownCameraController` | Main Camera | Dead-zone follow of the player, camera shake |
 | `TorchLight` | TreasureRuin, LanternPost, TreasureChest | Flickering light, with or without a flame |
 | `TreasureChest` | TreasureChest | Opens when the enemies around it are dead, gives an item and gold |
+| `UiShapes` | static | Circle, ring, dot, diamond, arrow for the HUD, drawn in code |
 | `UiSound` | static | Plays one sound at the same loudness everywhere (pickups, chest) |
 | `UsesRootMotion` | - | Legacy root-motion behaviour |
 | `VirtualJoystick` | HUDCanvas | On-screen joystick |
+| `WeaponBarUI` | HUDCanvas | Round weapon buttons at the bottom |
+| `WeaponSwitcher` | Player | Switch weapons while fighting: 1-6, X, weapon buttons |
 
 ---
 
@@ -2178,6 +2189,8 @@ New Game deletes the save at once, without asking (on purpose). The class picker
 | Graphics: Low / Medium / High | `OptGraphics` | the platform's default in Project Settings -> Quality: Android Medium, PC High |
 | Touch controls: Off / On | `OptTouchControls` | On on phones (`Application.isMobilePlatform`), Off on PC and in the editor |
 | Volume 0-100 % | `OptVolume` | 100 % |
+| Map: Off / On (also key M) | `OptMap` | On |
+| Goal arrow: Off / On | `OptGoalArrow` | Off |
 
 **Graphics levels** are the levels of Project Settings -> Quality, each with its own URP asset:
 
@@ -2224,12 +2237,31 @@ health, rounded up. At full health it stays on the ground. Dropped by enemies (8
 `Halloween_Props`). Walls, barrels, graves and trees have colliders and carve the NavMesh, so no new bake. The floor has no
 collider and sticks out 2 cm. `Prefabs/LanternPost`: marks a way at any place. `TorchLight` = the fire of all of them.
 
-**Guidance** (`GoalMarker` + `GoalGuide`): a `GoalMarker` on anything the player should find. The one with the lowest
+**Guidance** (`GoalMarker` + `GoalGuide`) - OFF by default, Settings -> Goal arrow; the short messages always come. A `GoalMarker` on anything the player should find. The one with the lowest
 `Order` is shown: text at the top, gold arrow at the edge of the screen, or above the goal once it is in view. Now: chest 10,
 portal 100, so the portal comes last. No marker in a scene = nothing is shown. A new goal: add `GoalMarker`, set order and
 text, and call `Complete()` from the script that knows when it is done.
 
-### 21.12 Next / todo and brainstorm
+### 21.12 Map and weapon switching
+
+**Map** (`MiniMap` on GameManager): top right with the keyboard, left of the big buttons with touch controls. M or
+Settings -> Map. No second camera: one second after the start the walkable ground (NavMesh) and everything that carves it
+(`NavMeshObstacle`) are drawn once into a texture, then only the window moves. So a new wall with a carving obstacle shows
+up by itself. `Radius` = metres to the edge (24), `Size`, places and colours (alpha = how see-through) are on the component.
+- `MapIcon` puts something on the map: colour, size, `Place` = a diamond that waits at the edge while it is far away
+  (merchant green, chest gold, portal blue). Without it a dot, only when near (enemies). It sits on the two base enemy
+  prefabs; the variants inherit it, boss and strong Knight have a bigger `Size`.
+
+**Weapon switching** (`WeaponSwitcher` on the Player, `WeaponBarUI` on HUDCanvas): 1-6 = that weapon, X = back to the last
+one, or click / tap its circle. The list = owned weapons this class and level may use, in the order the player got them;
+with one weapon there is no bar.
+- A switch waits until the running swing or shot has landed (`PlayerAttack.CanSwitchWeapon`), so a bolt is never lost. A
+  combo ends with the switch, the next press uses the new weapon.
+- A two-handed weapon puts the shield away; the next one-handed weapon brings it back (`EquipmentManager`). A shield the
+  player took off himself stays off.
+- Weapon and skill are separate: the class skill stays the same with every weapon.
+
+### 21.13 Next / todo and brainstorm
 - Ranged enemy: keeps its distance (`surround` off). Per attack "hits other enemies: yes / no": some shots pass through,
   some hurt other enemies, so the player can kite them into each other.
 - Decide `holdAttack` (21.4); the same for holding ATTACK on the phone.

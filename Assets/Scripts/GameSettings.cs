@@ -1,11 +1,11 @@
 // ============================================================
 //  GameSettings.cs  -  Assets/Scripts/
-//  The player's options: touch controls, graphics, volume.
+//  The player's options: touch controls, graphics, volume, map, goal arrow.
 //  Static, PlayerPrefs, like SaveSystem - but separate from it:
 //  a new game keeps the options.
 //
 //  SettingsMenu changes them, everybody else only reads them or
-//  listens to GameEvents.OnSettingsChanged (HudLayout).
+//  listens to GameEvents.OnSettingsChanged (HudLayout, MiniMap, GoalGuide).
 //  An option nobody has touched follows the device: touch
 //  controls on for phones, off on a PC; graphics = the platform's
 //  default in Project Settings -> Quality.
@@ -19,6 +19,8 @@ public static class GameSettings
     private const string TouchKey = "OptTouchControls";
     private const string GraphicsKey = "OptGraphics";
     private const string VolumeKey = "OptVolume";
+    private const string MapKey = "OptMap";
+    private const string GoalArrowKey = "OptGoalArrow";
 
     public const int VolumeSteps = 10;
 
@@ -56,6 +58,20 @@ public static class GameSettings
             AudioListener.volume = steps / (float)VolumeSteps;
             Store(VolumeKey, steps);
         }
+    }
+
+    // ---- Help on the screen -----------------------------------
+
+    public static bool Map
+    {
+        get => PlayerPrefs.GetInt(MapKey, 1) == 1;
+        set => Store(MapKey, value ? 1 : 0);
+    }
+
+    public static bool GoalArrow
+    {
+        get => PlayerPrefs.GetInt(GoalArrowKey, 0) == 1;   // off unless the player wants it
+        set => Store(GoalArrowKey, value ? 1 : 0);
     }
 
     // -----------------------------------------------------------

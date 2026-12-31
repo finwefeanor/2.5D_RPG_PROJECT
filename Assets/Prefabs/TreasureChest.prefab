@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 35276049936635665}
   - component: {fileID: 12295965963810687}
   - component: {fileID: 135755760607483774}
+  - component: {fileID: 726694555649107350}
   m_Layer: 0
   m_Name: TreasureChest
   m_TagString: Untagged
@@ -322,3 +323,18 @@ MonoBehaviour:
   brightness: 7
   range: 5
   flicker: 0.35
+--- !u!114 &726694555649107350
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 147268417592883306}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f68c181eea2a9eda208d0fef0368f067, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MapIcon
+  color: {r: 1, g: 0.82, b: 0.25, a: 1}
+  size: 24
+  place: 1

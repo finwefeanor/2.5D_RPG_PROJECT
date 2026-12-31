@@ -1,6 +1,6 @@
 // ============================================================
 //  SettingsMenu.cs  -  Assets/Scripts/
-//  "Settings" screen: graphics, touch controls, volume.
+//  "Settings" screen: graphics, touch controls, volume, map, goal arrow.
 //  On the GameManager prefab (opened from the pause menu) and on
 //  the MainMenu prefab. Opens on GameEvents.SettingsRequested.
 //
@@ -21,6 +21,8 @@ public class SettingsMenu : MonoBehaviour
     private GameObject panel;
     private Button[] graphicsButtons;
     private Button[] touchButtons;
+    private Button[] mapButtons;
+    private Button[] arrowButtons;
     private Text volumeText;
     private float timeScaleBefore = 1f;
 
@@ -71,6 +73,18 @@ public class SettingsMenu : MonoBehaviour
         Redraw();
     }
 
+    private void SetMap(int choice)
+    {
+        GameSettings.Map = choice == 1;
+        Redraw();
+    }
+
+    private void SetArrow(int choice)
+    {
+        GameSettings.GoalArrow = choice == 1;
+        Redraw();
+    }
+
     private void ChangeVolume(int steps)
     {
         GameSettings.Volume += steps;
@@ -81,6 +95,8 @@ public class SettingsMenu : MonoBehaviour
     {
         Mark(graphicsButtons, GameSettings.Graphics);
         Mark(touchButtons, GameSettings.TouchControls ? 1 : 0);
+        Mark(mapButtons, GameSettings.Map ? 1 : 0);
+        Mark(arrowButtons, GameSettings.GoalArrow ? 1 : 0);
         volumeText.text = GameSettings.Volume * 100 / GameSettings.VolumeSteps + " %";
     }
 
@@ -95,32 +111,41 @@ public class SettingsMenu : MonoBehaviour
     {
         Transform canvas = MenuUI.Canvas(transform, "SettingsCanvas", 60);   // above pause menu, shop and HUD
         panel = MenuUI.Image(canvas, "SettingsPanel", MenuUI.Dim, Vector2.zero, Vector2.one).gameObject;
-        Transform box = MenuUI.Image(panel.transform, "Box", MenuUI.Box, new Vector2(0.18f, 0.12f), new Vector2(0.82f, 0.88f)).transform;
+        Transform box = MenuUI.Image(panel.transform, "Box", MenuUI.Box, new Vector2(0.18f, 0.05f), new Vector2(0.82f, 0.95f)).transform;
 
         MenuUI.Text(box, "Title", "Settings", 48, FontStyle.Bold, MenuUI.Gold, TextAnchor.MiddleCenter,
-                    new Vector2(0f, 0.85f), new Vector2(1f, 0.98f));
+                    new Vector2(0f, 0.89f), new Vector2(1f, 0.99f));
 
-        Row(box, "Graphics", "Low runs best on phones and old laptops: less sharp, no glow", 0.62f);
-        graphicsButtons = Options(box, GameSettings.GraphicsNames, 0.62f, SetGraphics);
+        string[] offOn = { "Off", "On" };
 
-        Row(box, "Touch controls", "Stick and buttons on the screen. Off = keyboard and mouse", 0.41f);
-        touchButtons = Options(box, new[] { "Off", "On" }, 0.41f, SetTouch);
+        Row(box, "Graphics", "Low runs best on phones and old laptops: less sharp, no glow", 0.74f);
+        graphicsButtons = Options(box, GameSettings.GraphicsNames, 0.74f, SetGraphics);
 
-        Row(box, "Volume", "Music and sounds", 0.20f);
-        MenuUI.Button(box, "Quieter", "-", 44, () => ChangeVolume(-1), new Vector2(0.52f, 0.22f), new Vector2(0.62f, 0.34f));
-        MenuUI.Button(box, "Louder", "+", 44, () => ChangeVolume(1), new Vector2(0.86f, 0.22f), new Vector2(0.96f, 0.34f));
+        Row(box, "Touch controls", "Stick and buttons on the screen. Off = keyboard and mouse", 0.59f);
+        touchButtons = Options(box, offOn, 0.59f, SetTouch);
+
+        const float volume = 0.44f;
+        Row(box, "Volume", "Music and sounds", volume);
+        MenuUI.Button(box, "Quieter", "-", 44, () => ChangeVolume(-1), new Vector2(0.52f, volume + 0.02f), new Vector2(0.62f, volume + 0.12f));
+        MenuUI.Button(box, "Louder", "+", 44, () => ChangeVolume(1), new Vector2(0.86f, volume + 0.02f), new Vector2(0.96f, volume + 0.12f));
         volumeText = MenuUI.Text(box, "VolumeText", "", 34, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter,
-                                 new Vector2(0.62f, 0.22f), new Vector2(0.86f, 0.34f));
+                                 new Vector2(0.62f, volume + 0.02f), new Vector2(0.86f, volume + 0.12f));
 
-        MenuUI.Button(box, "CloseButton", "Back", 32, Close, new Vector2(0.36f, 0.04f), new Vector2(0.64f, 0.14f));
+        Row(box, "Map", "Small map in the corner. M switches it while playing", 0.29f);
+        mapButtons = Options(box, offOn, 0.29f, SetMap);
+
+        Row(box, "Goal arrow", "Text and arrow that lead to the next goal", 0.14f);
+        arrowButtons = Options(box, offOn, 0.14f, SetArrow);
+
+        MenuUI.Button(box, "CloseButton", "Back", 32, Close, new Vector2(0.36f, 0.02f), new Vector2(0.64f, 0.10f));
     }
 
     private static void Row(Transform box, string heading, string hint, float bottom)
     {
         MenuUI.Text(box, heading, heading, 34, FontStyle.Bold, MenuUI.Gold, TextAnchor.LowerLeft,
-                    new Vector2(0.04f, bottom + 0.08f), new Vector2(0.50f, bottom + 0.16f));
+                    new Vector2(0.04f, bottom + 0.07f), new Vector2(0.50f, bottom + 0.13f));
         MenuUI.Text(box, heading + "Hint", hint, 22, FontStyle.Normal, Color.white, TextAnchor.UpperLeft,
-                    new Vector2(0.04f, bottom - 0.02f), new Vector2(0.50f, bottom + 0.07f));
+                    new Vector2(0.04f, bottom - 0.01f), new Vector2(0.50f, bottom + 0.065f));
     }
 
     private static Button[] Options(Transform box, string[] names, float bottom, System.Action<int> choose)
@@ -133,7 +158,7 @@ public class SettingsMenu : MonoBehaviour
             int index = i;   // each button remembers its own number
             float x = left + i * width;
             buttons[i] = MenuUI.Button(box, names[i], names[i], 30, () => choose(index),
-                                       new Vector2(x, bottom + 0.02f), new Vector2(x + width - gap, bottom + 0.14f));
+                                       new Vector2(x, bottom + 0.02f), new Vector2(x + width - gap, bottom + 0.12f));
         }
         return buttons;
     }

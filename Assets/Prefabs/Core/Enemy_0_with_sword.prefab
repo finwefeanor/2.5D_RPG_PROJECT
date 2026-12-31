@@ -144,6 +144,7 @@ GameObject:
   - component: {fileID: -4888533999364571989}
   - component: {fileID: 6593170357832929403}
   - component: {fileID: 3971558246190276631}
+  - component: {fileID: 46617628636154767}
   m_Layer: 7
   m_Name: Enemy_0_with_sword
   m_TagString: Enemy
@@ -1615,3 +1616,18 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 852e43a43437cd74daf9d8aeae0e7e8c, type: 3}
   m_PrefabInstance: {fileID: 2110713011414754272}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &46617628636154767
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2110713012232207252}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f68c181eea2a9eda208d0fef0368f067, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MapIcon
+  color: {r: 1, g: 0.3, b: 0.22, a: 1}
+  size: 14
+  place: 0
