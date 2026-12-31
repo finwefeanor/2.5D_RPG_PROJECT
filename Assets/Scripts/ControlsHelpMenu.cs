@@ -37,17 +37,17 @@ public class ControlsHelpMenu : MonoBehaviour
         { "Big bar, top left", "Your health. Empty = the level starts again" },
         { "Thin yellow bar", "Experience. Full = next level, and you are healed" },
         { "Gold",         "Dropped by enemies. Spend it at the merchant" },
-        { "Round map",    "You are the arrow. Red: enemies, gold: treasure, blue: portal, green: merchant" },
+        { "Round map",    "You are the arrow. Red: enemies, gold: treasure, blue: portal, green: merchant. Above it: your goal" },
         { "Weapon circles", "The weapons you can use. Click one to switch, gold = in your hand" },
         { "Skill circle", "Your class skill. Dark = still recharging" },
         { "Dash circle",  "Each dot is one dash you have left" },
-        { "BAG",          "Your weapons and armour. Click one to wear it" },
+        { "BAG",          "Your weapons and armour. Drag a weapon onto another to change their numbers" },
         { "SKILLS",       "Choose the skill. New ones open as you level up" },
     };
 
     private static readonly string[,] WorldThings =
     {
-        { "Merchant",        "Go close and press E (or USE) to open his shop" },
+        { "Merchant",        "Go close and press E (or USE) to buy and sell" },
         { "Bar on an enemy", "Its health. No bar left = gold and experience for you" },
         { "Red flask",       "Walk over it to heal. Some enemies drop one" },
         { "Treasure chest",  "Opens when its guards are dead" },
@@ -73,7 +73,7 @@ public class ControlsHelpMenu : MonoBehaviour
         { "Shift (hold)",    "Stand still while attacking" },
         { "E",               "Talk to the merchant (shop)" },
         { "Tab",             "Inventory" },
-        { "M",               "Map on / off" },
+        { "M",               "Map and goal on / off" },
         { "Esc",             "Pause menu" },
     };
 

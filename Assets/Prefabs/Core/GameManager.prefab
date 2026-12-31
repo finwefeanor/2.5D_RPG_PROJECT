@@ -165,8 +165,8 @@ MonoBehaviour:
   key: 109
   radius: 24
   size: 260
-  keyboardPlace: {x: -150, y: -270}
-  touchPlace: {x: -760, y: -145}
+  keyboardPlace: {x: -150, y: -315}
+  touchPlace: {x: -760, y: -185}
   background: {r: 0, g: 0, b: 0, a: 0.3}
   floor: {r: 0.85, g: 0.95, b: 0.8, a: 0.2}
   walls: {r: 1, g: 1, b: 1, a: 0.55}

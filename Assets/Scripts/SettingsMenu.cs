@@ -131,10 +131,10 @@ public class SettingsMenu : MonoBehaviour
         volumeText = MenuUI.Text(box, "VolumeText", "", 34, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter,
                                  new Vector2(0.62f, volume + 0.02f), new Vector2(0.86f, volume + 0.12f));
 
-        Row(box, "Map", "Small map in the corner. M switches it while playing", 0.29f);
+        Row(box, "Map", "Small map with your goal above it. M switches it while playing", 0.29f);
         mapButtons = Options(box, offOn, 0.29f, SetMap);
 
-        Row(box, "Goal arrow", "Text and arrow that lead to the next goal", 0.14f);
+        Row(box, "Goal arrow", "A gold arrow that points to the next goal", 0.14f);
         arrowButtons = Options(box, offOn, 0.14f, SetArrow);
 
         MenuUI.Button(box, "CloseButton", "Back", 32, Close, new Vector2(0.36f, 0.02f), new Vector2(0.64f, 0.10f));

@@ -10,6 +10,9 @@
 //    - bottom: details of the selected item + Equip / Unequip
 //  Tap / click a cell = select it. Tap the selected cell again
 //  (or press the button) = equip / unequip.
+//  Drag a cell onto another one = they change places. The number in
+//  the corner is the weapon key; it follows the order (WeaponSwitcher).
+//  Drag a cell onto its equipment slot = equip.
 //  Opens with Tab and the HUD BAG button (GameEvents.InventoryPressed).
 // ============================================================
 using System.Collections.Generic;
@@ -24,7 +27,9 @@ public class InventoryUIController : MonoBehaviour
     public GameObject panel;
 
     private InventoryGridRefs refs;
-    private readonly List<GameObject> spawnedCells = new List<GameObject>();
+    private readonly List<InventoryCellView> spawnedCells = new List<InventoryCellView>();
+    private readonly List<ItemData> cellItems = new List<ItemData>();   // same order as spawnedCells
+    private WeaponSwitcher switcher;
     private ItemData selected;
 
     void Start()
@@ -37,6 +42,7 @@ public class InventoryUIController : MonoBehaviour
         }
         inventoryManager = playerRefs.Inventory;
         equipmentManager = playerRefs.Equipment;
+        switcher = playerRefs.GetComponent<WeaponSwitcher>();
 
         var ui = ShopUIRefs.Instance;
         if (ui == null)
@@ -67,6 +73,7 @@ public class InventoryUIController : MonoBehaviour
     {
         GameEvents.OnInventoryChanged   += RefreshInventoryUI;
         GameEvents.OnPlayerClassChanged += HandleClassChanged;
+        GameEvents.OnWeaponsChanged     += HandleWeaponsChanged;
         GameEvents.OnInventoryPressed   += TogglePanel;   // BAG button on the HUD (phones have no Tab)
     }
 
@@ -74,6 +81,7 @@ public class InventoryUIController : MonoBehaviour
     {
         GameEvents.OnInventoryChanged   -= RefreshInventoryUI;
         GameEvents.OnPlayerClassChanged -= HandleClassChanged;
+        GameEvents.OnWeaponsChanged     -= HandleWeaponsChanged;
         GameEvents.OnInventoryPressed   -= TogglePanel;
     }
 
@@ -85,6 +93,19 @@ public class InventoryUIController : MonoBehaviour
 
     // "Mage only" covers depend on the class - redraw after a switch.
     private void HandleClassChanged(CharacterClassDefinition _) => RefreshInventoryUI();
+
+    // The switcher may hear about a change after this script: write the numbers again.
+    private void HandleWeaponsChanged(WeaponSwitcher changed)
+    {
+        if (changed == switcher) ShowKeyNumbers();
+    }
+
+    private void ShowKeyNumbers()
+    {
+        if (switcher == null) return;
+        for (int i = 0; i < spawnedCells.Count; i++)
+            if (spawnedCells[i] != null) spawnedCells[i].SetKeyNumber(switcher.NumberOf(cellItems[i]));
+    }
 
     void Update()
     {
@@ -134,9 +155,10 @@ public class InventoryUIController : MonoBehaviour
         // The selection may have been sold / removed meanwhile.
         if (selected != null && !Owns(selected)) selected = null;
 
-        foreach (GameObject cell in spawnedCells)
-            if (cell != null) Destroy(cell);
+        foreach (InventoryCellView cell in spawnedCells)
+            if (cell != null) Destroy(cell.gameObject);
         spawnedCells.Clear();
+        cellItems.Clear();
 
         if (refs.cellTemplate != null && refs.gridContent != null)
         {
@@ -153,9 +175,12 @@ public class InventoryUIController : MonoBehaviour
                     view.button.onClick.RemoveAllListeners();
                     view.button.onClick.AddListener(() => OnCellClicked(captured));
                 }
-                spawnedCells.Add(view.gameObject);
+                view.gameObject.AddComponent<InventoryDrag>().Set(item, other => inventoryManager.SwapItems(other, captured));
+                spawnedCells.Add(view);
+                cellItems.Add(item);
             }
         }
+        ShowKeyNumbers();
 
         ShowSlot(refs.headSlot,   EquipSlot.Head,      "Head");
         ShowSlot(refs.chestSlot,  EquipSlot.Chest,     "Chest");
@@ -171,6 +196,13 @@ public class InventoryUIController : MonoBehaviour
         if (view == null) return;
         ItemData item = equipmentManager != null ? equipmentManager.GetEquipped(slot) : null;
         view.Show(item, false, true, item != null && item == selected, emptyText);
+
+        InventoryDrag drag = view.GetComponent<InventoryDrag>();
+        if (drag == null) drag = view.gameObject.AddComponent<InventoryDrag>();
+        drag.Set(item, other =>
+        {
+            if (other.slot == slot && CanUse(other)) inventoryManager.EquipOwnedItem(other);
+        });
     }
 
     private void ShowDetails()
@@ -179,7 +211,8 @@ public class InventoryUIController : MonoBehaviour
             refs.detailsTitle.text = selected != null ? selected.itemName : "Select an item";
 
         if (refs.detailsBody != null)
-            refs.detailsBody.text = selected != null ? Describe(selected) : "Tap an item to see it. Tap it again to equip.";
+            refs.detailsBody.text = selected != null ? Describe(selected) : "Tap an item to see it. Tap it again to equip.\n" +
+                "The number is the weapon's key. Drag one weapon onto another to change their numbers.";
 
         if (refs.actionButton == null) return;
         refs.actionButton.gameObject.SetActive(selected != null && selected.slot != EquipSlot.None);

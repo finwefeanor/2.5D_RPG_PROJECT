@@ -5,7 +5,7 @@
 //    1..6 = that weapon, X = back to the last one (crossbow <-> daggers)
 //    WeaponBarUI = the same by click / tap
 //  Its list = the owned weapons this class and level may use, in the
-//  order the player got them.
+//  order of the inventory (drag one onto another there to change it).
 //
 //  WHEN: not before the running swing or shot has landed; the wish is
 //  remembered until then. WHAT is worn stays EquipmentManager's job.
@@ -34,6 +34,9 @@ public class WeaponSwitcher : MonoBehaviour
     private ItemData wanted;   // chosen, waits for the swing
 
     public IReadOnlyList<ItemData> Weapons => weapons;
+
+    // The key of this weapon, 1..6. 0 = it has none.
+    public int NumberOf(ItemData item) => weapons.IndexOf(item) + 1;
 
     // What the bar marks: already the new one while the swing still ends.
     public ItemData Chosen => wanted != null ? wanted : held;

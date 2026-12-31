@@ -25,11 +25,12 @@ public class MiniMap : MonoBehaviour
     [Tooltip("Width in canvas units (1920 x 1080).")]
     [SerializeField] private float size = 260f;
 
-    [Tooltip("Centre with touch controls off, from the top-right corner: under the small buttons.")]
-    [SerializeField] private Vector2 keyboardPlace = new Vector2(-150f, -270f);
+    [Tooltip("Centre with touch controls off, from the top-right corner: under the small buttons. " +
+             "The goal text stands above the map.")]
+    [SerializeField] private Vector2 keyboardPlace = new Vector2(-150f, -315f);
 
     [Tooltip("Centre with touch controls on: left of the big buttons (SKILL and ATTACK are below them).")]
-    [SerializeField] private Vector2 touchPlace = new Vector2(-760f, -145f);
+    [SerializeField] private Vector2 touchPlace = new Vector2(-760f, -185f);
 
     [Header("Colours - alpha = how much it covers")]
     [SerializeField] private Color background = new Color(0f, 0f, 0f, 0.3f);
@@ -40,6 +41,10 @@ public class MiniMap : MonoBehaviour
     private const float PixelsPerMetre = 4f;
     private const int MaxPixels = 512;
     private const float IconEdge = 0.9f;   // icons stay inside this part of the radius
+
+    // Middle of the upper edge, from the top-right corner of the screen (GoalGuide writes above it).
+    public Vector2 TopEdge => Place + new Vector2(0f, size * 0.5f);
+    private Vector2 Place => GameSettings.TouchControls ? touchPlace : keyboardPlace;
 
     private RectTransform map;
     private RawImage ground;
@@ -70,7 +75,7 @@ public class MiniMap : MonoBehaviour
     private void Apply()
     {
         on = GameSettings.Map;
-        map.anchoredPosition = GameSettings.TouchControls ? touchPlace : keyboardPlace;
+        map.anchoredPosition = Place;
     }
 
     void Update()

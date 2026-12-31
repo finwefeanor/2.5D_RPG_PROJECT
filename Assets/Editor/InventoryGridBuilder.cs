@@ -124,8 +124,21 @@ public static class InventoryGridBuilder
         // -- Item grid (right) --------------------------------------
         float gridW = Columns * Cell + (Columns - 1) * Gap + 2f * Gap;   // 1044
         const float gridX = 300f, gridY = 40f, gridH = 560f;
-        MakeText(pt, "ItemsTitle", isShop ? "For sale" : "Items", new Vector2(gridX, gridY + 310f),
-                 new Vector2(gridW, 46f), 32, FontStyle.Bold, Gold, TextAnchor.MiddleLeft);
+        refs.stockTab = refs.ownTab = null;
+        if (isShop)
+        {
+            const float tabW = 250f;
+            float tabX = gridX - gridW / 2f + tabW / 2f;
+            refs.stockTab = MakeButton(pt, "StockTab", "For sale", new Vector2(tabX, gridY + 314f),
+                     new Vector2(tabW, 60f), 30, out _);
+            refs.ownTab = MakeButton(pt, "OwnTab", "Your items", new Vector2(tabX + tabW + Gap, gridY + 314f),
+                     new Vector2(tabW, 60f), 30, out _);
+        }
+        else
+        {
+            MakeText(pt, "ItemsTitle", "Items", new Vector2(gridX, gridY + 310f),
+                     new Vector2(gridW, 46f), 32, FontStyle.Bold, Gold, TextAnchor.MiddleLeft);
+        }
 
         GameObject scrollGO = new GameObject("ItemScrollView",
             typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
@@ -186,7 +199,7 @@ public static class InventoryGridBuilder
         {
             refs.actionButton = MakeButton(pt, "BuyButton", "Buy", new Vector2(btnX, detY + 40f),
                      new Vector2(320f, 78f), 34, out refs.actionLabel);
-            refs.secondaryButton = MakeButton(pt, "SellButton", "Sell (soon)", new Vector2(btnX, detY - 46f),
+            refs.secondaryButton = MakeButton(pt, "SellButton", "Sell", new Vector2(btnX, detY - 46f),
                      new Vector2(320f, 66f), 28, out refs.secondaryLabel);
         }
         else

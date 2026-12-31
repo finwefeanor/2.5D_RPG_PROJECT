@@ -16,6 +16,10 @@ public class InventoryGridRefs : MonoBehaviour
     public InventoryCellView weaponSlot;     // EquipSlot.RightHand
     public InventoryCellView shieldSlot;     // EquipSlot.LeftHand
 
+    [Header("Shop only: what the grid shows")]
+    public Button stockTab;                  // the merchant's items
+    public Button ownTab;                    // the player's items, to sell them
+
     [Header("Details + actions")]
     public Text detailsTitle;
     public Text detailsBody;

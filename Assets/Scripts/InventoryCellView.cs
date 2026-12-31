@@ -12,7 +12,7 @@ public class InventoryCellView : MonoBehaviour
     public GameObject equippedBadge;   // small "E" corner badge
     public GameObject blockedOverlay;  // dark cover: the current class can't use the item
     public GameObject selectedFrame;   // gold border around the selected cell
-    public Text priceLabel;            // shop only: "10 g" / "Owned" (inactive in the inventory)
+    public Text priceLabel;            // corner. Shop: "10 g" / "Owned", inventory: the weapon key
 
     // item == null = an empty equipment slot showing emptyText.
     public void Show(ItemData item, bool equipped, bool canUse, bool selected, string emptyText = "")
@@ -40,7 +40,12 @@ public class InventoryCellView : MonoBehaviour
         if (selectedFrame != null) selectedFrame.SetActive(hasItem && selected);
     }
 
-    // Shop cells: the price corner. Inventory cells never call this, so it stays hidden there.
+    // Inventory cells: the key that takes this weapon. 0 = none.
+    public void SetKeyNumber(int number) => SetPrice(number > 0 ? number.ToString() : "", KeyColor);
+
+    private static readonly Color KeyColor = new Color(1f, 0.85f, 0.35f, 1f);
+
+    // Shop cells: the price corner.
     public void SetPrice(string text, Color color)
     {
         if (priceLabel == null) return;

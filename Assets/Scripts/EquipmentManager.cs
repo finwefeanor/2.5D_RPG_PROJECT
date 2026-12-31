@@ -125,6 +125,14 @@ public class EquipmentManager : MonoBehaviour
         }
     }
 
+    // The player doesn't own it any more (sold): neither worn nor waiting to come back.
+    public void Forget(ItemData item)
+    {
+        if (item == null) return;
+        if (putAside == item) putAside = null;
+        if (GetEquipped(item.slot) == item) Unequip(item.slot);
+    }
+
     // Returns the item in a slot, or null if empty
     public ItemData GetEquipped(EquipSlot slot)
     {

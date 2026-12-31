@@ -101,16 +101,33 @@ public class InventoryManager : MonoBehaviour
     {
         if (item == null || !_ownedItems.Contains(item)) return;
  
-        // If it's currently equipped, unequip it first (nothing auto-replaces it - yet)
-        if (_equipmentManager.GetEquipped(item.slot) == item)
-            _equipmentManager.Unequip(item.slot);
- 
+        bool wasHeld = _equipmentManager.GetEquipped(EquipSlot.RightHand) == item;
+        _equipmentManager.Forget(item);
         _ownedItems.Remove(item);
+
+        // Not with empty hands: the first other weapon the player can use.
+        if (wasHeld)
+        {
+            ItemData next = _ownedItems.Find(i => i.slot == EquipSlot.RightHand && _equipmentManager.CanUse(i));
+            if (next != null) _equipmentManager.Equip(next);
+        }
  
         GameEvents.InventoryChanged();
         Debug.Log($"Removed from inventory: {item.itemName}");
     }
  
+    // Two items change places. The order counts: it is the order in the inventory, in the save,
+    // and of the weapon keys 1-6 (WeaponSwitcher).
+    public void SwapItems(ItemData a, ItemData b)
+    {
+        int first = _ownedItems.IndexOf(a);
+        int second = _ownedItems.IndexOf(b);
+        if (first < 0 || second < 0 || first == second) return;
+        _ownedItems[first] = b;
+        _ownedItems[second] = a;
+        GameEvents.InventoryChanged();
+    }
+
     // For a future "Equip" button in an inventory UI
     public void EquipOwnedItem(ItemData item)
     {

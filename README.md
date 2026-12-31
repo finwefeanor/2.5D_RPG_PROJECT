@@ -66,7 +66,7 @@ system works. Read sections 1-4 once; after that, use it as a reference.
 | 1 - 6 | Switch to that weapon (21.12) | `WeaponSwitcher` |
 | X | Back to the last weapon | `WeaponSwitcher` |
 | Tab | Open / close inventory | `InventoryUIController` |
-| M | Map on / off | `MiniMap` |
+| M | Map and goal text on / off | `MiniMap` |
 | Esc | Pause menu. Closes the how-to-play, settings or skill screen first when one is open | `PauseMenu` |
 | C | Re-open the class picker (editor + development builds only) | `ClassSelectMenu` |
 
@@ -1037,7 +1037,7 @@ Merchant (prefab)
   ShopKeeperInteraction   trigger collider; E / Interact button toggles the shop while in range,
                           auto-closes when the player walks away
   ShopUIController        opens / closes ShopUIRefs.shopPanel
-  ShopManager             itemsForSale list -> one grid cell per item, Buy (Sell later)
+  ShopManager             itemsForSale list -> one grid cell per item, Buy / Sell
 
 ShopCanvas (prefab)
   ShopUIRefs              shopPanel, goldText, itemButtonContainer, itemButtonPrefab, close button,
@@ -1049,7 +1049,7 @@ built by `Build Inventory + Shop Grid`, refs in `InventoryGridRefs` on `ShopCanv
 - Left: **your gear** (equipment slots, to compare). Right: the merchant's items, one cell each with
   the **price** in the corner (gold = affordable, red = too expensive, grey "Owned").
 - Bottom: details (slot, price, bonuses, attack + damage type, classes, description), **Buy** button
-  showing the price or why not ("Owned", "Mage only", "Need 10 g"). **Sell (soon)** is there but disabled.
+  showing the price or why not ("Owned", "Mage only", "Need 10 g"). **Sell**: tab *Your items*, select, press Sell (21.12).
 - Tap a cell = select, tap it again (or Buy) = buy. `TryBuyItem`: `SpendGold` + `AddItem` (which equips).
 - Several merchants share ONE ShopPanel: only the merchant whose shop is open draws it and owns its
   buttons (`ShopKeeperInteraction.OpenShop` -> `ShopManager.Show()` / `Hide()`, X wired on open).
@@ -1113,7 +1113,7 @@ Builder -> Build Inventory + Shop Grid`** (13); its refs live in `InventoryGridR
 | `HUDCanvas` | `VirtualJoystick`, `AttackButtonRelay`, `InteractButtonRelay`, `DashButtonUI`, `SkillButtonUI`, `HUDMenuButtons`, `WeaponBarUI`, `HudLayout` | Touch controls, or the small keyboard look (21.10). `HUDMenuButtons` builds II (pause), BAG (inventory) and SKILLS top-right in code, using the ATTACK button's sprite |
 | (built in code) `ClassSelectCanvas` | `ClassSelectMenu` on GameManager | Class picker (sorting order 50) |
 | (built in code) `ControlsHelpCanvas` | `ControlsHelpMenu` on GameManager and MainMenu | How to play: "What is what" + "Controls" (sorting order 60). Columns side by side in landscape, stacked in portrait; text shrinks to fit |
-| (built in code) `GoalCanvas` | `GoalGuide` on GameManager | Short messages; goal text and gold arrow if the option is on (sorting order -1, under the HUD), 21.11 |
+| (built in code) `GoalCanvas` | `GoalGuide` on GameManager | Short messages; goal text above the map; gold arrow if the option is on (sorting order -1, under the HUD), 21.11 |
 | (built in code) `MapCanvas` | `MiniMap` on GameManager | Round see-through map (sorting order -1), 21.12 |
 | (built in code) `SettingsCanvas` | `SettingsMenu` on GameManager and MainMenu | Graphics, touch controls, volume (sorting order 60) |
 | (built in code) `MainMenuCanvas` | `MainMenu` on MainMenu | Picture, title, buttons |
@@ -1149,7 +1149,7 @@ Resume can't un-freeze the game under the picker.
 |---|---|---|
 | `OnPlayerHealthChanged(current, max)` | `PlayerHealth`, `PlayerClass.SetClass` | `PlayerHealthUI` |
 | `OnGoldChanged(gold)` | `InventoryManager` | `PlayerStatsHUD`, `ShopManager` |
-| `OnInventoryChanged()` | `InventoryManager` | `InventoryUIController` |
+| `OnInventoryChanged()` | `InventoryManager` | `InventoryUIController`, `ShopManager`, `WeaponSwitcher` |
 | `OnPlayerClassChanged(class)` | `PlayerClass` | `PlayerStatsHUD`, `ShopManager`, `InventoryUIController` |
 | `OnPlayerHealed(player, amount)` | `PlayerHealth.Heal` | `CombatFeedback` (green number) |
 | `OnNotice(text)` | `TreasureChest` | `GoalGuide` (short message on the screen) |
@@ -1159,7 +1159,7 @@ Resume can't un-freeze the game under the picker.
 | `OnDashPressed()` / `OnSkillPressed()` | `DashButtonUI` / `SkillButtonUI` | `PlayerDash` / `PlayerAttack` |
 | `OnDashChanged(PlayerDash)` | `PlayerDash` | `DashButtonUI` |
 | `OnWeaponPressed(index)` | `WeaponBarUI` | `WeaponSwitcher` |
-| `OnWeaponsChanged(WeaponSwitcher)` | `WeaponSwitcher` | `WeaponBarUI` |
+| `OnWeaponsChanged(WeaponSwitcher)` | `WeaponSwitcher` | `WeaponBarUI`, `InventoryUIController` |
 | `OnSkillUsed(cooldown)` | `PlayerAttack` | `SkillButtonUI` |
 | `OnPausePressed()` | `HUDMenuButtons` (II) | `PauseMenu.TogglePause` |
 | `OnInventoryPressed()` | `HUDMenuButtons` (BAG) | `InventoryUIController.TogglePanel` |
@@ -1615,6 +1615,7 @@ Progression / later (20.6)
 | `InventoryManager` | Player | Owned items + gold; loads the save |
 | `InventoryCellView` | inventory / shop cell, slot | One square: icon or swatch, name, price corner (shop), E badge, blocked cover, selection frame |
 | `InventoryGridRefs` | ShopCanvas/InventoryPanel + ShopPanel | Refs of a grid panel (written by Build Inventory + Shop Grid) |
+| `InventoryDrag` | (added in code) | Drag and drop of one inventory square |
 | `InventoryUIController` | Player | Inventory grid: slots, item cells, details, equip / unequip |
 | `ItemIconGenerator` | editor | RPG Scene Builder -> Generate Item Icons |
 | `ItemData` | asset | One item |
@@ -2237,8 +2238,8 @@ health, rounded up. At full health it stays on the ground. Dropped by enemies (8
 `Halloween_Props`). Walls, barrels, graves and trees have colliders and carve the NavMesh, so no new bake. The floor has no
 collider and sticks out 2 cm. `Prefabs/LanternPost`: marks a way at any place. `TorchLight` = the fire of all of them.
 
-**Guidance** (`GoalMarker` + `GoalGuide`) - OFF by default, Settings -> Goal arrow; the short messages always come. A `GoalMarker` on anything the player should find. The one with the lowest
-`Order` is shown: text at the top, gold arrow at the edge of the screen, or above the goal once it is in view. Now: chest 10,
+**Guidance** (`GoalMarker` + `GoalGuide`) - the goal text stands above the map and goes with it (M); the arrow is OFF by default, Settings -> Goal arrow; the short messages always come. A `GoalMarker` on anything the player should find. The one with the lowest
+`Order` is shown: text above the map, gold arrow at the edge of the screen, or above the goal once it is in view. Now: chest 10,
 portal 100, so the portal comes last. No marker in a scene = nothing is shown. A new goal: add `GoalMarker`, set order and
 text, and call `Complete()` from the script that knows when it is done.
 
@@ -2253,13 +2254,20 @@ up by itself. `Radius` = metres to the edge (24), `Size`, places and colours (al
   prefabs; the variants inherit it, boss and strong Knight have a bigger `Size`.
 
 **Weapon switching** (`WeaponSwitcher` on the Player, `WeaponBarUI` on HUDCanvas): 1-6 = that weapon, X = back to the last
-one, or click / tap its circle. The list = owned weapons this class and level may use, in the order the player got them;
+one, or click / tap its circle. The list = owned weapons this class and level may use, in the order of the inventory;
 with one weapon there is no bar.
+- **Changing the numbers**: drag one weapon onto another in the inventory, they change places
+  (`InventoryManager.SwapItems`, `InventoryDrag`). The number is in the corner of each weapon. The order is saved.
+  Dragging an item onto its equipment slot wears it.
 - A switch waits until the running swing or shot has landed (`PlayerAttack.CanSwitchWeapon`), so a bolt is never lost. A
   combo ends with the switch, the next press uses the new weapon.
 - A two-handed weapon puts the shield away; the next one-handed weapon brings it back (`EquipmentManager`). A shield the
   player took off himself stays off.
 - Weapon and skill are separate: the class skill stays the same with every weapon.
+
+**Selling** (`ShopManager`): tab *Your items* in the shop, select, **Sell**. `Sell Share` (0.5) = part of the price he pays.
+A double tap never sells. Worn items can be sold too; for a sold weapon the next usable one goes into the hand. He keeps
+what he bought until the scene is loaded again, so it can be bought back at the full price.
 
 ### 21.13 Next / todo and brainstorm
 - Ranged enemy: keeps its distance (`surround` off). Per attack "hits other enemies: yes / no": some shots pass through,

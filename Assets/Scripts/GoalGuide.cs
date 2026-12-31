@@ -1,13 +1,13 @@
 // ============================================================
 //  GoalGuide.cs  -  Assets/Scripts/
-//  On the GameManager prefab. Shows where to go:
-//    - the current goal (GoalMarker) as text at the top
-//    - a gold arrow: at the edge of the screen towards the goal, or
-//      above it once it is in view, with the distance
+//  On the GameManager prefab, next to MiniMap. Shows what to do:
+//    - the current goal (GoalMarker) as text above the map. It comes
+//      and goes with the map (M), and stays while the arrow is on
+//    - option, off by default (GameSettings.GoalArrow): a gold arrow,
+//      at the edge of the screen towards the goal, or above it once it
+//      is in view, with the distance
 //    - short messages (GameEvents.Notice): "The chest is open"
-//  Text and arrow are an option, off by default (GameSettings.GoalArrow);
-//  the messages always come. No goals in a scene = nothing is shown.
-//  Builds its own UI.
+//  No goals in a scene = no text and no arrow. Builds its own UI.
 // ============================================================
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,12 +21,16 @@ public class GoalGuide : MonoBehaviour
     [SerializeField] private float noticeTime = 3.5f;
 
     // Free space to the edge of the screen for the arrow, canvas units (1920 x 1080):
-    // the buttons and the goal text are there.
+    // the buttons are there.
     private const float SideEdge = 110f;
     private const float MapEdge = 310f;    // right side with the map under the small buttons
     private const float TopEdge = 190f;
     private const float BottomEdge = 210f;
 
+    private static readonly Vector2 GoalSize = new Vector2(480f, 40f);
+    private const float ScreenEdge = 20f;
+
+    private MiniMap map;
     private RectTransform canvas;
     private GameObject goalBox;
     private Text goalText;
@@ -35,10 +39,15 @@ public class GoalGuide : MonoBehaviour
     private Text notice;
     private float noticeUntil;
     private string shownGoal;
-    private bool on;
+    private bool textOn;
+    private bool arrowOn;
     private float rightEdge;
 
-    void Awake() => BuildUI();
+    void Awake()
+    {
+        map = GetComponent<MiniMap>();
+        BuildUI();
+    }
 
     void OnEnable()
     {
@@ -54,14 +63,17 @@ public class GoalGuide : MonoBehaviour
 
     void Start() => Apply();
 
-    // Makes room for the map: with touch controls it is at the top, else on the right.
     private void Apply()
     {
-        on = GameSettings.GoalArrow;
-        bool mapOnTop = GameSettings.Map && GameSettings.TouchControls;
+        arrowOn = GameSettings.GoalArrow;
+        textOn = GameSettings.Map || arrowOn;
         rightEdge = GameSettings.Map && !GameSettings.TouchControls ? MapEdge : SideEdge;
-        MenuUI.Anchor((RectTransform)goalBox.transform, new Vector2(mapOnTop ? 0.20f : 0.33f, 0.925f),
-                                                        new Vector2(mapOnTop ? 0.52f : 0.67f, 0.98f));
+
+        // Over the middle of the map, but never out of the screen: the text is wider than the map.
+        Vector2 at = map != null ? map.TopEdge : new Vector2(0f, -170f);
+        at.x = Mathf.Min(at.x, -ScreenEdge - GoalSize.x * 0.5f);
+        at.y += 7f + GoalSize.y * 0.5f;
+        ((RectTransform)goalBox.transform).anchoredPosition = at;
     }
 
     private void ShowNotice(string message)
@@ -81,7 +93,7 @@ public class GoalGuide : MonoBehaviour
         GoalMarker goal = GoalMarker.Current;
         PlayerRefs player = GameManager.Instance != null ? GameManager.Instance.Player : null;
         Camera cam = Camera.main;
-        bool shown = on && goal != null && player != null && cam != null;
+        bool shown = textOn && goal != null && player != null && cam != null;
         goalBox.SetActive(shown);
         if (!shown)
         {
@@ -94,8 +106,9 @@ public class GoalGuide : MonoBehaviour
         Vector3 way = goal.transform.position - player.transform.position;
         way.y = 0f;
         float distance = way.magnitude;
-        arrow.gameObject.SetActive(distance > hideDistance);
-        if (distance > hideDistance) PlaceArrow(cam.WorldToScreenPoint(goal.Point), Mathf.RoundToInt(distance));
+        bool pointing = arrowOn && distance > hideDistance;
+        arrow.gameObject.SetActive(pointing);
+        if (pointing) PlaceArrow(cam.WorldToScreenPoint(goal.Point), Mathf.RoundToInt(distance));
     }
 
     private void PlaceArrow(Vector3 screen, int metres)
@@ -139,10 +152,11 @@ public class GoalGuide : MonoBehaviour
     {
         canvas = (RectTransform)MenuUI.Canvas(transform, "GoalCanvas", -1);   // under the HUD, pause menu and shop
 
-        Image box = MenuUI.Image(canvas, "Goal", new Color(0f, 0f, 0f, 0.45f), new Vector2(0.33f, 0.925f), new Vector2(0.67f, 0.98f));
+        Image box = MenuUI.Image(canvas, "Goal", new Color(0f, 0f, 0f, 0.45f), Vector2.one, Vector2.one);
         box.raycastTarget = false;
+        box.rectTransform.sizeDelta = GoalSize;
         goalBox = box.gameObject;
-        goalText = MenuUI.Text(box.transform, "Text", "", 30, FontStyle.Bold, MenuUI.Gold, TextAnchor.MiddleCenter,
+        goalText = MenuUI.Text(box.transform, "Text", "", 24, FontStyle.Bold, MenuUI.Gold, TextAnchor.MiddleCenter,
                                new Vector2(0.03f, 0.05f), new Vector2(0.97f, 0.95f));
 
         notice = MenuUI.Text(canvas, "Notice", "", 40, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter,

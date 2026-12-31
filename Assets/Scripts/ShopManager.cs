@@ -6,21 +6,30 @@
 //  RPG Scene Builder -> Build Inventory + Shop Grid, refs in
 //  InventoryGridRefs on ShopCanvas/ShopPanel):
 //    - left: your equipment (to compare)
-//    - right: the merchant's items, price in the corner of each cell
+//    - right: two tabs, the merchant's items or your own, with the price
+//      to pay / to get in the corner of each cell
 //    - bottom: details of the selected item + Buy / Sell
 //  Tap a cell = select. Tap the selected cell again (or Buy) = buy.
-//  Sell is shown but disabled for now.
+//  Selling needs the Sell button, so a double tap can't lose an item.
+//  The merchant keeps what he bought: it can be bought back.
 //  Gold is owned by InventoryManager.
 // ============================================================
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class ShopManager : MonoBehaviour
 {
     [Header("Items for sale - drag ItemData assets here")]
     public List<ItemData> itemsForSale = new List<ItemData>();
 
+    [Tooltip("Part of the price the merchant pays for the player's items.")]
+    [Range(0f, 1f)]
+    [SerializeField] private float sellShare = 0.5f;
+
+    private static readonly Color TabOn = new Color(0.62f, 0.48f, 0.2f, 1f);
+    private static readonly Color TabOff = new Color(0.35f, 0.3f, 0.22f, 1f);
     private static readonly Color PriceOk = new Color(1f, 0.85f, 0.35f, 1f);
     private static readonly Color PriceTooHigh = new Color(1f, 0.35f, 0.3f, 1f);
     private static readonly Color PriceOwned = new Color(1f, 1f, 1f, 0.5f);
@@ -31,6 +40,7 @@ public class ShopManager : MonoBehaviour
     private readonly List<GameObject> spawnedCells = new List<GameObject>();
     private ItemData selected;
 
+    private bool selling;  // the grid shows the player's items
     private bool isOpen;   // only the merchant whose shop is open draws the shared panel
 
     void Start()
@@ -61,6 +71,7 @@ public class ShopManager : MonoBehaviour
     {
         if (refs == null) return;
         isOpen = true;
+        selling = false;
 
         if (refs.actionButton != null)
         {
@@ -70,8 +81,10 @@ public class ShopManager : MonoBehaviour
         if (refs.secondaryButton != null)
         {
             refs.secondaryButton.onClick.RemoveAllListeners();
-            refs.secondaryButton.interactable = false;   // selling comes later
+            refs.secondaryButton.onClick.AddListener(() => { if (selected != null) TrySellItem(selected); });
         }
+        WireTab(refs.stockTab, false);
+        WireTab(refs.ownTab, true);
         WireSlot(refs.headSlot,   EquipSlot.Head);
         WireSlot(refs.chestSlot,  EquipSlot.Chest);
         WireSlot(refs.weaponSlot, EquipSlot.RightHand);
@@ -116,6 +129,18 @@ public class ShopManager : MonoBehaviour
     // Prices turn red / gold with the purse.
     private void HandleGoldChanged(int _) => Refresh();
 
+    private void WireTab(Button tab, bool showsOwn)
+    {
+        if (tab == null) return;
+        tab.onClick.RemoveAllListeners();
+        tab.onClick.AddListener(() =>
+        {
+            selling = showsOwn;
+            selected = null;
+            Refresh();
+        });
+    }
+
     private void WireSlot(InventoryCellView view, EquipSlot slot)
     {
         if (view == null || view.button == null) return;
@@ -141,7 +166,7 @@ public class ShopManager : MonoBehaviour
 
         if (refs.cellTemplate != null && refs.gridContent != null)
         {
-            foreach (ItemData item in itemsForSale)
+            foreach (ItemData item in selling ? inventoryManager.OwnedItems : itemsForSale)
             {
                 if (item == null) continue;
                 InventoryCellView view = Instantiate(refs.cellTemplate, refs.gridContent);
@@ -150,7 +175,8 @@ public class ShopManager : MonoBehaviour
                 view.Show(item, IsEquipped(item), CanUse(item), item == selected);
 
                 bool owned = inventoryManager.OwnsItem(item);
-                if (owned) view.SetPrice("Owned", PriceOwned);
+                if (selling) view.SetPrice("+" + SellPrice(item) + " g", PriceOk);
+                else if (owned) view.SetPrice("Owned", PriceOwned);
                 else view.SetPrice(item.price + " g", inventoryManager.gold >= item.price ? PriceOk : PriceTooHigh);
 
                 ItemData captured = item;
@@ -168,8 +194,15 @@ public class ShopManager : MonoBehaviour
         ShowSlot(refs.weaponSlot, EquipSlot.RightHand, "Weapon");
         ShowSlot(refs.shieldSlot, EquipSlot.LeftHand,  "Shield");
 
+        MarkTab(refs.stockTab, !selling);
+        MarkTab(refs.ownTab, selling);
         if (refs.statsText != null) refs.statsText.text = "Gold: " + inventoryManager.gold;
         ShowDetails();
+    }
+
+    private static void MarkTab(Button tab, bool on)
+    {
+        if (tab != null && tab.targetGraphic != null) tab.targetGraphic.color = on ? TabOn : TabOff;
     }
 
     private void ShowSlot(InventoryCellView view, EquipSlot slot, string emptyText)
@@ -184,8 +217,11 @@ public class ShopManager : MonoBehaviour
         if (refs.detailsTitle != null)
             refs.detailsTitle.text = selected != null ? selected.itemName : "Select an item";
         if (refs.detailsBody != null)
-            refs.detailsBody.text = selected != null ? Describe(selected) : "Tap an item to see it. Tap it again to buy.";
+            refs.detailsBody.text = selected != null ? Describe(selected)
+                : selling ? "Tap an item you don't need, then press Sell."
+                : "Tap an item to see it. Tap it again to buy.";
 
+        ShowSellButton();
         if (refs.actionButton == null) return;
         refs.actionButton.gameObject.SetActive(selected != null);
         if (selected == null) return;
@@ -194,6 +230,15 @@ public class ShopManager : MonoBehaviour
         refs.actionButton.interactable = reason == null;
         if (refs.actionLabel != null)
             refs.actionLabel.text = reason ?? ("Buy  (" + selected.price + " g)");
+    }
+
+    private void ShowSellButton()
+    {
+        if (refs.secondaryButton == null) return;
+        bool owned = selected != null && inventoryManager.OwnsItem(selected);
+        refs.secondaryButton.gameObject.SetActive(owned);
+        if (owned && refs.secondaryLabel != null)
+            refs.secondaryLabel.text = "Sell  (+" + SellPrice(selected) + " g)";
     }
 
     private string Describe(ItemData item)
@@ -229,7 +274,7 @@ public class ShopManager : MonoBehaviour
 
     private void OnCellClicked(ItemData item)
     {
-        if (item == selected) TryBuyItem(item);   // second tap = buy
+        if (item == selected && !selling) TryBuyItem(item);   // second tap = buy
         else selected = item;
         Refresh();
     }
@@ -257,6 +302,21 @@ public class ShopManager : MonoBehaviour
         inventoryManager.AddItem(item);
         Debug.Log("Bought " + item.itemName + " for " + item.price + " gold.");
         Refresh();
+    }
+
+    // -- Selling -------------------------------------------------
+
+    private int SellPrice(ItemData item) => Mathf.Max(1, Mathf.RoundToInt(item.price * sellShare));
+
+    public void TrySellItem(ItemData item)
+    {
+        if (item == null || inventoryManager == null || !inventoryManager.OwnsItem(item)) return;
+
+        if (!itemsForSale.Contains(item)) itemsForSale.Add(item);   // until the scene is loaded again
+        if (selling) selected = null;
+        inventoryManager.RemoveItem(item);   // takes it off first if it is worn
+        inventoryManager.AddGold(SellPrice(item));
+        Debug.Log("Sold " + item.itemName + " for " + SellPrice(item) + " gold.");
     }
 
     // -- Helpers / old API ---------------------------------------
