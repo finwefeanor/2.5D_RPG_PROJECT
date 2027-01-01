@@ -17,10 +17,11 @@ MonoBehaviour:
   description: 
   price: 10
   slot: 4
-  defenseBonus: 0
+  defenseBonus: 8
   damageBonus: 0
   attack: {fileID: 0}
-  allowedClasses: []
+  allowedClasses:
+  - {fileID: 11400000, guid: 1b585408c03b4d4c8ea055b11055c552, type: 2}
   equipPrefab: {fileID: 919132149155446097, guid: afeb15b1b8f3e194eb3835c3a9cdd378, type: 3}
   equipPositionOffset: {x: 0, y: 0, z: 0}
   equipRotationOffset: {x: 0, y: 0, z: 0}

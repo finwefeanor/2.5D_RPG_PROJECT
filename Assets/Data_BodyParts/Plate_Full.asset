@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a0f41d59358f2f54b8b1cca94ca4d81f, type: 3}
+  m_Name: Plate_Full
+  m_EditorClassIdentifier: Assembly-CSharp::BodyPartSet
+  from: {fileID: 919132149155446097, guid: 2ecee33b5dbf0b5409a9c307e140cfd0, type: 3}
+  parts:
+  - Body
+  - ArmLeft
+  - ArmRight
+  - LegLeft
+  - LegRight
+  hides:
+  - Body
+  - ArmLeft
+  - ArmRight
+  - LegLeft
+  - LegRight
+  material: {fileID: 2100000, guid: 2c4e45dcb506560f17b3b909e7efd002, type: 2}

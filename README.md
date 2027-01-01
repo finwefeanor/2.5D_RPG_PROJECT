@@ -96,6 +96,7 @@ Assets/
   Data_Classes/       CharacterClassDefinition assets (Class_Mage, Class_Barbarian, Class_Rogue),
                       Progression_Default (XP curve, level cap, level-up VFX + sound)
   Data_Items/         ItemData assets            (Axe, Blade, Shield, Hat_For_Mage, ...)
+  Data_BodyParts/     BodyPartSet assets: parts of one KayKit character another one wears (21.13)
   Animators/          MageAnimationController (shared by ALL player visuals) + LegsMask (Avatar Mask),
                       EnemyAnimationController (+ EnemyRunnerAnimationController override),
                       SummonAnimationController (Mage's summoned skeletons),
@@ -115,7 +116,7 @@ Assets/
     VFX/              VFX_Fireball, VFX_Iceball (fireball copy, colours swapped to blue), VFX_HitSparks
     Core/             everything Build MVP Scene spawns:
                       GameManager, Player, Merchant, Enemy_0_with_sword (+ Boss_Variant),
-                      Enemy_1_Runner, Enemy_2_Zombie, Enemy_3_Knight, Summon_Prefab (spawned by the Mage skill, not placed),
+                      Enemy_1_Runner, Enemy_2_Zombie, Enemy_3_Knight, Enemy_4 - 7 (variants of the Knight, 8.5), Summon_Prefab (spawned by the Mage skill, not placed),
                       ShopCanvas, PlayerHealthBarCanvas, PauseMenuCanvas, HUDCanvas, GlobalVolume
     *PlayerVisual     MagePlayerVisual, BarbarianPlayerVisual, RoguePlayerVisual
                       (spawned at runtime by PlayerClass - NOT placed in scenes)
@@ -334,9 +335,11 @@ the character; the Rigidbody does.
 
 ### 5.4 `PlayerHealth` - health, damage, death
 
-- `TakeDamage(damage)`:
-  `mitigated = max(1, damage - EquipmentManager.GetTotalDefense())` - armour can never reduce a hit
-  below 1. Fires `GameEvents.PlayerHealthChanged`. Damage always lands.
+- **Armour** = the armour points of everything worn (`EquipmentManager.GetTotalDefense`). A second bar above the health:
+  a hit takes the armour first, only the rest goes to the health. `armourRefillDelay` (5 s) without a hit and it fills up
+  again in `armourRefillTime` (2 s). Nothing worn = no bar. A hit the armour stops completely clanks (`armourClips`)
+  and doesn't flinch. Every hit counts, also one of the armour only: it starts the 5 s again.
+- `TakeDamage(damage)`: armour, then health. Fires `GameEvents.PlayerArmourChanged` / `PlayerHealthChanged`.
 - **Flinch (stun-lock protection)** - the `Hit` trigger (Hit_A) is only set when:
   - the player is **not mid-attack** (`PlayerAttack.IsAttacking`), unless `flinchWhileAttacking` is
     ticked - so a swing the player committed to always finishes (hyper armour), and
@@ -640,9 +643,9 @@ it can't fire later by surprise.
 - A skill is an ordinary `AbilityDefinition`; it goes through the same pipeline (`StartAttack` ->
   animation -> contact-frame `DealAttackDamage` -> delivery branch). Only the source and the cooldown differ.
 - `PlayerAttack.TrySkill()` (Right mouse / Q / `GameEvents.SkillPressed` from the SKILL button):
-  - no skill, or `Time.time < skillReadyTime` (cooldown) -> ignored;
+  - no skill, or `SkillCooldownLeft(skill) > 0` -> ignored;
   - mid-swing / recovery / jumping -> remembered (`bufferedSkillTime`, same `queueTime` action queue);
-  - otherwise: `skillReadyTime = now + cooldown`, `comboRoot = null` (skills never chain),
+  - otherwise: `skillReadyAt[skill] = now + cooldown`, `comboRoot = null` (skills never chain),
     `StartAttack(skill)`, then `GameEvents.SkillUsed(cooldown)` for the HUD.
 - A basic-attack press during a skill is queued and swings right after it.
 - **Cancel window**: a queued attack / skill may cut the current clip's follow-through once
@@ -652,8 +655,9 @@ it can't fire later by surprise.
   like a combo step. Never into the SAME clip (`animatorIndex` equal): a state crossfading into
   itself would make `swingTime` jump between the two copies, so repeating an attack waits for the
   clip's normal exit. Nothing queued = nothing cut.
-- `ResetAttackState` (class switch) clears the cooldown; `SkillButtonUI` resets its overlay on
-  `OnPlayerClassChanged`.
+- **Every skill has its own cooldown** (`skillReadyAt`, one entry per `AbilityDefinition`): use one, press F2, use the next.
+  `SkillButtonUI` shows the cooldown of the skill that is on the button (`SkillCooldownLeft`). No mana for now.
+- `ResetAttackState` (class switch) clears all cooldowns.
 - Skill assets are separate from weapon attacks: `Skill_Leap` uses the JumpChop clip (AttackIndex 1)
   with its own damage (1.8), range (2), cooldown (3 s) and a 6 m leap (7.9). The Axe has its own overhead
   `Attack_1H_Chop` (AttackIndex 5), so the jump chop is Barbarian-only.
@@ -910,7 +914,8 @@ The ground needs a `NavMeshSurface` (AI Navigation package). **Re-bake** it afte
 ### 8.4 `EnemyHealthBar`
 
 World-space slider above the enemy. Subscribes to the enemy's own `OnHealthChanged` (per-enemy C#
-event, not `GameEvents`) and billboards toward the camera in `LateUpdate`.
+event, not `GameEvents`) and billboards toward the camera in `LateUpdate`. An enemy whose shield has strength (21.9) gets
+a second, thin steel bar above it.
 
 ### 8.5 Enemy types
 
@@ -921,7 +926,10 @@ event, not `GameEvents`) and billboards toward the camera in `LateUpdate`.
 | `Enemy_1_Runner` | variant | **Running_A** (`moveClipSpeed` 3.3) | 20 | 4.2 | `attackAnimSpeed` 1.3, recovery 0.15 | detectRange 7, flinchImmunity 0.8, gold 8 |
 | `Enemy_2_Zombie` | variant | **Zombie_Walk** (`moveClipSpeed` 0.7) | 60 | 0.9 | Zombie_Attack (double claw), dmg 3, recovery 0.9 | no sword, no cloak, turnSpeed 200, detectRange 5, gold 6 |
 | `Enemy_3_Knight` | own prefab | **Running_A** (`moveClipSpeed` 3.4) | 120 | 3.4 | 4 attacks (list), dmg 4, recovery 0.6 | Blocks with the shield (21.9). detectRange 7, flinchImmunity 2, knockbackResist 0.3, gold 15, XP 25 |
-| `Enemy_4_Knight_Strong` | variant of the Knight | Running_A | 220 | 3.1 | dmg 6 | scale 1.25, blocks everything from the front, staggers 1.6 s after it (21.9), gold 30, XP 60 |
+| `Enemy_4_Knight_Strong` | variant of the Knight | Running_A | 220 | 3.1 | dmg 6 | scale 1.25, blocks everything from the front until its shield strength (2) is gone, then staggers 1.6 s (21.9), gold 30, XP 60 |
+| `Enemy_5_Skeleton_Knight` | variant of the Knight | Running_A | 120 | 3.4 | dmg 4 | horned skull, knight body, bone arms and legs (21.13). Fights like the Knight. gold 15, XP 25 |
+| `Enemy_6_Skeleton_Knight_Strong` | variant of the Knight | Running_A | 220 | 3.1 | dmg 6 | horned skull, full plate. Fights like the strong Knight. gold 30, XP 60 |
+| `Enemy_7_Skeleton_Knight_Elite` | variant of the Knight | Running_A | 350 | 3.2 | dmg 8 | skull in the Knight's helmet with visor, red cape, scale 1.35, shield strength 3, strikes back more often, always a potion, gold 60, XP 150 |
 
 The base skeleton and the runner share the same run. The runner is a Prefab Variant (inherits every fix to the base) whose Animator uses
 **`EnemyRunnerAnimationController`** - an *Animator Override Controller* of EnemyAnimationController
@@ -1010,7 +1018,8 @@ entry = only the ice ball's own shatter).
 | `itemName`, `icon`, `description` | Identity. **`itemName` is the save key** - renaming breaks old saves. `icon` is filled by Generate Item Icons |
 | `price` | Shop price |
 | `slot` | `None, Head, Chest, RightHand, LeftHand` |
-| `defenseBonus` | Subtracted from incoming damage (min 1 damage) |
+| `defenseBonus` | Armour points: size of the armour bar (5.4) |
+| `bodyParts` | Chest items: a `BodyPartSet` the body wears meanwhile, real armour (21.13). Empty = the class's own chest piece |
 | `damageBonus` | Added to every player hit |
 | `attack` | `AbilityDefinition` this item grants in the RightHand slot |
 | `allowedClasses` | Empty = every class. Otherwise only these classes may buy / equip |
@@ -1066,9 +1075,9 @@ Builder -> Build Inventory + Shop Grid`** (13); its refs live in `InventoryGridR
 - **Right - items**: a scrolling 6-column grid, one `InventoryCellView` per owned item (copied from the
   inactive `CellTemplate`): icon (or the item's `outfitColor` swatch), name, gold **E** badge when
   equipped, dark cover when the current class can't use it.
-- **Bottom - details**: name, slot, defense / damage bonus, attack (+ damage type), allowed classes,
+- **Bottom - details**: name, slot, armour / damage bonus, attack (+ damage type), allowed classes,
   description; **Equip / Unequip** button ("Mage only" and disabled when the class can't use it).
-  Header: total Defense / Damage from equipment.
+  Header: total Armour / Damage from equipment.
 - Tap a cell = select (gold frame). Tap the selected cell again, or the button = equip / unequip.
   Tapping a filled slot selects its item.
 - Redraws on `OnInventoryChanged`, `OnEquipmentChanged` and `OnPlayerClassChanged`. A selection that
@@ -1148,6 +1157,7 @@ Resume can't un-freeze the game under the picker.
 | Event | Fired by | Listened to by |
 |---|---|---|
 | `OnPlayerHealthChanged(current, max)` | `PlayerHealth`, `PlayerClass.SetClass` | `PlayerHealthUI` |
+| `OnPlayerArmourChanged(current, max)` | `PlayerHealth` | `PlayerStatsHUD` |
 | `OnGoldChanged(gold)` | `InventoryManager` | `PlayerStatsHUD`, `ShopManager` |
 | `OnInventoryChanged()` | `InventoryManager` | `InventoryUIController`, `ShopManager`, `WeaponSwitcher` |
 | `OnPlayerClassChanged(class)` | `PlayerClass` | `PlayerStatsHUD`, `ShopManager`, `InventoryUIController` |
@@ -1271,22 +1281,26 @@ Impact values (hit stop, shake, knockback, stun, AoE): table in 21.3.
 > testing movement. Lower `cancelFrom` = faster attack chaining = more DPS. Re-check when balancing;
 > the plan was `cancelFrom` >= `moveCancelFrom`.
 
-### Items (all price 10)
+### Items (price 10, plate armour 90 / 180)
 
-| Item | Slot | Def | Dmg | Grants attack | Classes |
+| Item | Slot | Armour | Dmg | Grants attack | Classes |
 |---|---|---|---|---|---|
 | Blade | RightHand | 0 | 0 | Attack_1H_Slice | any |
 | Axe | RightHand | 0 | 25 | Attack_1H_Chop | any |
-| Shield | LeftHand | 0 | 0 | - | any |
-| Hat_For_Mage | Head | 5 | 0 | - | Mage |
+| Shield | LeftHand | 8 | 0 | - | Barbarian |
+| Hat_For_Mage | Head | 1 | 0 | - | Mage |
 | ChestItem_For_Mage | Chest | 2 | 3 | - | Mage |
-| Helmet_For_Warrior | Head | 0 | 0 | - | Barbarian |
-| Cloak_For_Warrior | Chest | 5 | 0 | - | Barbarian |
-| Hood_For_Rogue | Head | 0 | 0 | - | Rogue |
-| Cape_For_Rogue | Chest | 0 | 0 | - | Rogue |
+| Helmet_For_Warrior | Head | 4 | 0 | - | Barbarian |
+| Cloak_For_Warrior | Chest | 10 | 0 | - | Barbarian |
+| Breastplate | Chest | 15 | 0 | - | Barbarian |
+| Full_Plate | Chest | 20 | 0 | - | Barbarian, level 2 |
+| Hood_For_Rogue | Head | 1 | 0 | - | Rogue |
+| Cape_For_Rogue | Chest | 2 | 0 | - | Rogue |
 | Crossbow | RightHand | 0 | 0 | Ranged_Bow_Release | Rogue |
 | Mage_Staff | RightHand | 0 | 0 | Attack_Staff_Fireball | Mage |
 | Ice_Staff | RightHand | 0 | 0 | Attack_Staff_Iceball | Mage |
+
+> Only the Barbarian gets real armour (up to 32: plate 20 + shield 8 + helmet 4). Mage and Rogue reach 3.
 
 > Balance note: the Axe's `damageBonus 25` is huge compared to base damage 9-14. Expect it to be
 > retuned when the progression phase adds stat growth.
@@ -1352,6 +1366,8 @@ events with the Attack Events tool.
 **Other move clip** (like the runner): `Create -> Animator Override Controller`, Controller =
 EnemyAnimationController, override Walking_B with the clip (Loop Time on!), assign it to the
 variant's Animator. Set `moveClipSpeed` to the clip's own speed so the feet match.
+
+**Other head, arms, armour** on a KayKit character: no new model, a `BodyPartSet` (21.13).
 
 **Other model** (zombie, ...): duplicate the base prefab (not a variant - the visual child changes),
 swap the visual, keep `AnimationEventRelay` on the Animator object. Example: `Enemy_3_Knight` (8.5). The
@@ -1566,6 +1582,8 @@ Progression / later (20.6)
 | `ArrowProjectile` | projectile prefab | Flies straight, damages the first Enemy it touches, removed on contact or after projectileRange |
 | `AttackButtonRelay` | HUDCanvas | Attack button -> `GameEvents.AttackPressed` |
 | `AttackStateLogger` | - | Legacy debug behaviour |
+| `BodyPartSet` | asset | Parts of one KayKit character for another one (21.13) |
+| `BodyParts` | enemy root / player visual | Wears a `BodyPartSet` on its own bones |
 | `CharacterClassDefinition` | asset | One class: visual, stats, unarmed attack |
 | `CombatFeedback` | GameManager | Damage numbers, typed hit sparks, per-Animator hit stop (21.3) |
 | `CharacterMotor` | player visuals | Legacy root-motion helper |
@@ -1600,7 +1618,7 @@ Progression / later (20.6)
 | `GroundIce` | VFX_GroundIce | Frost Nova's ice on the ground: disc on the real ground + spikes (21.8) |
 | `HillPace` | plain class | Slower uphill: player, enemies, summons |
 | `IceMesh` | - | Builds ice spikes as one mesh, for the two above |
-| `HitImpact` | - | Struct: hitStop / knockback / stun / freeze travelling with a hit; also `EnemyDamageReport` |
+| `HitImpact` | - | Struct: hitStop / knockback / stun / freeze / weight travelling with a hit; also `EnemyDamageReport` |
 | `HitReaction` | enemy root | White flash (emission) + procedural lean away from the hit |
 | `ICombatAnimationReceiver` | interface | What `AnimationEventRelay` / `EnemyAttackState` call: `Enemy`, `Summon` |
 | `ICombatTarget` | interface | What an enemy can attack: `PlayerHealth`, `Summon` |
@@ -1637,12 +1655,12 @@ Progression / later (20.6)
 | `PlayerController` | Player | Movement: walk / run, falling, ground check, legs layer weight, leap / dash paths, blink |
 | `PlayerDash` | Player | Dash / blink: charges, direction, invulnerability; cancels attacks |
 | `PlayerDashState` | Dash state (behaviour) | Feeds the Dash clip's normalized time to `PlayerDash` |
-| `PlayerHealth` | Player | HP, damage after armour, death |
+| `PlayerHealth` | Player | Armour, HP, death |
 | `PlayerHealthUI` | PlayerHealthBarCanvas | Health slider |
 | `PlayerInventory` | - | Legacy outfit system |
 | `PlayerRefs` | Player | Component cache, registers with GameManager |
 | `PlayerProgression` | Player | Level + XP, takes kill XP, level-up -> `PlayerClass.RefreshStats` |
-| `PlayerStatsHUD` | PlayerHealthBarCanvas | XP bar, class + level + gold under the health bar |
+| `PlayerStatsHUD` | PlayerHealthBarCanvas | Armour bar, XP bar, class + level + gold around the health bar |
 | `PlayerSummons` | Player | Spawns / caps / despawns the Mage's summons |
 | `Portal` | Portal | Walk in: saves and loads Target Scene |
 | `RandomSound` | static | One clip from a set, never twice in a row, random pitch |
@@ -2165,7 +2183,12 @@ player's ability. A **stagger** is the enemy's own price for blocking; `Enemy.Op
 - The Animator needs `Guard`, `BlockHit`, `Staggered` and the five block / stagger states (KnightAnimationController).
 - A blocked hit shows "Block" or the smaller damage in `blockColor`, and plays Shield_Block_01-03 instead of the
   weapon's hit sound (`Enemy.TakeDamage` returns false).
-- Weak = `Enemy_3_Knight` (0.5, flinch 0.5 s; chances 0.5 / 0.6 / 0.7, cooldown 3), strong = `Enemy_4_Knight_Strong` (1, stagger 1.6 s;
+- **Shield strength** (`strength`, 0 = off): the shield holds until its strength is used up, only then comes the opening. A
+  blocked hit costs the ability's `damageMultiplier` (`HitImpact.weight`), a shot from a distance `shotShare` (0.5) of it, a
+  summon's hit 0.5. `strengthRefill` (6 s) without a blocked hit = as new; after a break it starts new as well. While it holds,
+  the enemy strikes back at once with `counterChance`. Bar over its head (8.4).
+  With strength 2: the 3-hit dagger combo breaks it with the last hit, sword and axe with 2 hits, the crossbow with 4 bolts.
+- Weak = `Enemy_3_Knight` (0.5, flinch 0.5 s; chances 0.5 / 0.6 / 0.7, cooldown 3), strong = `Enemy_4_Knight_Strong` (1, strength 2, stagger 1.6 s;
   0.7 / 0.7 / 0.9, cooldown 2.5).
 
 **Attack list** (`Enemy.attackMoves`): index, weight, damage factor, own hit arc. One at random per swing, never the same
@@ -2269,10 +2292,27 @@ with one weapon there is no bar.
 A double tap never sells. Worn items can be sold too; for a sold weapon the next usable one goes into the hand. He keeps
 what he bought until the scene is loaded again, so it can be bought back at the full price.
 
-### 21.13 Next / todo and brainstorm
+### 21.13 Body parts: skeleton knights, plate armour
+
+All medium KayKit characters have the same skeleton (Rig_Medium), so one can wear the parts of another: the meshes are
+drawn on the bones of the wearer and follow every animation. Nothing is copied into the prefab, no new model is needed.
+- **`BodyPartSet`** (`Create -> RPG -> Body Part Set`, in `Data_BodyParts`): `From` = the FBX the parts come from, `Parts` = what to
+  take, `Hides` = what disappears on the wearer, `Material` (empty = from the FBX). Names are the ends of the object names in
+  the FBX: Head, Jaw, Eyes, Helmet, HelmetVisor, Body, ArmLeft, ArmRight, LegLeft, LegRight, Cape, Cloak, Hat, Hood.
+- **`BodyParts`** on an enemy root wears `Look` from the start. Shown in the editor too, but not saved there. The player gets it
+  from `CharacterVisualController`, which wears the `bodyParts` of the chest item.
+- **New combination**: a new Body Part Set, a prefab variant of `Enemy_3_Knight`, add `BodyParts`, drag the set into `Look`.
+- Heads and helmets hang on one bone only, so a head swap can't clip in any animation. Arms, legs and bodies bend with
+  several bones: look at the shoulders and hips once, thick arms can stick out of a thin body.
+- A paid KayKit character works the same way if it is a medium one. The large characters have another skeleton.
+- Now: `Skull_Horned_Bone_Limbs` (Enemy_5), `Skull_Horned` (6), `Skull` (7), `Plate_Breast` and `Plate_Full` (Barbarian).
+
+### 21.14 Next / todo and brainstorm
 - Ranged enemy: keeps its distance (`surround` off). Per attack "hits other enemies: yes / no": some shots pass through,
   some hurt other enemies, so the player can kite them into each other.
 - Decide `holdAttack` (21.4); the same for holding ATTACK on the phone.
+- More body part combinations: other heads for the skeletons, armour for later characters.
+- Mana / energy for skills: undecided, cooldowns only for now.
 - Knight as a boss: fixed attack patterns, shield bash (Melee_Block_Attack).
 - Check the touch layout on real phones (small and long screens).
 - **Hero models** from KayKit Adventurers (Barbarian, Mage, Rogue) instead of the skeletons - undecided.

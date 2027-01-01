@@ -36,7 +36,8 @@ public class ItemData : ScriptableObject
 
     [Header("Equipment")]
     public EquipSlot slot       = EquipSlot.None; // None = not equippable
-    public int defenseBonus     = 0;              // added to armor when equipped
+    [Tooltip("Armour points while worn: a second bar that is lost before health and fills up again (PlayerHealth).")]
+    public int defenseBonus     = 0;
     public int damageBonus      = 0;              // reserved for weapons later
 
     [Tooltip("Attack this item grants when in the RightHand slot. Null = falls back to unarmed.")]
@@ -83,5 +84,8 @@ public class ItemData : ScriptableObject
     public bool aimWhileAttacking = false;
 
     [Header("3D Visual")]
+    [Tooltip("Chest items: real armour that replaces parts of the body (plate). Empty = the class's own " +
+             "chest piece (cloak, cape) is shown.")]
+    public BodyPartSet bodyParts;
     public Color outfitColor    = Color.white;    // color applied to outfit object
 }

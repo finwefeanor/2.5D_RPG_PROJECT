@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class PlayerAttack : MonoBehaviour
@@ -89,7 +90,8 @@ public class PlayerAttack : MonoBehaviour
     private float bufferedPressTime = -1f;   // < 0 = nothing remembered
 
     // --- Class skill ---
-    private float skillReadyTime = 0f;       // cooldown ends at this Time.time
+    // Every skill has its own cooldown: when it can be used again (Time.time). Not listed = ready.
+    private readonly Dictionary<AbilityDefinition, float> skillReadyAt = new Dictionary<AbilityDefinition, float>();
     private float bufferedSkillTime = -1f;   // skill pressed mid-swing / mid-jump
 
     // How many attack states are playing. Normally 0 or 1; it is 2 for a moment while one
@@ -221,7 +223,7 @@ public class PlayerAttack : MonoBehaviour
     // On cooldown the press does nothing, so it doesn't stop a walk either.
     private void PressSkill(bool withMouse)
     {
-        if (CurrentSkill == null || Time.time < skillReadyTime) return;
+        if (CurrentSkill == null || SkillCooldownLeft(CurrentSkill) > 0f) return;
         CancelApproach();
         RememberPress(withMouse, withMouse ? EnemyUnderCursor() : null);
         TrySkill();
@@ -371,7 +373,7 @@ public class PlayerAttack : MonoBehaviour
     {
         AbilityDefinition skill = CurrentSkill;
         if (skill == null) return;
-        if (Time.time < skillReadyTime) return;   // on cooldown: ignored (the button shows it)
+        if (SkillCooldownLeft(skill) > 0f) return;   // on cooldown: ignored (the button shows it)
 
         // Busy (swing, recovery, jump): remember it and cast as soon as it's allowed.
         if (IsAttacking || Time.time < nextAttackTime || JumpBlocksAttack)
@@ -384,10 +386,14 @@ public class PlayerAttack : MonoBehaviour
         bufferedSkillTime = -1f;
         bufferedPressTime = -1f;   // the skill replaces a remembered basic attack
         comboRoot = null;          // skills never chain (TryChainCombo drops the chain)
-        skillReadyTime = Time.time + skill.cooldown;
+        skillReadyAt[skill] = Time.time + skill.cooldown;
         StartAttack(skill, AttackHash);
         GameEvents.SkillUsed(skill.cooldown);
     }
+
+    // Seconds until this skill can be used again, 0 = ready. Also asked by SkillButtonUI.
+    public float SkillCooldownLeft(AbilityDefinition skill) =>
+        skill != null && skillReadyAt.TryGetValue(skill, out float ready) ? Mathf.Max(0f, ready - Time.time) : 0f;
 
     private void TryBufferedSkill()
     {
@@ -767,7 +773,7 @@ public class PlayerAttack : MonoBehaviour
         nextAttackTime     = 0f;
         bufferedPressTime  = -1f;   // a press made before a class switch must not fire after it
         bufferedSkillTime  = -1f;
-        skillReadyTime     = 0f;    // new class, new skill: start ready
+        skillReadyAt.Clear();       // new class, new skills: start ready
         contactDone        = false;
         cutByMovement = false;
         CancelApproach();
@@ -823,7 +829,7 @@ public class PlayerAttack : MonoBehaviour
         AbilityDefinition next = null;
         bool isSkill = false;
         if (bufferedSkillTime >= 0f && Time.time - bufferedSkillTime <= queueTime &&
-            CurrentSkill != null && Time.time >= skillReadyTime)
+            CurrentSkill != null && SkillCooldownLeft(CurrentSkill) <= 0f)
         {
             next = CurrentSkill;
             isSkill = true;
@@ -840,7 +846,7 @@ public class PlayerAttack : MonoBehaviour
         if (isSkill)
         {
             comboRoot = null;
-            skillReadyTime = Time.time + next.cooldown;
+            skillReadyAt[next] = Time.time + next.cooldown;
             StartAttack(next, ComboNextHash);
             GameEvents.SkillUsed(next.cooldown);
         }

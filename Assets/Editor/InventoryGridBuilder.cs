@@ -105,7 +105,7 @@ public static class InventoryGridBuilder
         // -- Header ------------------------------------------------
         MakeText(pt, "TitleText", isShop ? "Merchant" : "Inventory", new Vector2(-560f, top - 50f),
                  new Vector2(520f, 64f), 44, FontStyle.Bold, Gold, TextAnchor.MiddleLeft);
-        refs.statsText = MakeText(pt, "StatsText", isShop ? "Gold: 0" : "Defense +0    Damage +0",
+        refs.statsText = MakeText(pt, "StatsText", isShop ? "Gold: 0" : "Armour +0    Damage +0",
                  new Vector2(-560f, top - 104f), new Vector2(520f, 40f), 28, FontStyle.Bold,
                  isShop ? Gold : Color.white, TextAnchor.MiddleLeft);
         refs.closeButton = MakeButton(pt, "CloseButton", "X", new Vector2(PanelW / 2f - 60f, top - 50f),

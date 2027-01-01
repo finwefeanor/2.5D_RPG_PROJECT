@@ -228,7 +228,7 @@ public class InventoryUIController : MonoBehaviour
     private void ShowStats()
     {
         if (refs.statsText == null || equipmentManager == null) return;
-        refs.statsText.text = "Defense +" + equipmentManager.GetTotalDefense() +
+        refs.statsText.text = "Armour +" + equipmentManager.GetTotalDefense() +
                               "    Damage +" + equipmentManager.GetTotalDamageBonus();
     }
 
@@ -236,7 +236,7 @@ public class InventoryUIController : MonoBehaviour
     {
         var sb = new StringBuilder();
         sb.Append(SlotName(item.slot));
-        if (item.defenseBonus != 0) sb.Append("   Defense +").Append(item.defenseBonus);
+        if (item.defenseBonus != 0) sb.Append("   Armour +").Append(item.defenseBonus);
         if (item.damageBonus != 0)  sb.Append("   Damage +").Append(item.damageBonus);
         if (item.attack != null)
         {

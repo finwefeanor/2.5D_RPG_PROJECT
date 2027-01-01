@@ -245,7 +245,7 @@ public class ShopManager : MonoBehaviour
     {
         var sb = new StringBuilder();
         sb.Append(SlotName(item.slot)).Append("   Price ").Append(item.price).Append(" g");
-        if (item.defenseBonus != 0) sb.Append("   Defense +").Append(item.defenseBonus);
+        if (item.defenseBonus != 0) sb.Append("   Armour +").Append(item.defenseBonus);
         if (item.damageBonus != 0)  sb.Append("   Damage +").Append(item.damageBonus);
         if (item.attack != null)
         {

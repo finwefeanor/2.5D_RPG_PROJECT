@@ -17,7 +17,7 @@ MonoBehaviour:
   description: Chest Armor for Warrior
   price: 10
   slot: 1
-  defenseBonus: 5
+  defenseBonus: 1
   damageBonus: 0
   attack: {fileID: 0}
   allowedClasses:

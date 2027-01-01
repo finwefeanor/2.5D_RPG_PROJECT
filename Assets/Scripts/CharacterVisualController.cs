@@ -22,6 +22,8 @@ public class CharacterVisualController : MonoBehaviour
     public Transform rightHandSocket;
     public Transform leftHandSocket;
 
+    private BodyParts _bodyParts;   // on the model: chest items that replace parts of the body
+
     private EquipmentManager _equipmentManager;
     private Material _chestMaterial;
 
@@ -45,6 +47,9 @@ public class CharacterVisualController : MonoBehaviour
         chestPiece      = v.chestPiece;
         rightHandSocket = v.rightHandSocket;
         leftHandSocket  = v.leftHandSocket;
+
+        _bodyParts = v.GetComponent<BodyParts>();
+        if (_bodyParts == null) _bodyParts = v.gameObject.AddComponent<BodyParts>();
 
         // Own material copy for the chest piece, so tinting it doesn't recolour the
         // whole shared KayKit 'skeleton' material (every skeleton in the scene uses it).
@@ -97,10 +102,14 @@ public class CharacterVisualController : MonoBehaviour
         var rightHandItem = _equipmentManager.GetEquipped(EquipSlot.RightHand); //added
         var leftHandItem = _equipmentManager.GetEquipped(EquipSlot.LeftHand); //added
 
+        // Real armour takes the place of body parts. The cloak would stick through it.
+        BodyPartSet armour = chestItem != null ? chestItem.bodyParts : null;
+        if (_bodyParts != null) _bodyParts.Wear(armour);
+
         // Chest piece: shown while a Chest item is equipped, tinted by its outfitColor.
         if (chestPiece != null)
         {
-            chestPiece.SetActive(chestItem != null);
+            chestPiece.SetActive(chestItem != null && armour == null);
             if (chestItem != null && _chestMaterial != null)
                 _chestMaterial.color = chestItem.outfitColor;
         }

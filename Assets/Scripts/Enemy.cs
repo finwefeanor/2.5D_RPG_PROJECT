@@ -854,7 +854,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         {
             // A push would stun it for a moment and with that drop the shield: not from an arrow.
             if (!block.IsFar(attacker)) StartKnockback(push, impact);
-            block.OnBlocked(attacker);
+            block.OnBlocked(attacker, impact);
             return false;
         }
 
@@ -873,6 +873,9 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         staggered = true;
         animator.SetBool(StaggeredHash, true);
     }
+
+    // From behind the shield (EnemyBlock): the next swing doesn't wait for the recovery.
+    public void StrikeBack() => nextAttackTime = 0f;
 
     private void UpdateStagger()
     {
@@ -909,7 +912,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
             byPlayer = attacker is PlayerHealth,
             killed = killed,
             blocked = blocked,
-            stagger = blocked && !killed ? block.StaggerTime(attacker) : 0f
+            stagger = blocked && !killed ? block.StaggerTime(attacker, impact) : 0f
         });
     }
 

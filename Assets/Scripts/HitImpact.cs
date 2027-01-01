@@ -33,6 +33,9 @@ public struct HitImpact
     [Tooltip("A raised shield doesn't help against it (EnemyBlock).")]
     public bool ignoresBlock;
 
+    [Tooltip("How much shield strength it costs to block it (EnemyBlock). 0 = a light hit.")]
+    public float weight;
+
     public static HitImpact None => default;
 
     // Pushes, stuns or freezes: shown bigger; a push / stun plays Hit_A even inside the flinch immunity.
@@ -47,7 +50,8 @@ public struct HitImpact
             knockback = a.knockback,
             stun = a.stunDuration,
             freeze = a.freezeDuration,
-            ignoresBlock = a.ignoresBlock
+            ignoresBlock = a.ignoresBlock,
+            weight = a.damageMultiplier
         };
     }
 }

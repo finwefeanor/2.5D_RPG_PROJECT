@@ -17,7 +17,7 @@ MonoBehaviour:
   description: 
   price: 10
   slot: 1
-  defenseBonus: 0
+  defenseBonus: 1
   damageBonus: 0
   attack: {fileID: 0}
   allowedClasses:

@@ -58,6 +58,8 @@ public static class GameEvents
     public static void PlayerHealthChanged(int current, int max) => OnPlayerHealthChanged?.Invoke(current, max);
     public static void InventoryChanged() => OnInventoryChanged?.Invoke();
 
+    public static event Action<int, int> OnPlayerArmourChanged;     // current, max (0 = wears none)
+    public static void PlayerArmourChanged(int current, int max) => OnPlayerArmourChanged?.Invoke(current, max);
     public static event Action<PlayerHealth, int> OnPlayerHealed;    // potion: health points given back
     public static void PlayerHealed(PlayerHealth player, int amount) => OnPlayerHealed?.Invoke(player, amount);
     public static event Action<string> OnNotice;                    // short message on the screen (GoalGuide)

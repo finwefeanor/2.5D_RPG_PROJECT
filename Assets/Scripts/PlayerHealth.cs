@@ -2,7 +2,9 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// Player health: armour mitigation, flinch, death.
+// Player health: armour, flinch, death.
+// Armour (sum of the worn items' points) is lost before health and fills up again after a while
+// without a hit. A hit the armour stops completely doesn't flinch and clanks instead of hurting.
 // Lives on the Player root. The hurt sound normally comes from the Hit_A clip's
 // PlayHitSound Animation Event (so it matches the visible flinch); when a hit does
 // NOT flinch, TakeDamage plays it directly instead - but at most once per
@@ -26,6 +28,25 @@ public class PlayerHealth : MonoBehaviour, ICombatTarget
     private float nextHurtSoundTime = 0f;   // one hurt sound per flinchImmunity window
     private int lastHurtClip = -1;
     // Health UI listens to GameEvents.OnPlayerHealthChanged (the old per-player event was unused).
+
+    [Header("Armour")]
+    [Tooltip("Seconds without a hit until the armour starts to fill up again.")]
+    public float armourRefillDelay = 5f;
+    [Tooltip("Seconds it takes from empty to full.")]
+    public float armourRefillTime = 2f;
+    [Tooltip("Hit stopped by the armour, one at random, through playerHitSound.")]
+    public AudioClip[] armourClips;
+    [Range(0f, 1f)]
+    public float armourVolume = 0.45f;
+
+    private float armour;          // points left; whole ones count
+    private float armourRefillAt;  // Time.time
+    private int shownArmour = -1;
+    private int shownMaxArmour = -1;
+    private int lastArmourClip = -1;
+
+    public int MaxArmour => equipmentManager != null ? equipmentManager.GetTotalDefense() : 0;
+    public int Armour => Mathf.FloorToInt(armour + 0.001f);
 
     [Header("Flinch (stun-lock protection)")]
     [Tooltip("After a flinch, further hits still deal damage but don't play Hit_A again for " +
@@ -84,8 +105,39 @@ public class PlayerHealth : MonoBehaviour, ICombatTarget
         else Debug.LogWarning("PlayerHealth: no PlayerHealthBarCanvas in scene.", this);
 
         GameEvents.PlayerHealthChanged(health, maxHealth); // initial value for UI
+        ShowArmour();
+    }
 
-        
+    void Update()
+    {
+        if (isDead) return;
+        int max = MaxArmour;
+        if (armour > max) armour = max;   // something was taken off
+        else if (armour < max && Time.time >= armourRefillAt)
+            armour = Mathf.Min(max, armour + max * Time.deltaTime / Mathf.Max(0.01f, armourRefillTime));
+        ShowArmour();
+    }
+
+    // Tells the HUD, only when a number changed.
+    private void ShowArmour()
+    {
+        int max = MaxArmour;
+        if (Armour == shownArmour && max == shownMaxArmour) return;
+        shownArmour = Armour;
+        shownMaxArmour = max;
+        GameEvents.PlayerArmourChanged(shownArmour, shownMaxArmour);
+    }
+
+    // Takes what it can from the hit and gives back the rest.
+    private int ThroughArmour(int damage)
+    {
+        armourRefillAt = Time.time + armourRefillDelay;
+        int caught = Mathf.Min(Armour, damage);
+        if (caught <= 0) return damage;
+        armour = Armour - caught;
+        ShowArmour();
+        lastArmourClip = RandomSound.Layer(playerHitSound, armourClips, armourVolume, lastArmourClip);
+        return damage - caught;
     }
 
     public bool TakeDamage(int damage)
@@ -93,10 +145,10 @@ public class PlayerHealth : MonoBehaviour, ICombatTarget
         if (isDead) return false;
         if (dash != null && dash.IsInvulnerable) return false;   // dodged (dash / blink window)
 
-        int defense = equipmentManager != null ? equipmentManager.GetTotalDefense() : 0;
-        int mitigated = Mathf.Max(1, damage - defense);
+        damage = ThroughArmour(damage);
+        if (damage <= 0) return true;   // hit the armour only: no pain, no flinch
 
-        health -= mitigated;
+        health -= damage;
         GameEvents.PlayerHealthChanged(health, maxHealth);
 
         if (health <= 0)

@@ -2,7 +2,8 @@
 //  PlayerStatsHUD.cs  -  Assets/Scripts/
 //  Sits on the PlayerHealthBarCanvas prefab root.
 //
-//  Under the health bar: a thin gold XP bar, then
+//  Above the health bar: a thin steel armour bar (only while armour
+//  is worn). Under it: a thin gold XP bar, then
 //  "Class  Lv N" and the gold. Builds its own UI in code,
 //  positioned from the "Slider" child, so there is nothing to
 //  wire. Event-driven:
@@ -23,8 +24,13 @@ public class PlayerStatsHUD : MonoBehaviour
     private static readonly Color XpBack = new Color(0f, 0f, 0f, 0.55f);
     private static readonly Color XpFill = new Color(0.95f, 0.78f, 0.25f, 1f);
 
+    private static readonly Color ArmourFill = new Color(0.68f, 0.78f, 0.88f, 1f);
+    private const float ArmourBarHeight = 5f;
+
     private Text label;
     private RectTransform xpFill;
+    private GameObject armourBar;
+    private RectTransform armourFill;
     private string className = "";
     private int gold;
     private int level = 1;
@@ -37,6 +43,7 @@ public class PlayerStatsHUD : MonoBehaviour
         GameEvents.OnGoldChanged        += HandleGold;
         GameEvents.OnPlayerClassChanged += HandleClass;
         GameEvents.OnXpChanged          += HandleXp;
+        GameEvents.OnPlayerArmourChanged += HandleArmour;
     }
 
     void OnDisable()
@@ -44,6 +51,7 @@ public class PlayerStatsHUD : MonoBehaviour
         GameEvents.OnGoldChanged        -= HandleGold;
         GameEvents.OnPlayerClassChanged -= HandleClass;
         GameEvents.OnXpChanged          -= HandleXp;
+        GameEvents.OnPlayerArmourChanged -= HandleArmour;
     }
 
     void Start()
@@ -53,6 +61,7 @@ public class PlayerStatsHUD : MonoBehaviour
         if (player != null)
         {
             if (player.Inventory != null) gold = player.Inventory.gold;
+            if (player.Health != null) HandleArmour(player.Health.Armour, player.Health.MaxArmour);
             if (player.Class != null && player.Class.Definition != null)
                 className = player.Class.Definition.className;
             if (player.Progression != null)
@@ -65,6 +74,12 @@ public class PlayerStatsHUD : MonoBehaviour
     }
 
     private void HandleGold(int newGold) { gold = newGold; Redraw(); }
+
+    private void HandleArmour(int current, int max)
+    {
+        armourBar.SetActive(max > 0);
+        if (max > 0) armourFill.anchorMax = new Vector2(Mathf.Clamp01((float)current / max), 1f);
+    }
 
     private void HandleClass(CharacterClassDefinition c)
     {
@@ -93,36 +108,22 @@ public class PlayerStatsHUD : MonoBehaviour
     private void BuildUI()
     {
         // Where the health bar ends (top-left anchored canvas units).
-        float left = 10f, bottom = -30f, width = 160f;
+        float left = 10f, bottom = -30f, width = 160f, top = -4f;
         var bar = transform.Find("Slider") as RectTransform;
         if (bar != null)
         {
             left   = bar.anchoredPosition.x - bar.sizeDelta.x * bar.pivot.x;
             bottom = bar.anchoredPosition.y - bar.sizeDelta.y * bar.pivot.y;
             width  = bar.sizeDelta.x;
+            top    = bottom + bar.sizeDelta.y;
         }
 
-        // XP bar: dark back + gold fill that grows from the left (anchorMax.x = progress).
-        var back = new GameObject("XpBar", typeof(RectTransform), typeof(Image));
-        back.transform.SetParent(transform, false);
-        var brt = (RectTransform)back.transform;
-        brt.anchorMin = brt.anchorMax = new Vector2(0f, 1f);
-        brt.pivot = new Vector2(0f, 1f);
-        brt.sizeDelta = new Vector2(width, xpBarHeight);
-        brt.anchoredPosition = new Vector2(left, bottom - gapBelowBar);
-        var backImg = back.GetComponent<Image>();
-        backImg.color = XpBack;
-        backImg.raycastTarget = false;
+        xpFill = MakeBar("XpBar", new Vector2(left, bottom - gapBelowBar), new Vector2(width, xpBarHeight), XpFill);
 
-        var fill = new GameObject("XpFill", typeof(RectTransform), typeof(Image));
-        fill.transform.SetParent(back.transform, false);
-        xpFill = (RectTransform)fill.transform;
-        xpFill.anchorMin = Vector2.zero;
-        xpFill.anchorMax = new Vector2(0f, 1f);
-        xpFill.offsetMin = xpFill.offsetMax = Vector2.zero;
-        var fillImg = fill.GetComponent<Image>();
-        fillImg.color = XpFill;
-        fillImg.raycastTarget = false;
+        // The slider draws only its middle half: the armour fits into the free quarter on top.
+        armourFill = MakeBar("ArmourBar", new Vector2(left, top), new Vector2(width, ArmourBarHeight), ArmourFill);
+        armourBar = armourFill.parent.gameObject;
+        armourBar.SetActive(false);
 
         // Text under the XP bar.
         var go = new GameObject("StatsText", typeof(RectTransform), typeof(Text), typeof(Shadow));
@@ -145,5 +146,20 @@ public class PlayerStatsHUD : MonoBehaviour
         label.raycastTarget      = false;
 
         go.GetComponent<Shadow>().effectDistance = new Vector2(1.5f, -1.5f);
+    }
+
+    // Dark back + fill that grows from the left (anchorMax.x = progress). place = its top-left corner.
+    private RectTransform MakeBar(string barName, Vector2 place, Vector2 size, Color color)
+    {
+        Vector2 topLeft = new Vector2(0f, 1f);
+        Image back = MenuUI.Image(transform, barName, XpBack, topLeft, topLeft);
+        back.raycastTarget = false;
+        back.rectTransform.pivot = topLeft;
+        back.rectTransform.sizeDelta = size;
+        back.rectTransform.anchoredPosition = place;
+
+        Image fill = MenuUI.Image(back.transform, "Fill", color, Vector2.zero, topLeft);
+        fill.raycastTarget = false;
+        return fill.rectTransform;
     }
 }

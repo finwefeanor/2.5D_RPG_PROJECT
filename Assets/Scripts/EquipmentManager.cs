@@ -152,7 +152,7 @@ public class EquipmentManager : MonoBehaviour
         return _equipped.ContainsKey(slot) && _equipped[slot] != null;
     }
 
-    // Total defense from all equipped items combined
+    // Armour points from all equipped items combined = the size of the armour bar (PlayerHealth)
     public int GetTotalDefense()
     {
         int total = 0;

@@ -3,12 +3,16 @@
 //  Optional, on the enemy root next to Enemy (Enemy_3_Knight).
 //
 //  The enemy raises its shield for a moment and blocks hits from
-//  the front. A blocked hit costs it an OPENING: the shield is
+//  the front. When the block fails it has an OPENING: the shield is
 //  down, it can't move, attack or block - time to punish it.
-//    Weak knight   - takes part of the damage, short flinch.
-//    Strong / boss - takes none, but staggers for longer.
-//  Against an archer the shield stays up instead, and the enemy
-//  comes closer behind it: go around it, or let it come and hit it.
+//    Weak knight (Strength 0) - every blocked melee hit opens it: it
+//      takes part of the damage and flinches. Against an archer the
+//      shield stays up and it comes closer behind it.
+//    Strong (Strength > 0) - takes no damage and keeps the shield up
+//      until its STRENGTH is used up, then it staggers for longer.
+//      A heavy hit costs more (HitImpact.weight = the ability's damage
+//      multiplier), a shot from a distance only a part of it. In between
+//      it may strike back.
 //
 //  This decides WHEN the shield is up and what a block does to a
 //  hit. Enemy asks it (TakeDamage, Update) and stays the owner of
@@ -36,6 +40,20 @@ public class EnemyBlock : MonoBehaviour
     [Tooltip("Width of the protected side in front, in degrees. Hits from outside it land normally.")]
     [Range(0f, 360f)]
     public float frontAngle = 140f;
+
+    [Header("Shield strength")]
+    [Tooltip("What the shield can take before it breaks. Light dagger hit 0.5, sword 1, two-handed chop 1.8. " +
+             "0 = no strength: every blocked melee hit is an opening.")]
+    [Min(0f)]
+    public float strength = 0f;
+    [Tooltip("Part of that cost for a shot from a distance.")]
+    [Range(0f, 1f)]
+    public float shotShare = 0.5f;
+    [Tooltip("Seconds without a blocked hit until the shield is as strong as new.")]
+    public float strengthRefill = 6f;
+    [Tooltip("Chance to strike back at once after a blocked melee hit that didn't break the shield.")]
+    [Range(0f, 1f)]
+    public float counterChance = 0.35f;
 
     [Header("Opening after a block (punish time)")]
     public Opening opening = Opening.Flinch;
@@ -93,6 +111,15 @@ public class EnemyBlock : MonoBehaviour
     private float wishUntil;      // > Time.time = wants to guard as soon as it can
     private bool wishFromHit;     // then the distance doesn't matter (arrows, spells)
     private int lastShot;         // Id of the newest shot it has decided about
+    private float used;           // strength lost so far
+    private float refillAt;       // from here on none of it is lost any more
+
+    private const float LightHit = 0.5f;   // cost of a hit without a weight (summons)
+
+    // For the bar over its head. 1 = as new.
+    public bool HasStrength => strength > 0f;
+    public float Strength01 => HasStrength ? Mathf.Clamp01(1f - Used / strength) : 0f;
+    private float Used => Time.time < refillAt ? used : 0f;
 
     void Awake()
     {
@@ -165,20 +192,36 @@ public class EnemyBlock : MonoBehaviour
 
     public bool WalksBehindShield => walkFactor > 0f && Time.time >= raisedAt;
 
+    // Does this blocked hit open it?
+    private bool Opens(ICombatTarget attacker, HitImpact impact) =>
+        HasStrength ? Used + Cost(attacker, impact) >= strength - 0.001f : !IsFar(attacker);
+
+    private float Cost(ICombatTarget attacker, HitImpact impact) =>
+        (impact.weight > 0f ? impact.weight : LightHit) * (IsFar(attacker) ? shotShare : 1f);
+
     // Seconds of stagger this block will cost it (0 = no stagger), for the hit report.
-    public float StaggerTime(ICombatTarget attacker) =>
-        opening == Opening.Stagger && !IsFar(attacker) ? openingTime : 0f;
+    public float StaggerTime(ICombatTarget attacker, HitImpact impact) =>
+        opening == Opening.Stagger && Opens(attacker, impact) ? openingTime : 0f;
 
     // The shield caught a hit and the enemy lives: recoil, clank, then the opening.
-    public void OnBlocked(ICombatTarget attacker)
+    public void OnBlocked(ICombatTarget attacker, HitImpact impact)
     {
+        bool opens = Opens(attacker, impact);
+        used = opens ? 0f : Used + Cost(attacker, impact);   // broken = the next one is a new shield
+        refillAt = Time.time + strengthRefill;
+
         if (enemy.animator != null) enemy.animator.SetTrigger(BlockHitHash);
         lastClip = RandomSound.Layer(enemy.enemyGetHitSound, blockClips, blockVolume, lastClip);
 
-        // Shot from a distance: nobody is there to use an opening. The shield stays up for the next shot.
-        if (IsFar(attacker))
+        // It holds: the shield stays up for the next hit, or the enemy strikes back.
+        if (!opens)
         {
             guardUntil = Mathf.Min(Time.time + guardTime, lowersAt);
+            if (!IsFar(attacker) && Random.value < counterChance)
+            {
+                Lower(-cooldown);   // may come up again right after the swing
+                enemy.StrikeBack();
+            }
             return;
         }
 
