@@ -48,8 +48,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BowString
   bow: {fileID: 624357080304859002}
   arrow: {fileID: 654248939077865104}
+  stringRest: 0.33
   drawLength: 0.5
   forward: {x: -1, y: 0, z: 0}
+  lean: 45
 --- !u!1 &120759967035096855
 GameObject:
   m_ObjectHideFlags: 0

@@ -36,9 +36,8 @@ public class CharacterVisualController : MonoBehaviour
     private PlayerAttack _playerAttack;
     private float _aimWeight;   // 0 = held in the hand, 1 = pointing at the target
 
-    private const float DrawTime = 0.07f;   // seconds
-    private BowString _bowString;            // null = no bow in the hand
-    private float _drawn;
+    private BowString _bowString;   // null = no bow in the hand
+    private Animator _animator;
 
     // Weapon shown only while an ability plays (AbilityDefinition.swapWeapon), e.g. a dagger
     private GameObject _swapInstance;
@@ -52,6 +51,7 @@ public class CharacterVisualController : MonoBehaviour
         rightHandSocket = v.rightHandSocket;
         leftHandSocket  = v.leftHandSocket;
 
+        _animator = v.animator;
         _bodyParts = v.GetComponent<BodyParts>();
         if (_bodyParts == null) _bodyParts = v.gameObject.AddComponent<BodyParts>();
 
@@ -144,7 +144,7 @@ public class CharacterVisualController : MonoBehaviour
                        ref _currentLeftHandInstance);
 
         _bowString = bow && _currentLeftHandInstance != null ? _currentLeftHandInstance.GetComponent<BowString>() : null;
-        _drawn = 0f;
+        if (_bowString != null) _bowString.Bind(transform, _animator, rightHandSocket);
     }
 
     // After the Animator posed the hand: a crossbow points where the player faces while shooting
@@ -170,14 +170,14 @@ public class CharacterVisualController : MonoBehaviour
             : held;
     }
 
-    // The string is drawn from the start of the attack until the arrow leaves.
+    // An arrow is on the string from the start of the attack until it leaves. BowString does the rest.
     void UpdateBow()
     {
         if (_bowString == null) return;
         bool draws = _playerAttack != null && _playerAttack.IsBeforeHit &&
                      _playerAttack.CurrentSwing == _rightHandItem.attack;
-        _drawn = draws ? Mathf.MoveTowards(_drawn, 1f, Time.deltaTime / DrawTime) : 0f;
-        _bowString.Draw(_drawn);
+        if (draws) _bowString.Nock();
+        else _bowString.Release();
     }
 
     // The Rogue's hidden dagger: replaces the crossbow in the hand during the ability. An

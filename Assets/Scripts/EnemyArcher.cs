@@ -144,7 +144,13 @@ public class EnemyArcher : MonoBehaviour
         line = new AimLine(transform, lineMaterial);
     }
 
-    void Start() => bow = GetComponentInChildren<BowString>();
+    void Start()
+    {
+        bow = GetComponentInChildren<BowString>();
+        if (bow == null) return;
+        foreach (Transform t in GetComponentsInChildren<Transform>())
+            if (t.name == "handslot.r") bow.Bind(transform, enemy.animator, t);
+    }
 
     void OnDestroy() => line.Destroy();
 
@@ -219,7 +225,7 @@ public class EnemyArcher : MonoBehaviour
         if (next != Step.Aim && next != Step.Shoot)
         {
             line.Hide();
-            if (bow != null) bow.Relax();
+            if (bow != null) bow.Release();
         }
     }
 
@@ -298,7 +304,7 @@ public class EnemyArcher : MonoBehaviour
         else enemy.Stand(Vector3.zero, 0f);
 
         float drawn = Mathf.Clamp01(stepTime / Mathf.Max(0.05f, aimTime - lockTime));
-        if (bow != null) bow.Draw(Mathf.InverseLerp(0.35f, 0.85f, drawn));
+        if (bow != null) bow.Nock();
         Vector3 way = locked ? aimedWay : WayTo(target);
         line.Show(Muzzle, way, LineLength(way), drawn, locked);
 

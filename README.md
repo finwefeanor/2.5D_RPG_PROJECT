@@ -520,7 +520,8 @@ Base Layer
      Entry --AttackIndex==1--> Melee_1H_Attack_Jump_Chop  (Barbarian Leap skill only)
      Entry --AttackIndex==5--> Melee_1H_Attack_Chop       (Axe, events at 0.594, exit 0.85)
      Entry --AttackIndex==20-> Ranged_2H_Shoot         (crossbow, events at 0.28, exit 0.95)
-     Entry --AttackIndex==21-> Ranged_Bow_Release      (bow, events at 0.125, exit 0.6)
+     Entry --AttackIndex==21-> Ranged_Bow_Draw -> Ranged_Bow_Release   (bow: the last part of the draw at 1.8x, then the shot,
+                                 events at 0.04 = the hand lets go, exit 0.42. Both states are one attack)
      Entry --AttackIndex==30-> Ranged_Magic_Shoot      (staff fireball)
      Entry --AttackIndex==31-> Ranged_Magic_Summon     (Mage skill, events at ~0.744)
      Entry --AttackIndex==3--> Melee_1H_Attack_Slice_Diagonal  (Blade combo 2, events at 0.433)
@@ -2371,7 +2372,9 @@ target and movement. `attackRange` = how far it shoots, `attackDamage` = the arr
 - **Aim line** (`AimLine`): the real way of the arrow. Settings -> Aim line switches it off for players who want it harder.
 - **Animator**: `Animators/Archer/ArcherAnimationController` (crossbow) and `BowAnimationController` (the same with the bow clips): Aim,
   Shoot (the arrow leaves on its event), Reload, Walking_Backwards, Running_Holding.
-- **`BowString`** on `Prefabs/Bow`: pulls the string (the model's blend shape "Draw") and shows the arrow on it. Visual only.
+- **`BowString`** on `Prefabs/Bow`, visual only: the string (the model's blend shape "Draw") follows the right hand, with an arrow on it.
+  The hand sits beside the string in the KayKit clips, so the upper body turns about 17 degrees until hand, arrow and aim are one
+  line. `lean` (45) tilts the drawn bow to the side, or its tip would be in the head.
 - **New archer**: a prefab variant of Enemy_8 or 9, other numbers, another `look` in `BodyParts`.
 
 **The Rogue**: the bow (10 gold) is quick with normal damage, about the old crossbow. The crossbow (60 gold) is slower, 1.7x damage and
