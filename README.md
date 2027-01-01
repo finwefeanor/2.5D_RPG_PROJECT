@@ -121,7 +121,9 @@ Assets/
     *PlayerVisual     MagePlayerVisual, BarbarianPlayerVisual, RoguePlayerVisual
                       (spawned at runtime by PlayerClass - NOT placed in scenes)
     ItemButtonPrefab, InventoryRowPrefab, CubeCollectible (gold pickup)
-  Scenes/             newTestingScene (current), SampleScene (+ backup), scene2
+    Cemetery, Inn     whole small levels as one prefab each (21.14)
+  Scenes/             Scene_Level1 (start), newTestingScene (sand), Scene_Cemetery, Scene_Inn, MainMenu,
+                      SampleScene (+ backup), scene2
 ```
 
 ---
@@ -1665,6 +1667,7 @@ Progression / later (20.6)
 | `Portal` | Portal | Walk in: saves and loads Target Scene |
 | `RandomSound` | static | One clip from a set, never twice in a row, random pitch |
 | `PlayerTargeting` | Player | Enemy under the cursor / finger, highlight |
+| `NavMeshAtStart` | Cemetery, Inn | Makes the NavMesh at the start when nobody baked it; also used by `SandGround` |
 | `NameTag` | Merchant | Floating title that faces the camera |
 | `PlayerUIRefs` | PlayerHealthBarCanvas | Death panel ref |
 | `SandGround` | sand ground object | Generates the sand grid mesh + dunes (edit mode too), never saved into the scene |
@@ -2307,7 +2310,28 @@ drawn on the bones of the wearer and follow every animation. Nothing is copied i
 - A paid KayKit character works the same way if it is a medium one. The large characters have another skeleton.
 - Now: `Skull_Horned_Bone_Limbs` (Enemy_5), `Skull_Horned` (6), `Skull` (7), `Plate_Breast` and `Plate_Full` (Barbarian).
 
-### 21.14 Next / todo and brainstorm
+### 21.14 Cemetery and inn
+
+Two small story places without enemies, each in its own scene. From `Scene_Level1`: gate *Cemetery* on the left edge, gate *Inn*
+next to the start. Back: the gate *Grassland*, and in the inn the door on the right. Like every portal they save and the player
+appears at the start of the other scene, so Level 1 has its enemies and the chest back.
+
+| | `Prefabs/Cemetery` (28 x 24 m) | `Prefabs/Inn` (16 x 12 m) |
+|---|---|---|
+| Made of | Halloween pack | Dungeon pack |
+| Groups in the prefab | Floor, Path, Fence, Crypt, Graves, Trees, Props, Lights | Floor, Walls, Bar, Stores, Tables, Decoration, Lights |
+| Space for people | in front of the crypt, between the grave rows, at the candles | behind the counter, at the tables |
+
+- Everything solid has a collider and carves the NavMesh. Invisible walls (`Edge`) stand around the level, `Solid` = one collider for
+  the bar made of many boards, `Open Grave` = nobody falls into the hole. The crypt is solid, its door can't be entered yet.
+- **`NavMeshAtStart`** on the prefab root makes the NavMesh when the level starts, no bake needed. Baked by hand = it does nothing.
+- The bar: the free pack has no counter, so it is built from wooden floor tiles (standing = front, lying = top) and shelves.
+- Moving a piece: open the prefab, move it, done. Keep 1.5 m free between solid things, or nobody gets through.
+- Camera (closer in the inn), light and background colour are in the scenes, not in the prefabs.
+- A door as a portal: a trigger + `Portal` without a spinner + `NameTag` + `MapIcon`, see `Door` in `Scene_Inn`.
+
+### 21.15 Next / todo and brainstorm
+- People for the cemetery and the inn, dialogue (story).
 - Ranged enemy: keeps its distance (`surround` off). Per attack "hits other enemies: yes / no": some shots pass through,
   some hurt other enemies, so the player can kite them into each other.
 - Decide `holdAttack` (21.4); the same for holding ATTACK on the phone.
