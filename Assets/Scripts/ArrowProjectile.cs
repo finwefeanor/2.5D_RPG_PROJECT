@@ -2,9 +2,12 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Serialization;
 
-// Spawned by PlayerAttack.FireProjectile on the ranged clip's DealAttackDamage event.
+// Spawned by PlayerAttack.FireProjectile on the ranged clip's DealAttackDamage event (Launch),
+// or by an enemy archer (LaunchFrom).
 // Flies straight, damages the first Enemy it touches, and is removed on anything solid.
 // Damage, speed and range come from the AbilityDefinition - not from this prefab.
+// An enemy's arrow is a trigger: it hits the player or a summon, flies through somebody who
+// dodges at that moment, and hurts other enemies only if the archer says so.
 [RequireComponent(typeof(Rigidbody))]
 public class ArrowProjectile : MonoBehaviour
 {
@@ -39,6 +42,14 @@ public class ArrowProjectile : MonoBehaviour
     private AbilityDefinition ability;
     private int damage;
     private bool spent;   // ContinuousDynamic can report two contacts in one step
+
+    // From an enemy archer. Copies: he may be dead and gone before the arrow lands.
+    private bool fromEnemy;
+    private Enemy enemyShooter;
+    private float armourDamage = 1f;
+    private float friendDamage;
+    private AudioClip[] impactClips;
+    private static readonly Color EnemyTrail = new Color(1f, 0.55f, 0.4f);
 
     void Awake()
     {
@@ -85,9 +96,70 @@ public class ArrowProjectile : MonoBehaviour
         despawnTime = Time.time + ability.projectileRange / speed;
     }
 
+    // The same for an enemy archer.
+    public void LaunchFrom(Enemy shooter, EnemyArcher archer, Vector3 direction, float range)
+    {
+        fromEnemy = true;
+        enemyShooter = shooter;
+        armourDamage = archer.armourDamage;
+        friendDamage = archer.friendDamage;
+        impactClips = shooter.attackHitClips;
+        damage = shooter.attackDamage;
+        direction = direction.normalized;
+        transform.rotation = Quaternion.LookRotation(direction) * Quaternion.Euler(modelRotation);
+        foreach (Collider c in GetComponentsInChildren<Collider>()) c.isTrigger = true;
+        if (trail != null)
+        {
+            trail.startColor = EnemyTrail;
+            trail.endColor = new Color(EnemyTrail.r, EnemyTrail.g, EnemyTrail.b, 0f);
+        }
+
+        float speed = Mathf.Max(0.1f, archer.projectileSpeed);
+        rb.linearVelocity = direction * speed;
+        despawnTime = Time.time + range / speed;
+    }
+
+    void OnTriggerEnter(Collider other)
+    {
+        if (spent || !fromEnemy || other.isTrigger) return;
+        if (other.GetComponentInParent<ArrowProjectile>() != null) return;
+
+        Enemy enemy = other.GetComponentInParent<Enemy>();
+        if (enemy != null)
+        {
+            if (enemy == enemyShooter || enemy.IsDead || friendDamage <= 0f) return;   // flies on
+            enemy.TakeDamage(Mathf.Max(1, Mathf.RoundToInt(damage * friendDamage)));
+            PlayImpact();
+            Despawn();
+            return;
+        }
+
+        ICombatTarget target = other.GetComponentInParent<ICombatTarget>();
+        if (target != null)
+        {
+            if (!target.TakeDamage(damage, armourDamage)) return;   // dodged: flies on
+            PlayImpact();
+            Despawn();
+            return;
+        }
+
+        // Wall, tree, ground.
+        if (impactEffect != null)
+            Instantiate(impactEffect, transform.position, Quaternion.LookRotation(-rb.linearVelocity.normalized));
+        Despawn();
+    }
+
+    private void PlayImpact()
+    {
+        AudioClip clip = AbilityDefinition.Pick(impactClips);
+        if (clip == null) return;
+        Vector3 ear = Camera.main != null ? Camera.main.transform.position : transform.position;   // top-down camera is far away
+        AudioSource.PlayClipAtPoint(clip, ear, 0.8f);
+    }
+
     void OnCollisionEnter(Collision collision)
     {
-        if (spent) return;
+        if (spent || fromEnemy) return;
         spent = true;
 
         Enemy enemy = collision.collider.GetComponentInParent<Enemy>();

@@ -79,6 +79,8 @@ public class ItemData : ScriptableObject
     [Tooltip("Second model in the LEFT hand (a pair of daggers). Tick Two Handed as well.")]
     public GameObject offHandPrefab;
     public Vector3 offHandRotationOffset;
+    [Tooltip("Bow: the weapon is held in the LEFT hand (the right one draws the string). Tick Two Handed as well.")]
+    public bool heldInLeftHand = false;
     [Tooltip("Crossbow: while attacking, the model points straight where the player faces (its +Z = the " +
              "barrel), whatever the hand does in the clip. Off for blades and staffs.")]
     public bool aimWhileAttacking = false;

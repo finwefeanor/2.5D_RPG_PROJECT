@@ -187,6 +187,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 54b71b836ffbf10092e29434a1409423, type: 2}
   - {fileID: 11400000, guid: 6feb52356b638d1aced93d6069046cb5, type: 2}
   - {fileID: 11400000, guid: 300ba2ec3b5ddb2a6fd48ea9e859ee15, type: 2}
+  - {fileID: 11400000, guid: dc12cdfb238b2fafa9073a1e078d2f4f, type: 2}
   classes:
   - {fileID: 11400000, guid: 1b585408c03b4d4c8ea055b11055c552, type: 2}
   - {fileID: 11400000, guid: 48c73d9eb82a4008bc846273a8459ba2, type: 2}

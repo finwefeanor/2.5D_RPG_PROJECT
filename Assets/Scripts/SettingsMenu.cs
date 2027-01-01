@@ -1,6 +1,7 @@
 // ============================================================
 //  SettingsMenu.cs  -  Assets/Scripts/
-//  "Settings" screen: graphics, touch controls, volume, map, goal arrow.
+//  "Settings" screen: graphics, touch controls, volume, map, goal arrow,
+//  aim line of enemy archers.
 //  On the GameManager prefab (opened from the pause menu) and on
 //  the MainMenu prefab. Opens on GameEvents.SettingsRequested.
 //
@@ -23,6 +24,7 @@ public class SettingsMenu : MonoBehaviour
     private Button[] touchButtons;
     private Button[] mapButtons;
     private Button[] arrowButtons;
+    private Button[] aimLineButtons;
     private Text volumeText;
     private float timeScaleBefore = 1f;
 
@@ -85,6 +87,12 @@ public class SettingsMenu : MonoBehaviour
         Redraw();
     }
 
+    private void SetAimLine(int choice)
+    {
+        GameSettings.AimLine = choice == 1;
+        Redraw();
+    }
+
     private void ChangeVolume(int steps)
     {
         GameSettings.Volume += steps;
@@ -97,6 +105,7 @@ public class SettingsMenu : MonoBehaviour
         Mark(touchButtons, GameSettings.TouchControls ? 1 : 0);
         Mark(mapButtons, GameSettings.Map ? 1 : 0);
         Mark(arrowButtons, GameSettings.GoalArrow ? 1 : 0);
+        Mark(aimLineButtons, GameSettings.AimLine ? 1 : 0);
         volumeText.text = GameSettings.Volume * 100 / GameSettings.VolumeSteps + " %";
     }
 
@@ -118,24 +127,27 @@ public class SettingsMenu : MonoBehaviour
 
         string[] offOn = { "Off", "On" };
 
-        Row(box, "Graphics", "Low runs best on phones and old laptops: less sharp, no glow", 0.74f);
-        graphicsButtons = Options(box, GameSettings.GraphicsNames, 0.74f, SetGraphics);
+        Row(box, "Graphics", "Low runs best on phones and old laptops: less sharp, no glow", 0.755f);
+        graphicsButtons = Options(box, GameSettings.GraphicsNames, 0.755f, SetGraphics);
 
-        Row(box, "Touch controls", "Stick and buttons on the screen. Off = keyboard and mouse", 0.59f);
-        touchButtons = Options(box, offOn, 0.59f, SetTouch);
+        Row(box, "Touch controls", "Stick and buttons on the screen. Off = keyboard and mouse", 0.63f);
+        touchButtons = Options(box, offOn, 0.63f, SetTouch);
 
-        const float volume = 0.44f;
+        const float volume = 0.505f;
         Row(box, "Volume", "Music and sounds", volume);
         MenuUI.Button(box, "Quieter", "-", 44, () => ChangeVolume(-1), new Vector2(0.52f, volume + 0.02f), new Vector2(0.62f, volume + 0.12f));
         MenuUI.Button(box, "Louder", "+", 44, () => ChangeVolume(1), new Vector2(0.86f, volume + 0.02f), new Vector2(0.96f, volume + 0.12f));
         volumeText = MenuUI.Text(box, "VolumeText", "", 34, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter,
                                  new Vector2(0.62f, volume + 0.02f), new Vector2(0.86f, volume + 0.12f));
 
-        Row(box, "Map", "Small map with your goal above it. M switches it while playing", 0.29f);
-        mapButtons = Options(box, offOn, 0.29f, SetMap);
+        Row(box, "Map", "Small map with your goal above it. M switches it while playing", 0.38f);
+        mapButtons = Options(box, offOn, 0.38f, SetMap);
 
-        Row(box, "Goal arrow", "A gold arrow that points to the next goal", 0.14f);
-        arrowButtons = Options(box, offOn, 0.14f, SetArrow);
+        Row(box, "Goal arrow", "A gold arrow that points to the next goal", 0.255f);
+        arrowButtons = Options(box, offOn, 0.255f, SetArrow);
+
+        Row(box, "Aim line", "Shows where an enemy archer is going to shoot. Off = watch the arrow", 0.13f);
+        aimLineButtons = Options(box, offOn, 0.13f, SetAimLine);
 
         MenuUI.Button(box, "CloseButton", "Back", 32, Close, new Vector2(0.36f, 0.02f), new Vector2(0.64f, 0.10f));
     }

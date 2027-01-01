@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: BowAnimationController
+  m_Controller: {fileID: 9100000, guid: b3466c39ebb075f13c042b51d5f1f901, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: -344612289506265405, guid: 92267e07c83e5bb43abad4e6827d0865, type: 3}
+    m_OverrideClip: {fileID: -4457504429419621214, guid: 92267e07c83e5bb43abad4e6827d0865, type: 3}
+  - m_OriginalClip: {fileID: 317415524377955677, guid: 92267e07c83e5bb43abad4e6827d0865, type: 3}
+    m_OverrideClip: {fileID: 1020120997136478934, guid: 92267e07c83e5bb43abad4e6827d0865, type: 3}
+  - m_OriginalClip: {fileID: 8109067013064585702, guid: 87c8754f702bc8a40b55846274485402, type: 3}
+    m_OverrideClip: {fileID: -8238821394337881913, guid: 87c8754f702bc8a40b55846274485402, type: 3}

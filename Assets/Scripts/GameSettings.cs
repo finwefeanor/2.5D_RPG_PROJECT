@@ -1,6 +1,7 @@
 // ============================================================
 //  GameSettings.cs  -  Assets/Scripts/
-//  The player's options: touch controls, graphics, volume, map, goal arrow.
+//  The player's options: touch controls, graphics, volume, map, goal
+//  arrow, aim line of enemy archers.
 //  Static, PlayerPrefs, like SaveSystem - but separate from it:
 //  a new game keeps the options.
 //
@@ -21,6 +22,7 @@ public static class GameSettings
     private const string VolumeKey = "OptVolume";
     private const string MapKey = "OptMap";
     private const string GoalArrowKey = "OptGoalArrow";
+    private const string AimLineKey = "OptAimLine";
 
     public const int VolumeSteps = 10;
 
@@ -72,6 +74,22 @@ public static class GameSettings
     {
         get => PlayerPrefs.GetInt(GoalArrowKey, 0) == 1;   // off unless the player wants it
         set => Store(GoalArrowKey, value ? 1 : 0);
+    }
+
+    // The line along which an enemy archer is going to shoot. AimLine asks every frame.
+    private static int aimLine = -1;   // -1 = not read yet
+    public static bool AimLine
+    {
+        get
+        {
+            if (aimLine < 0) aimLine = PlayerPrefs.GetInt(AimLineKey, 1);
+            return aimLine == 1;
+        }
+        set
+        {
+            aimLine = value ? 1 : 0;
+            Store(AimLineKey, aimLine);
+        }
     }
 
     // -----------------------------------------------------------

@@ -36,6 +36,10 @@ public class CharacterVisualController : MonoBehaviour
     private PlayerAttack _playerAttack;
     private float _aimWeight;   // 0 = held in the hand, 1 = pointing at the target
 
+    private const float DrawTime = 0.07f;   // seconds
+    private BowString _bowString;            // null = no bow in the hand
+    private float _drawn;
+
     // Weapon shown only while an ability plays (AbilityDefinition.swapWeapon), e.g. a dagger
     private GameObject _swapInstance;
 
@@ -120,13 +124,17 @@ public class CharacterVisualController : MonoBehaviour
 
         // Weapons/shield: spawn prefab at socket
         _rightHandItem = rightHandItem;
-        ShowInHand(rightHandItem != null ? rightHandItem.equipPrefab : null, rightHandSocket,
+        bool bow = rightHandItem != null && rightHandItem.heldInLeftHand;
+        ShowInHand(rightHandItem != null && !bow ? rightHandItem.equipPrefab : null, rightHandSocket,
                    rightHandItem != null ? rightHandItem.equipPositionOffset : Vector3.zero,
                    rightHandItem != null ? rightHandItem.equipRotationOffset : Vector3.zero,
                    ref _currentRightHandInstance);
 
-        // Left hand: the second weapon of a pair, else the LeftHand item (shield).
-        if (rightHandItem != null && rightHandItem.offHandPrefab != null)
+        // Left hand: a bow, the second weapon of a pair, else the LeftHand item (shield).
+        if (bow)
+            ShowInHand(rightHandItem.equipPrefab, leftHandSocket, rightHandItem.equipPositionOffset,
+                       rightHandItem.equipRotationOffset, ref _currentLeftHandInstance);
+        else if (rightHandItem != null && rightHandItem.offHandPrefab != null)
             ShowInHand(rightHandItem.offHandPrefab, leftHandSocket, Vector3.zero,
                        rightHandItem.offHandRotationOffset, ref _currentLeftHandInstance);
         else
@@ -134,6 +142,9 @@ public class CharacterVisualController : MonoBehaviour
                        leftHandItem != null ? leftHandItem.equipPositionOffset : Vector3.zero,
                        leftHandItem != null ? leftHandItem.equipRotationOffset : Vector3.zero,
                        ref _currentLeftHandInstance);
+
+        _bowString = bow && _currentLeftHandInstance != null ? _currentLeftHandInstance.GetComponent<BowString>() : null;
+        _drawn = 0f;
     }
 
     // After the Animator posed the hand: a crossbow points where the player faces while shooting
@@ -141,6 +152,7 @@ public class CharacterVisualController : MonoBehaviour
     void LateUpdate()
     {
         UpdateSwapWeapon();
+        UpdateBow();
 
         if (_currentRightHandInstance == null || _rightHandItem == null || !_rightHandItem.aimWhileAttacking)
         {
@@ -156,6 +168,16 @@ public class CharacterVisualController : MonoBehaviour
         weapon.rotation = _aimWeight > 0f
             ? Quaternion.Slerp(held, Quaternion.LookRotation(transform.forward, Vector3.up), _aimWeight)
             : held;
+    }
+
+    // The string is drawn from the start of the attack until the arrow leaves.
+    void UpdateBow()
+    {
+        if (_bowString == null) return;
+        bool draws = _playerAttack != null && _playerAttack.IsBeforeHit &&
+                     _playerAttack.CurrentSwing == _rightHandItem.attack;
+        _drawn = draws ? Mathf.MoveTowards(_drawn, 1f, Time.deltaTime / DrawTime) : 0f;
+        _bowString.Draw(_drawn);
     }
 
     // The Rogue's hidden dagger: replaces the crossbow in the hand during the ability. An
@@ -182,6 +204,7 @@ public class CharacterVisualController : MonoBehaviour
 
         if (_currentRightHandInstance != null && _currentRightHandInstance.activeSelf == swap)
             _currentRightHandInstance.SetActive(!swap);
+        if (_bowString != null && _bowString.gameObject.activeSelf == swap) _bowString.gameObject.SetActive(!swap);
     }
 
     // Replaces what one hand holds. prefab null = empty hand.

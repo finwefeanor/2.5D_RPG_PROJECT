@@ -51,7 +51,7 @@ public struct HitImpact
             stun = a.stunDuration,
             freeze = a.freezeDuration,
             ignoresBlock = a.ignoresBlock,
-            weight = a.damageMultiplier
+            weight = a.damageMultiplier * a.shieldDamage
         };
     }
 }

@@ -70,7 +70,7 @@ public static class FootSync
         return !animator.IsInTransition(0) && !Flinches(animator);
     }
 
-    private static bool Flinches(Animator animator)
+    public static bool Flinches(Animator animator)
     {
         return animator.GetCurrentAnimatorStateInfo(0).tagHash == FlinchTag
             || (animator.IsInTransition(0) && animator.GetNextAnimatorStateInfo(0).tagHash == FlinchTag);

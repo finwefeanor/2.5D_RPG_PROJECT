@@ -83,6 +83,10 @@ public class AbilityDefinition : ScriptableObject
     [Tooltip("Multiplies PlayerAttack.baseAttackDamage. Unarmed < 1, heavy weapons > 1.")]
     public float damageMultiplier = 1f;
 
+    [Tooltip("Against a shield with strength (strong knights): multiplies what blocking this hit costs it. " +
+             "Crossbow 1.5, everything else 1.")]
+    public float shieldDamage = 1f;
+
     [Tooltip("Physical, Fire, Ice, Poison. Decides the target's hurt sound (and later its hit " +
              "VFX / resistances). Fireball = Fire.")]
     public DamageType damageType = DamageType.Physical;

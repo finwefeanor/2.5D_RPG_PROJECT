@@ -98,6 +98,7 @@ public class PlayerAttack : MonoBehaviour
     // combo step crossfades into the next (Unity enters the new state BEFORE exiting the old).
     private int attackStatesActive = 0;
     public bool IsAttacking => attackStatesActive > 0;   // read by PlayerHealth (no flinch mid-swing)
+    public bool IsBeforeHit => IsAttacking && !contactDone && !abortedByDash;   // the bow's string is drawn
 
     // Read by WeaponSwitcher: the weapon in the hand stays until the running swing or shot is out.
     public bool CanSwitchWeapon => !IsAttacking || abortedByDash || (contactDone && !chainPending);

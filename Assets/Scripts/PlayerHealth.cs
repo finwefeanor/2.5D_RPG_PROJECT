@@ -128,24 +128,27 @@ public class PlayerHealth : MonoBehaviour, ICombatTarget
         GameEvents.PlayerArmourChanged(shownArmour, shownMaxArmour);
     }
 
-    // Takes what it can from the hit and gives back the rest.
-    private int ThroughArmour(int damage)
+    // Takes what it can from the hit and gives back the rest. cost = armour points per point of damage.
+    private int ThroughArmour(int damage, float cost)
     {
         armourRefillAt = Time.time + armourRefillDelay;
-        int caught = Mathf.Min(Armour, damage);
-        if (caught <= 0) return damage;
-        armour = Armour - caught;
+        if (Armour <= 0 || damage <= 0) return damage;
+        int needed = Mathf.CeilToInt(damage * cost);
+        int caught = needed <= Armour ? damage : Mathf.FloorToInt(Armour / cost);
+        armour = Mathf.Max(0, Armour - needed);
         ShowArmour();
         lastArmourClip = RandomSound.Layer(playerHitSound, armourClips, armourVolume, lastArmourClip);
         return damage - caught;
     }
 
-    public bool TakeDamage(int damage)
+    public bool TakeDamage(int damage) => TakeDamage(damage, 1f);
+
+    public bool TakeDamage(int damage, float armourDamage)
     {
         if (isDead) return false;
         if (dash != null && dash.IsInvulnerable) return false;   // dodged (dash / blink window)
 
-        damage = ThroughArmour(damage);
+        damage = ThroughArmour(damage, armourDamage);
         if (damage <= 0) return true;   // hit the armour only: no pain, no flinch
 
         health -= damage;

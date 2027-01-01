@@ -116,7 +116,7 @@ Assets/
     VFX/              VFX_Fireball, VFX_Iceball (fireball copy, colours swapped to blue), VFX_HitSparks
     Core/             everything Build MVP Scene spawns:
                       GameManager, Player, Merchant, Enemy_0_with_sword (+ Boss_Variant),
-                      Enemy_1_Runner, Enemy_2_Zombie, Enemy_3_Knight, Enemy_4 - 7 (variants of the Knight, 8.5), Summon_Prefab (spawned by the Mage skill, not placed),
+                      Enemy_1_Runner, Enemy_2_Zombie, Enemy_3_Knight, Enemy_4 - 9 (variants of the Knight, 8.5), Summon_Prefab (spawned by the Mage skill, not placed),
                       ShopCanvas, PlayerHealthBarCanvas, PauseMenuCanvas, HUDCanvas, GlobalVolume
     *PlayerVisual     MagePlayerVisual, BarbarianPlayerVisual, RoguePlayerVisual
                       (spawned at runtime by PlayerClass - NOT placed in scenes)
@@ -457,6 +457,7 @@ every skeleton sharing the KayKit material.
 | `animatorIndex` | Written to Animator int `AttackIndex`; picks the clip inside `Attacks_SubState`. 0-9 = one-handed melee, 10-19 = unarmed, 20-29 = ranged weapons, 30-39 = magic |
 | `animationSpeed` | Clip playback speed. Multiplied by the class's `attackSpeed` and written to Animator float `AttackSpeed` |
 | `damageMultiplier` | x `PlayerAttack.baseAttackDamage` |
+| `shieldDamage` | x the shield strength a blocked hit costs (21.9). Crossbow 1.5, the rest 1 |
 | `damageType` | `Physical` / `Fire` / `Ice` / `Poison` (`DamageType` enum). Passed with every hit; the enemy picks its hurt sound by it (8.6). Fireball = Fire, Iceball = Ice, everything else Physical. Later: hit VFX, resistances |
 | `range` | Melee only: radius of the hit sphere around `AttackPoint` |
 | `leapDistance` | Leap only (7.9): max travel in metres. 0 = not a leap |
@@ -519,6 +520,7 @@ Base Layer
      Entry --AttackIndex==1--> Melee_1H_Attack_Jump_Chop  (Barbarian Leap skill only)
      Entry --AttackIndex==5--> Melee_1H_Attack_Chop       (Axe, events at 0.594, exit 0.85)
      Entry --AttackIndex==20-> Ranged_2H_Shoot         (crossbow, events at 0.28, exit 0.95)
+     Entry --AttackIndex==21-> Ranged_Bow_Release      (bow, events at 0.125, exit 0.6)
      Entry --AttackIndex==30-> Ranged_Magic_Shoot      (staff fireball)
      Entry --AttackIndex==31-> Ranged_Magic_Summon     (Mage skill, events at ~0.744)
      Entry --AttackIndex==3--> Melee_1H_Attack_Slice_Diagonal  (Blade combo 2, events at 0.433)
@@ -932,6 +934,8 @@ a second, thin steel bar above it.
 | `Enemy_5_Skeleton_Knight` | variant of the Knight | Running_A | 120 | 3.4 | dmg 4 | horned skull, knight body, bone arms and legs (21.13). Fights like the Knight. gold 15, XP 25 |
 | `Enemy_6_Skeleton_Knight_Strong` | variant of the Knight | Running_A | 220 | 3.1 | dmg 6 | horned skull, full plate. Fights like the strong Knight. gold 30, XP 60 |
 | `Enemy_7_Skeleton_Knight_Elite` | variant of the Knight | Running_A | 350 | 3.2 | dmg 8 | skull in the Knight's helmet with visor, red cape, scale 1.35, shield strength 3, strikes back more often, always a potion, gold 60, XP 150 |
+| `Enemy_8_Skeleton_Archer` | variant of the Knight | Running_HoldingBow | 60 | 3.4 | dmg 4 | hooded skeleton with a bow: quick, normal damage (21.15). gold 15, XP 25 |
+| `Enemy_9_Skeleton_Crossbow` | variant of the Knight | Running_HoldingRifle | 70 | 3.2 | dmg 8 | the same with a crossbow: double damage to armour, reloads 2 s after every shot (21.15). gold 20, XP 35 |
 
 The base skeleton and the runner share the same run. The runner is a Prefab Variant (inherits every fix to the base) whose Animator uses
 **`EnemyRunnerAnimationController`** - an *Animator Override Controller* of EnemyAnimationController
@@ -1253,7 +1257,8 @@ Enemy `xpReward`: base 10, runner 8, zombie 15, boss 100.
 | Attack_1H_SliceDiagonal | 3 | 1.35 | 1.2 | 1.5 | -> Attack_1H_Stab (opens 0.25, at 0.6) |
 | Attack_1H_Stab | 4 | 1.25 | 1.5 | 1.8 | none (finisher) |
 | Attack_1H_Chop (Axe) | 5 | 1.1 | 1.3 | 1.4 | none. Sounds: JumpChop_Slam_01-03 / JumpChop_Hit_01-03 |
-| Ranged_Bow_Release (Crossbow; plays the clip Ranged_2H_Shoot) | 20 | 1.5 | 1.0 | Projectile: speed 15, range 15 | none |
+| Ranged_Bow_Release (Crossbow; plays the clip Ranged_2H_Shoot) | 20 | 1.0 | 1.7 | Projectile: speed 20, range 15, `shieldDamage` 1.5 | none |
+| Attack_Bow | 21 | 1.2 | 1.0 | Projectile: speed 18, range 15 | none |
 | Attack_Staff_Fireball (Mage_Staff) | 30 | 1.0 | 1.2 | Projectile: speed 12, range 14, damage type **Fire** | none |
 | Attack_Staff_Iceball (Ice_Staff) | 30 | 1.0 | 1.1 | Projectile `VFX_Iceball`: speed 13, range 14, damage type **Ice** | none. Sounds Ice_Cast_01-03 / Ice_Hit_01-03 |
 | Ranged_Magic_Summon (Mage skill) | 31 | 1.0 | 0.4 (per skeleton hit, no item bonus) | Summon: 2 per cast, 20 s, max 4, spacing 3 | none. Cooldown currently 0 (testing; planned 12 s, animationSpeed 1.5) |
@@ -1271,7 +1276,8 @@ Cancel and movement windows (normalized time, all after the contact frame):
 | Attack_1H_BladeChop | 0.62 | 0.62 | 1 |
 | Attack_1H_Stab | 0.3 | 0.3 | 1 |
 | Attack_1H_Chop | 0.62 | 0.62 | 1 |
-| Ranged_Bow_Release | 0.34 | 0.34 | 1 |
+| Ranged_Bow_Release | 0.55 | 0.34 | 1 |
+| Attack_Bow | 0.22 | 0.22 | 1 |
 | Attack_Staff_Fireball | 0.22 | 0.22 | 1 |
 | Attack_Staff_Iceball | 0.22 | 0.22 | 1 |
 | Ranged_Magic_Summon | 0.77 | 0.77 | 1 |
@@ -1298,7 +1304,8 @@ Impact values (hit stop, shake, knockback, stun, AoE): table in 21.3.
 | Full_Plate | Chest | 20 | 0 | - | Barbarian, level 2 |
 | Hood_For_Rogue | Head | 1 | 0 | - | Rogue |
 | Cape_For_Rogue | Chest | 2 | 0 | - | Rogue |
-| Crossbow | RightHand | 0 | 0 | Ranged_Bow_Release | Rogue |
+| Crossbow (60 gold) | RightHand | 0 | 0 | Ranged_Bow_Release | Rogue |
+| Bow (two-handed, held in the left hand) | RightHand | 0 | 0 | Attack_Bow | Rogue |
 | Mage_Staff | RightHand | 0 | 0 | Attack_Staff_Fireball | Mage |
 | Ice_Staff | RightHand | 0 | 0 | Attack_Staff_Iceball | Mage |
 
@@ -1581,7 +1588,8 @@ Progression / later (20.6)
 |---|---|---|
 | `AbilityDefinition` | asset | One attack: clip index, speed, damage, range, combo, sounds |
 | `AnimationEventRelay` | enemy / summon visual | Forwards Animation Events to the `ICombatAnimationReceiver` (`Enemy` / `Summon`) |
-| `ArrowProjectile` | projectile prefab | Flies straight, damages the first Enemy it touches, removed on contact or after projectileRange |
+| `AimLine` | made by `EnemyArcher` | The line along which an archer will shoot (21.15) |
+| `ArrowProjectile` | projectile prefab | Flies straight, damages the first Enemy it touches, removed on contact or after projectileRange. Enemy arrows: 21.15 |
 | `AttackButtonRelay` | HUDCanvas | Attack button -> `GameEvents.AttackPressed` |
 | `AttackStateLogger` | - | Legacy debug behaviour |
 | `BodyPartSet` | asset | Parts of one KayKit character for another one (21.13) |
@@ -1590,6 +1598,7 @@ Progression / later (20.6)
 | `CombatFeedback` | GameManager | Damage numbers, typed hit sparks, per-Animator hit stop (21.3) |
 | `CharacterMotor` | player visuals | Legacy root-motion helper |
 | `CharacterVisual` | player visual root | Refs inside the model: animator, sockets, head / chest pieces |
+| `BowString` | Bow prefab | String and arrow of a bow (21.15) |
 | `CharacterVisualController` | Player | Shows equipment on the current model |
 | `ClassSelectMenu` | GameManager | Class picker screen (built in code) |
 | `ClipMuscleEditWindow` | editor | Tools -> RPG -> Clip Muscle Edit: muscle-edited copies of Humanoid clips, live preview |
@@ -1598,6 +1607,7 @@ Progression / later (20.6)
 | `DamageType` | - | Enum Physical / Fire / Ice / Poison, set on `AbilityDefinition` |
 | `DebugInventoryTester` | - | Legacy test keys |
 | `Enemy` | enemy root | AI: find the nearest `ICombatTarget`, chase (NavMesh), attack, flinch, knockback / stun, die, drop gold / potion |
+| `EnemyArcher` | enemy root (archers) | Aim, shoot, reload, keep the distance (21.15) |
 | `EnemyAttackState` | enemy / summon Animator | Reports attack start / end to the `ICombatAnimationReceiver` |
 | `EnemyHealthBar` | enemy child canvas | World-space HP bar |
 | `DashButtonUI` | HUDCanvas/DashButton | DASH button: press -> `GameEvents.DashPressed`, charge dots, refill overlay |
@@ -1991,7 +2001,8 @@ forward - `shoveDistance` 2.5 m, stunned `shoveStun` 0.6 s, no damage, once per 
 | Attack_1H_Stab | 0.06 | 0.1 | 0.8 | 0 | 0 |
 | Attack_Staff_Fireball | 0.04 | 0.1 | 0.5 | 0 | 0 |
 | Attack_Staff_Iceball | 0.04 | 0 | 0.3 | 0.4 | 0 |
-| Ranged_Bow_Release | 0.03 | 0 | 0.3 | 0 | 0 |
+| Ranged_Bow_Release | 0.03 | 0 | 0.5 | 0 | 0 |
+| Attack_Bow | 0.03 | 0 | 0.3 | 0 | 0 |
 | Skill_ShadowStep | 0.08 | 0.25 | 0 | 0.6 | 0 |
 | Skill_Leap | 0.09 | 0.45 | 2 | 0.6 | 2.5 |
 | Skill_Leap_2 | 0.1 | 0.55 | 2.5 | 0.8 | 3 |
@@ -2071,10 +2082,11 @@ Idle_A in the skeleton pack's `Rig_Medium_General.fbx` is set to loop for this.
 
 **Crossbow**: it used the longbow clip, which left the barrel pointing about 70 deg to the left. Now
 `Ranged_2H_Shoot`, plus `ItemData.aimWhileAttacking`: while attacking, `CharacterVisualController` points the
-model (+Z = barrel) where the player faces. Keep `Ranged_Bow_*` for a real bow (give it its own AttackIndex).
+model (+Z = barrel) where the player faces. The real bow uses `Ranged_Bow_*` (AttackIndex 21).
 **Import rule for the KayKit ranged clips**: tick *Bake Into Pose* for all three Root Transform rows. The stance
 is turned ~42 deg; unbaked, Unity treats that as turning the object and the head looks away from the
-target. A red "loop match" light is fine on a clip that plays once.
+target. *Based Upon: Original* keeps the side stance and aims straight ahead (all clips of the archers and the bow).
+A red "loop match" light is fine on a clip that plays once.
 
 **Steeper diagonal slice** (optional): recipe `Animators/Player/PlayerMuscles_SliceDiagonal`. Save
 `Player_SliceDiagonal.anim`, then put it on the state Melee_1H_Attack_Slice_Diagonal in
@@ -2222,6 +2234,7 @@ New Game deletes the save at once, without asking (on purpose). The class picker
 | Volume 0-100 % | `OptVolume` | 100 % |
 | Map: Off / On (also key M) | `OptMap` | On |
 | Goal arrow: Off / On | `OptGoalArrow` | Off |
+| Aim line of enemy archers: Off / On | `OptAimLine` | On |
 
 **Graphics levels** are the levels of Project Settings -> Quality, each with its own URP asset:
 
@@ -2334,17 +2347,46 @@ appears at the start of the other scene, so Level 1 has its enemies and the ches
 - Camera (closer in the inn), light and background colour are in the scenes, not in the prefabs.
 - A door as a portal: a trigger + `Portal` without a spinner + `NameTag` + `MapIcon`, see `Door` in `Scene_Inn`.
 
-### 21.15 Next / todo and brainstorm
+### 21.15 Archers: bow and crossbow
+
+`EnemyArcher` on the enemy root next to `Enemy` (`Enemy_8`, `Enemy_9`). It decides what to do next, `Enemy` keeps health, stun,
+target and movement. `attackRange` = how far it shoots, `attackDamage` = the arrow, `attackRecovery` = pause after a shot.
+
+| Step | What it does | The player's answer |
+|---|---|---|
+| Aim | stands, turns with the target, the aim line gets stronger | get ready |
+| Lock | the last `lockTime` it doesn't turn any more, the line turns bright | step aside |
+| Shoot | the arrow flies straight along the line | it misses |
+| Reload | crossbow only, `reloadTime` 2 s, stands | go and hit it |
+
+- **Too close**: below `walkBackDistance` (6 m) it walks backwards between its shots. Below `runDistance` (3 m) it runs `runLength` (6 m)
+  away: with stamina at `sprintSpeed` 5.2, without at its normal `moveSpeed` 3.4 (Barbarian 6, Mage 6.3, Rogue 7). Stamina is back after
+  `staminaRefill` 8 s. After running it shoots once before it runs again. A tired crossbow skeleton finishes loading first; a
+  sprint or a hit interrupts the loading, it goes on where it was. In a corner it stands and shoots.
+- **`cleverness`**: *Simple* shoots even if a friend stands in the way (use a knight as your shield), *Careful* waits until the line is
+  free, *Clever* walks to a place with a free line, *Expert* also aims ahead of you when you run. Level 1: Simple.
+- **Arrow** (`ArrowProjectile.LaunchFrom`): a trigger with a red trail. Somebody who dodges at that moment isn't hit, it flies on.
+  Walls stop it. `friendDamage` 0.5 = half damage to other enemies, 0 = flies through them.
+- **`armourDamage`** = armour points one point of damage costs: bow 1, crossbow 2. Without armour both do their normal damage.
+- **Aim line** (`AimLine`): the real way of the arrow. Settings -> Aim line switches it off for players who want it harder.
+- **Animator**: `Animators/Archer/ArcherAnimationController` (crossbow) and `BowAnimationController` (the same with the bow clips): Aim,
+  Shoot (the arrow leaves on its event), Reload, Walking_Backwards, Running_Holding.
+- **`BowString`** on `Prefabs/Bow`: pulls the string (the model's blend shape "Draw") and shows the arrow on it. Visual only.
+- **New archer**: a prefab variant of Enemy_8 or 9, other numbers, another `look` in `BodyParts`.
+
+**The Rogue**: the bow (10 gold) is quick with normal damage, about the old crossbow. The crossbow (60 gold) is slower, 1.7x damage and
+breaks shields much faster (strong knight: 2 bolts instead of 4 arrows). No reload for the player.
+`ItemData.heldInLeftHand` = the weapon sits in the left hand.
+
+### 21.16 Next / todo and brainstorm
 - People for the cemetery and the inn, dialogue (story).
-- Ranged enemy: keeps its distance (`surround` off). Per attack "hits other enemies: yes / no": some shots pass through,
-  some hurt other enemies, so the player can kite them into each other.
+- Stronger archers for later levels: *Clever* / *Expert*, a skeleton mage with a slow fireball.
 - Decide `holdAttack` (21.4); the same for holding ATTACK on the phone.
 - More body part combinations: other heads for the skeletons, armour for later characters.
 - Mana / energy for skills: undecided, cooldowns only for now.
 - Knight as a boss: fixed attack patterns, shield bash (Melee_Block_Attack).
 - Check the touch layout on real phones (small and long screens).
 - **Hero models** from KayKit Adventurers (Barbarian, Mage, Rogue) instead of the skeletons - undecided.
-- **Skeleton crossbow enemy**: aims, shoots, reloads (`Ranged_2H_Reload`) - the reload is the player's opening.
 - **Rogue melee attack** with short blades / daggers. Few weapon models now: may need another KayKit pack.
 - **Rogue projectiles**: darts, a boomerang that stuns several enemies.
 - **Barbarian shield**: shield item + KayKit clips (Melee_Block, _Blocking, _Block_Hit, _Block_Attack).

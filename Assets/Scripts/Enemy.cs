@@ -231,6 +231,8 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     private float bodyHeight;     // own capsule height in world units (damage numbers sit above it)
     private HitReaction hitReaction;
     private EnemyBlock block;            // optional shield (Knight)
+    private EnemyArcher archer;          // optional bow / crossbow: then it decides what to do with a target
+    private bool stepsBack;              // walks backwards (archer)
     private AttackMove move;             // the attack of the current swing, null = attackIndex
     private int lastMove = -1;
     private bool waiting;                // stands in the waiting ring
@@ -273,6 +275,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     // Animator hashes
     // ---------------------------------------------------------------------
 
+    private static readonly int StepsBackHash   = Animator.StringToHash("StepsBack");   // archers only
     private static readonly int isMovingHash    = Animator.StringToHash("isMoving");
     private static readonly int AttackSpeedHash = Animator.StringToHash("AttackSpeed");
     private static readonly int MoveAnimSpeedHash = Animator.StringToHash("MoveAnimSpeed");
@@ -295,6 +298,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         bodyHeight = WorldHeight(this);
         hitReaction = GetComponent<HitReaction>();
         block = GetComponent<EnemyBlock>();
+        archer = GetComponent<EnemyArcher>();
         if (animator != null) legsLayer = animator.GetLayerIndex("LegsWhileAttacking");
 
         navMeshAgent = GetComponent<NavMeshAgent>();
@@ -321,6 +325,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
         if (isDead || playerDead)
         {
+            if (archer != null) archer.Interrupt();
             StopMoving();   // otherwise the agent keeps walking to its last destination
             return;
         }
@@ -330,6 +335,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         if (IsStunned)
         {
             if (block != null) block.Drop();
+            if (archer != null) archer.Interrupt();
             StopMoving();
             return;
         }
@@ -357,7 +363,14 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
 
         if (target == null)
         {
+            if (archer != null) archer.Interrupt();
             StopMoving();
+            return;
+        }
+
+        if (archer != null)
+        {
+            archer.Tick(target, EdgeDistanceToTarget());
             return;
         }
 
@@ -495,12 +508,61 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         dirToPlayer.y = 0;
         if (Vector3.Angle(transform.forward, dirToPlayer) > attackAngle / 2f) return;
 
+        Swing();
+    }
+
+    public void Swing()
+    {
         animator.SetFloat(AttackSpeedHash, attackAnimSpeed);
         PickMove();
         animator.SetInteger(AttackIndexHash, move != null ? move.index : attackIndex);
         animator.SetTrigger(AttackHash);
         swingPendingUntil = Time.time + SwingStartTimeout;
         // NO damage, NO sound, NO timer here — the animation handles all three.
+    }
+
+    // ---------------------------------------------------------------------
+    // Moves for EnemyArcher: it says what, the movement itself stays here
+    // ---------------------------------------------------------------------
+
+    public bool ReadyToSwing => Time.time >= nextAttackTime;
+
+    // Stand and turn to a point. degreesPerSecond 0 = don't turn.
+    public void Stand(Vector3 lookAt, float degreesPerSecond)
+    {
+        SetStepsBack(false);
+        SetAvoidance(PriorityFighting);
+        StopMoving();
+        if (degreesPerSecond > 0f) TurnTo(lookAt, degreesPerSecond);
+    }
+
+    public void RunTo(Vector3 goal, float speed, float stop)
+    {
+        if (navMeshAgent == null || !navMeshAgent.isOnNavMesh) return;
+        SetStepsBack(false);
+        SetAvoidance(PriorityChasing);
+        WalkTo(goal, stop, turnSpeed * 2f);
+        navMeshAgent.speed = FootSync.Speed(animator, navMeshAgent, speed * hill.Factor);
+        SetMoving(ForwardSpeed() > 0.15f);
+    }
+
+    // Backwards, with the face to lookAt.
+    public void StepBackTo(Vector3 goal, float speed, Vector3 lookAt)
+    {
+        if (navMeshAgent == null || !navMeshAgent.isOnNavMesh) return;
+        SetStepsBack(true);
+        WalkTo(goal, 0.1f, turnSpeed);
+        navMeshAgent.updateRotation = false;
+        navMeshAgent.speed = Mathf.Max(0.35f, speed * FootSync.MoveWeight(animator));
+        TurnTo(lookAt, turnSpeed);
+        SetMoving(navMeshAgent.velocity.magnitude > 0.1f);
+    }
+
+    private void SetStepsBack(bool on)
+    {
+        if (stepsBack == on) return;
+        stepsBack = on;
+        animator.SetBool(StepsBackHash, on);
     }
 
     private void TickGuard()
@@ -607,6 +669,14 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     {
         if (animator == null || navMeshAgent == null) return;
 
+        if (archer != null)
+        {
+            float feet = archer.ClipSpeed(stepsBack) * Mathf.Max(0.01f, transform.lossyScale.y);
+            float ground = stepsBack ? navMeshAgent.velocity.magnitude : ForwardSpeed();
+            animator.SetFloat(MoveAnimSpeedHash, FootSync.Playback(animator, ground, feet, 0.4f, 2.5f));
+            return;
+        }
+
         float clipSpeed = moveClipSpeed;
         if (clipSpeed <= 0f)
         {
@@ -668,6 +738,7 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     private void WalkTo(Vector3 goal, float stop, float turn)
     {
         navMeshAgent.isStopped = false;
+        navMeshAgent.updateRotation = true;   // off while an archer steps back
         navMeshAgent.stoppingDistance = stop;
         navMeshAgent.angularSpeed = turn;   // a swing lowers it
         navMeshAgent.SetDestination(goal);
@@ -723,6 +794,11 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
     public void DealAttackDamage()
     {
         contactTime = Time.time;
+        if (archer != null)
+        {
+            if (!isDead && !IsStunned) archer.Shoot();
+            return;
+        }
         if (isDead || IsStunned || target == null || !target.IsAlive) return;
 
         // Target stepped back out of the swing - a real miss.
@@ -747,9 +823,11 @@ public class Enemy : MonoBehaviour, ICombatAnimationReceiver
         return centres - bodyRadius - target.Radius;
     }
 
-    private void FaceTarget(float speed)
+    private void FaceTarget(float speed) => TurnTo(target.Root.position, speed);
+
+    private void TurnTo(Vector3 point, float speed)
     {
-        Vector3 dir = target.Root.position - transform.position;
+        Vector3 dir = point - transform.position;
         dir.y = 0;
         if (dir.sqrMagnitude < 0.0001f) return;
 
