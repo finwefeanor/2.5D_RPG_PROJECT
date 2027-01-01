@@ -10,7 +10,8 @@
 //            StateMachineBehaviour) feeds the clip time, the body
 //            follows PlayerController's scripted path (same path
 //            as the leap: walls / edges safe). With somersault on,
-//            the model also flies an arc and flips (Rogue).
+//            the model also flies an arc and flips (Rogue), and
+//            curves past the side of big enemies.
 //    Blink - PlayerController.Teleport, VFX at both ends.
 //  A Dash cancels a running attack (PlayerAttack.AbortForDash);
 //  a Blink does not (a cast goes on from the new spot).
@@ -50,6 +51,13 @@ public class PlayerDash : MonoBehaviour
     private Transform flipSpine;         // curled up in the air (null = the model has no such bone)
     private readonly Transform[] flipThighs = new Transform[2];
     private readonly Transform[] flipShins = new Transform[2];
+
+    // Side swing past big enemies, in metres along the dash path. Only the model, like the arc.
+    private float swing;                 // how far out at most: + right, - left, 0 = straight
+    private float swingFrom;             // all the way out between these two
+    private float swingTo;
+    private float swingPath;             // length of the whole path
+    private const float SwingGap = 0.5f; // room for the player's own body beside the enemy
 
     public DashDefinition Definition =>
         playerClass != null && playerClass.Definition != null ? playerClass.Definition.dash : null;
@@ -165,7 +173,7 @@ public class PlayerDash : MonoBehaviour
         if (playerAttack != null) playerAttack.AbortForDash();   // a dash cancels the swing
         controller.CancelLeap();                                // and any leap path in flight
 
-        controller.BeginLeap(dir, def.distance, def.maxDrop);    // turns to dir; 0 = blocked, dodge in place
+        float path = controller.BeginLeap(dir, def.distance, def.maxDrop);   // turns to dir; 0 = blocked, dodge in place
         controller.SetPassThroughEnemies(true);
         dashDirection = dir;
         shoved.Clear();
@@ -180,7 +188,11 @@ public class PlayerDash : MonoBehaviour
         {
             anim.SetFloat(DashSpeedHash, def.animationSpeed);
             anim.SetTrigger(DashHash);
-            if (def.somersault) StartFlip(anim);
+            if (def.somersault)
+            {
+                StartFlip(anim);
+                PlanSwing(def, dir, path);
+            }
         }
         else
         {
@@ -247,6 +259,68 @@ public class PlayerDash : MonoBehaviour
         flipVisual = null;
     }
 
+    // Big enemies in the way? Then the model goes around them on the shorter side.
+    private void PlanSwing(DashDefinition def, Vector3 dir, float path)
+    {
+        swing = 0f;
+        swingPath = path;
+        if (!def.swingPastBigEnemies || path <= 0f || playerAttack == null) return;
+
+        Vector3 start = transform.position;
+        Vector3 right = Vector3.Cross(Vector3.up, dir);
+        float toRight = 0f;      // metres it takes to get past all of them on this side
+        float toLeft = 0f;
+        swingFrom = path;
+        swingTo = 0f;
+
+        Collider[] hits = Physics.OverlapCapsule(start, start + dir * path, 2f, playerAttack.enemyLayers,
+                                                 QueryTriggerInteraction.Ignore);
+        foreach (Collider c in hits)
+        {
+            Enemy e = c.GetComponentInParent<Enemy>();
+            if (e == null || e.IsDead) continue;
+            Bounds box = c.bounds;
+            if (box.size.y < def.bigEnemyHeight) continue;
+
+            Vector3 to = box.center - start;
+            float along = Vector3.Dot(to, dir);
+            float side = Vector3.Dot(to, right);
+            float clear = box.extents.x * 1.2f + SwingGap;   // arms and shoulders stick out of the capsule
+            if (along <= 0f || along >= path || Mathf.Abs(side) >= clear) continue;
+
+            toRight = Mathf.Max(toRight, clear + side);
+            toLeft = Mathf.Max(toLeft, clear - side);
+            swingFrom = Mathf.Min(swingFrom, along);
+            swingTo = Mathf.Max(swingTo, along);
+        }
+        if (toRight <= 0f) return;   // nobody big
+
+        Vector3 beside = start + dir * swingFrom;
+        float first = toRight < toLeft ? toRight : -toLeft;
+        float second = toRight < toLeft ? -toLeft : toRight;
+        if (SwingIsFree(beside, right, first)) swing = first;
+        else if (SwingIsFree(beside, right, second)) swing = second;
+        // walls on both sides: straight on, as without the swing
+    }
+
+    private bool SwingIsFree(Vector3 from, Vector3 right, float metres) =>
+        !Physics.Raycast(from + Vector3.up, right * Mathf.Sign(metres), Mathf.Abs(metres) + SwingGap,
+                         controller.groundLayers, QueryTriggerInteraction.Ignore);
+
+    // Sideways metres at dash progress p: out, past the enemy, back on the path for the landing.
+    private float SwingAt(float p)
+    {
+        if (swing == 0f) return 0f;
+        float at = p * swingPath;
+        if (at >= swingFrom && at <= swingTo) return swing;
+
+        float room = at < swingFrom ? swingFrom : swingPath - swingTo;
+        float x = (at < swingFrom ? at : swingPath - at) / Mathf.Max(0.01f, room);
+        // Much room: a soft curve. Enemy right in front: out at once.
+        float soft = Mathf.Clamp01(room / Mathf.Abs(swing) - 1f);
+        return swing * Mathf.Lerp(Mathf.Sin(x * Mathf.PI * 0.5f), Mathf.SmoothStep(0f, 1f, x), soft);
+    }
+
     // After the Animator wrote the pose: arc, one full turn forward, knees to the chest.
     void LateUpdate()
     {
@@ -260,7 +334,7 @@ public class PlayerDash : MonoBehaviour
         float turned = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 0.88f, p));
         Quaternion turn = Quaternion.Euler(360f * turned, 0f, 0f);
         Vector3 pivot = Vector3.up * def.somersaultPivot;
-        flipVisual.localPosition = pivot + Vector3.up * (arc * def.somersaultHeight)
+        flipVisual.localPosition = pivot + Vector3.up * (arc * def.somersaultHeight) + Vector3.right * SwingAt(p)
                                  + turn * (flipBasePosition - pivot);
         flipVisual.localRotation = turn * flipBaseRotation;
 

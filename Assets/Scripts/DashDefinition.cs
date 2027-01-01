@@ -49,6 +49,12 @@ public class DashDefinition : ScriptableObject
     public float somersaultPivot = 0.9f;
     [Tooltip("How far knees and back curl up in the air. 0 = stiff, 1 = a tight ball.")]
     [Range(0f, 1f)] public float somersaultTuck = 0.85f;
+    [Tooltip("On: the model flies in a curve past the side of a big enemy. Off: always straight over (or through) it. " +
+             "Only the look: path, landing spot and dodge window are the same.")]
+    public bool swingPastBigEnemies = true;
+    [Tooltip("Enemies with a collider this tall (metres) or taller are flown around, smaller ones are jumped over. " +
+             "Normal enemy 2, strong knight 2.5, elite 2.7, skeleton boss 4.")]
+    public float bigEnemyHeight = 2.4f;
 
     [Header("Shove (Dash mode)")]
     [Tooltip("Barbarian charge: enemies the body runs through are knocked aside (and stunned) " +

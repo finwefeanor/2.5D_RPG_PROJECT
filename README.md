@@ -2098,7 +2098,11 @@ target. A red "loop match" light is fine on a clip that plays once.
 **Somersault leap (Rogue's Space)**: `Somersault_Rogue`, a Dash with `somersault` on. 6 m in ~0.6 s, 2 charges,
 2.5 s each, no damage until touchdown. The capsule follows the normal dash path along the ground and passes
 through enemies; only the model flies: a 2.2 m arc, one forward flip, knees and back curled in code
-(`PlayerDash.LateUpdate`), because the pack has no flip clip. It can't jump over walls. The quick lunge is still
+(`PlayerDash.LateUpdate`), because the pack has no flip clip. It can't jump over walls.
+**Big enemies**: the model curves past their side and comes back to the path before landing (`PlayerDash.PlanSwing`), the body
+still goes straight. On the dash asset: `Swing Past Big Enemies` off = always straight, `Big Enemy Height` = from which collider
+height on (normal 2, strong knight 2.5, elite 2.7, skeleton boss 4). With `Somersault Height` 3 the flip clears the elite, so 3
+here too = over the elite, around the boss only. The quick lunge is still
 there: put `Dash_Rogue` back into `Class_Rogue.dash`.
 
 ### 21.7 Weapons batch 1, skill screen

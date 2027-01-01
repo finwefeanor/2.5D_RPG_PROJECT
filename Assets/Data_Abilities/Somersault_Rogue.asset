@@ -24,6 +24,8 @@ MonoBehaviour:
   somersaultHeight: 2.2
   somersaultPivot: 0.9
   somersaultTuck: 0.85
+  swingPastBigEnemies: 1
+  bigEnemyHeight: 2.4
   shoveEnemies: 0
   shoveRadius: 0.9
   shoveDistance: 2.5
