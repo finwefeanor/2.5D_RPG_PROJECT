@@ -176,7 +176,7 @@ public class CharacterVisualController : MonoBehaviour
         if (_bowString == null) return;
         bool draws = _playerAttack != null && _playerAttack.IsBeforeHit &&
                      _playerAttack.CurrentSwing == _rightHandItem.attack;
-        if (draws) _bowString.Nock();
+        if (draws) _bowString.Nock(0.15f);   // the attack has blended in by then
         else _bowString.Release();
     }
 

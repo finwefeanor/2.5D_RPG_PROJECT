@@ -304,7 +304,7 @@ public class EnemyArcher : MonoBehaviour
         else enemy.Stand(Vector3.zero, 0f);
 
         float drawn = Mathf.Clamp01(stepTime / Mathf.Max(0.05f, aimTime - lockTime));
-        if (bow != null) bow.Nock();
+        if (bow != null) bow.Nock(0.8f);
         Vector3 way = locked ? aimedWay : WayTo(target);
         line.Show(Muzzle, way, LineLength(way), drawn, locked);
 

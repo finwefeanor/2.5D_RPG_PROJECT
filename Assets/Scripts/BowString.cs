@@ -30,7 +30,8 @@ public class BowString : MonoBehaviour
 
     private const float TurnTime = 0.1f;    // seconds to turn in and out
     private const float MaxTwist = 35f;     // degrees
-    private const float Reach = 0.35f;      // metres beside the string: the hand is close enough to take it
+    private const float DrawTime = 0.1f;    // seconds: the string never moves faster than this
+    private const float Reach = 0.4f;       // metres beside the line of fire: the hand is at the string
 
     private Transform body;        // faces the target
     private Transform hand;        // draws the string
@@ -39,6 +40,9 @@ public class BowString : MonoBehaviour
     private Vector3 arrowRest;
     private bool wanted;           // an arrow should be on the string
     private bool nocked;           // the hand has reached it
+    private float waited;          // seconds since it was wanted
+    private float latest;
+    private float pull;            // 0 = loose, 1 = fully drawn
     private float weight;          // 0 = just held, 1 = drawn: turned and leaned
     private float twist;
     private Quaternion spinePose;
@@ -59,7 +63,13 @@ public class BowString : MonoBehaviour
         held = transform.localRotation;
     }
 
-    public void Nock() => wanted = true;
+    // Every frame until the shot. latest = by then (seconds) the hand has the string in any case.
+    public void Nock(float latest)
+    {
+        if (!wanted) waited = 0f;
+        wanted = true;
+        this.latest = latest;
+    }
 
     // The shot, or put down without one: the string is loose at once.
     public void Release()
@@ -76,9 +86,14 @@ public class BowString : MonoBehaviour
         if (body == null || hand == null) return;
         transform.localRotation = held;
 
-        if (wanted && !nocked) nocked = HandAtString();
+        if (wanted && !nocked)
+        {
+            waited += Time.deltaTime;
+            nocked = waited >= latest || HandAtString();
+            pull = 0f;
+        }
         weight = Mathf.MoveTowards(weight, nocked ? 1f : 0f, Time.deltaTime / TurnTime);
-        if (weight <= 0f || (bow != null && !bow.isVisible)) return;
+        if (weight <= 0f) return;
 
         Vector3 aim = Flat(body.forward);
         if (nocked)
@@ -97,7 +112,8 @@ public class BowString : MonoBehaviour
 
         if (!nocked) return;
         float away = Flat(transform.position - hand.position).magnitude / Mathf.Max(0.01f, transform.lossyScale.y);
-        ShowString(Mathf.Clamp01((away - stringRest) / drawLength), true);
+        pull = Mathf.MoveTowards(pull, Mathf.Clamp01((away - stringRest) / drawLength), Time.deltaTime / DrawTime);
+        ShowString(pull, true);
     }
 
     // The Animator normally writes the spine anew every frame. If it didn't, start from the same pose
@@ -111,11 +127,14 @@ public class BowString : MonoBehaviour
         spineTurned = spine.localRotation;
     }
 
+    // Behind the grip and near the line of fire. Measured from the body, not from the bow:
+    // the bow still turns with the hand while the clip blends in.
     private bool HandAtString()
     {
-        Vector3 at = transform.InverseTransformPoint(hand.position);
-        float behind = Vector3.Dot(at, -forward);
-        return behind > 0.1f && (at + forward * behind).magnitude < Reach;
+        Vector3 aim = Flat(body.forward).normalized;
+        Vector3 toGrip = (transform.position - hand.position) / Mathf.Max(0.01f, transform.lossyScale.y);
+        float behind = Vector3.Dot(toGrip, aim);
+        return behind > 0.15f && (toGrip - aim * behind).magnitude < Reach;
     }
 
     private void ShowString(float pull, bool withArrow)

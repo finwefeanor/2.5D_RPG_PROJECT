@@ -494,8 +494,8 @@ ModelImporter:
       name: Ranged_Bow_Draw_Quick
       takeName: Ranged_Bow_Draw
       internalID: 716034626285618953
-      firstFrame: 17
-      lastFrame: 33
+      firstFrame: 11
+      lastFrame: 30
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
